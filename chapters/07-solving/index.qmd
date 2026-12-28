@@ -1,0 +1,309 @@
+---
+description: "One equation that the best values must satisfy, two ways to solve it, and how to know when to stop"
+---
+
+# Solving the flat {#sec-solving .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write the Bellman equation of a policy and of the best policy, and check a table of values with it
+- find the best policy of any finite problem whose table is known, in two ways
+- prove that an improvement never makes a policy worse
+- turn "the values hardly change any more" into a statement about the error
+:::
+
+You need policies, $v$ and $q$ from [chapter 06](../06-values/index.qmd#sec-v-and-q), and the environment of
+[chapter 05](../05-decisions/index.qmd#sec-environment). No discount is used in the flat unless it is mentioned.
+
+## Play first {#sec-news}
+
+All rooms start with the value 0, which is wrong. When you choose a room, it looks at its four actions, computes what each would bring if the numbers next door
+were true, and takes over the best result. The arrows show which action looks best at the moment, and a question mark means that there is a tie. Make all eight arrows right with as
+few updates as you can.
+
+```{ojs}
+//| echo: false
+import {newsGame, editor} from "./solving.js"
+flat = FileAttachment("data/solving.json").json()
+newsGame(flat)
+```
+
+If you went through the rooms from A to H again and again, you needed 36 updates. In the opposite order, from H to A, 7 are enough. At first only the rewards at the ends are
+true, and the rooms next to an end are the first that can use them. From there the news travels one room per update. A search through all
+sequences finds one with only five, A, B, H, G, E. It sends A and B down to −1 first, so that rooms nobody has touched look attractive next to them. That is luck, and
+it gives right arrows with wrong values.
+
+This game is an algorithm. The rest of the chapter says why it works and when to stop.
+
+## An equation for a policy {#sec-bellman}
+
+In chapter 06 the value of a state was written with $q$, and $q$ with the value of the next state. Put one into the other:
+
+$$
+v_\pi(s) = \sum_a \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a) \bigl[ r + \gamma\, v_\pi(s') \bigr] .
+$$ {#eq-bellman}
+
+This is the **Bellman equation** of $v_\pi$ [@sutton2018reinforcement, p. 59]. The value of a state must agree with the values of its neighbours. You have solved it several times, for the
+rooms E and H by hand in chapter 01 and as $\mathbf{v} = \mathbf{r} + Q\mathbf{v}$ in chapter 04. It has one equation per state and is linear in the values.
+
+### An equation for the best {#sec-optimality}
+
+What is the best value a state can have? Suppose the best values $v_*$ of all neighbours are known. Then nothing is left but to choose the best action now:
+
+$$
+v_*(s) = \max_a \sum_{s', r} p(s', r \mid s, a) \bigl[ r + \gamma\, v_*(s') \bigr] .
+$$ {#eq-optimality}
+
+This is the **Bellman optimality equation** [@sutton2018reinforcement, p. 63]. The average over the policy has become a maximum, and no policy appears in it any more. Once $v_*$ is known, a best policy is easy to read off. In each state take an
+action that reaches the maximum. Such a policy is called **greedy** with respect to $v_*$.
+
+Look at E. The values of H and E are 9.36 and 6.21, and the best action is down:
+
+$$
+0.8\,(-1 + 9.36) + 0.1\,(-1 + 6.21) + 0.1 \times (-10) = 6.21 .
+$$
+
+E agrees with its neighbours. If this holds in all rooms, the table is right. A solution is therefore easy to check, even if it was hard to find.
+
+The maximum makes the equation nonlinear, so `np.linalg.solve` does not help. One could try all policies. The flat has 65 536 deterministic ones, and `validate.py` does solve them all, with $\gamma = 0.9$. A single one is best in all eight rooms.
+With 30 rooms there would be $4^{30}$, about $10^{18}$.
+
+## Reading the equation as an instruction {#sec-sweeps}
+
+The game used @eq-optimality in another way. It put the present numbers into the right side and wrote the result to the left. In code the right side is
+
+```{.python filename="chapters/07-solving/scratch.py"}
+def action_values(env, v, room, gamma):
+    """q of all four actions, if the next room is worth what v says."""
+    q = {}
+    for action in MOVES:
+        outcomes = env.table(room, action).items()
+        q[action] = sum(p * (reward + gamma * v.get(new, 0))
+                        for (new, reward), p in outcomes)
+    return q
+```
+
+An update of all rooms is called a **sweep**. Sweeping until nothing changes is **value iteration** [@sutton2018reinforcement, p. 83].
+
+```{.python filename="chapters/07-solving/scratch.py"}
+def value_iteration(env, gamma, tolerance=1e-10,
+                    order=None, in_place=False):
+    """Sweep with the best action instead of the policy's."""
+    v = {room: 0.0 for room in env.rooms}
+    sweep, change = 0, np.inf
+    while change > tolerance:
+        sweep, change = sweep + 1, 0
+        new = v if in_place else dict(v)
+        for room in order or env.rooms:
+            best = max(action_values(env, v, room, gamma).values())
+            change = max(change, abs(best - v[room]))
+            new[room] = best
+        v = new
+    return v, sweep
+```
+
+After the first sweep H is at 7.8 and C at 2.2, and all others are at −1. After the second G has heard of the charger and is at 5.04. After $k$ sweeps the table holds the best expected total for a robot that has $k$ moves left. That is the
+[clock of chapter 05](../05-decisions/index.qmd#sec-clock), and `plan` was value iteration under another name.
+
+The arrows are all right after 5 sweeps, when one value is still wrong by 3.95. The policy is often finished long before the values are, because an arrow only needs the order of the four numbers.
+
+### One array or two {#sec-in-place}
+
+There is a small decision in the code. With `in_place=False` a sweep reads the old table and writes a new one. With `in_place=True` there is one table, and a room already sees the new values of the rooms that were updated before it. Both
+versions arrive at the same values, and the second is usually faster and needs less memory [@sutton2018reinforcement, p. 75]. It also depends on the order.
+
+![Largest error after each sweep of value iteration in the flat.](figures/orders.svg){#fig-orders}
+
+Down to a change of $10^{-6}$ it takes 26 sweeps with two arrays, 21 with one array from A to H, and 17 from H to A. The updates need not come in sweeps at all. Any order leads to the solution, as long as no room is left out for ever
+[@sutton2018reinforcement, p. 85]. This is good to know, because from chapter 08 on the robot updates the rooms it happens to visit.
+
+## Why it settles {#sec-contraction}
+
+Take a simpler instruction of the same kind, $x \leftarrow 0.5\,x + 1$. Start with 10, and you get 6, 4, 3, 2.5, and so on towards 2. Start with −6, and you get −2, 0, 1, 1.5. Each step halves the distance of the two, so they must meet, and only one point can stay where it is. An
+instruction that brings any two inputs closer by at least a factor $\gamma < 1$ is called a **contraction** [@zhao2025mathematical, p. 42].
+
+A sweep of value iteration does this with tables. Measure the distance of two tables $v$ and $w$ by the room in which they differ most, and call it $d$. For any state and action, the two $q$ differ only in the values of the next states, and an average of differences of at most $d$ is at
+most $d$. With the factor $\gamma$ in front, the two $q$ differ by at most $\gamma d$. The maximum does not spoil this. If no pair of numbers differs by more than $\gamma d$, their largest elements do not either. So
+
+$$
+\max_s \lvert v_{\text{new}}(s) - w_{\text{new}}(s) \rvert \le \gamma \max_s \lvert v(s) - w(s) \rvert .
+$$ {#eq-contraction}
+
+Now let $w$ be $v_*$, which a sweep does not change. The error shrinks by the factor $\gamma$ or better in every sweep, from any start. It follows as well that @eq-optimality has only one solution.
+
+For $\gamma = 1$ this proof says nothing. The flat is still safe, because a robot that does its best reaches an end. What happens without an end is in @sec-never.
+
+### When to stop {#sec-stopping}
+
+Values that change by less than 0.001 look finished. Let $e$ be the true error after the last sweep and $\delta$ the largest change in it. Before the sweep the error was at most $e + \delta$, and the sweep has multiplied it by at most $\gamma$. So $e \le \gamma (e + \delta)$, and
+
+$$
+e \le \frac{\gamma}{1 - \gamma}\, \delta .
+$$ {#eq-stop}
+
+How bad is it really? Let the robot patrol for ever, as in [chapter 04](../04-markov/index.qmd#sec-patrol), carried back to A after each end, and stop as soon as no value changes by more than 0.001.
+
+| $\gamma$ | Sweeps | Value of A | True error | Bound |
+|--:|--:|--:|--:|--:|
+| 0.9 | 61 | 2.6 | 0.0088 | 0.009 |
+| 0.99 | 645 | 61.2 | 0.0984 | 0.099 |
+| 0.999 | 6478 | 648.6 | 0.9984 | 0.999 |
+
+: The same stopping rule, three discounts. {#tbl-stop}
+
+The error is a thousand times the tolerance in the last row, and the bound is almost reached. To be within 0.001 there, stop at a change of 0.000001. The rule for the policy is similar. If each action value is off by at most $\varepsilon$, the greedy policy loses at most $2\varepsilon / (1 - \gamma)$
+[@agarwal2026reinforcement, p. 12].
+
+## Judge, then improve {#sec-policy-iteration}
+
+There is a second way, and it is closer to how people work. Take a policy, find out how good it is, and repair it where you can.
+
+The first half is called **policy evaluation**. Sweep as before, but with the average over the policy from @eq-bellman in place of the maximum. For the robot with the die it gives the table of chapter 06, with −6.62 in H. The second half you have seen in the inspector there. In H the action
+right is worth 6.16. Replace the die by the best action according to $q_\pi$, in every room at once.
+
+```{.python filename="chapters/07-solving/scratch.py"}
+def policy_iteration(env, policy, gamma):
+    """Evaluate and improve in turn, until improving changes nothing."""
+    history = []
+    while True:
+        v, sweeps = evaluate(env, policy, gamma)
+        history.append((policy, v, sweeps))
+        better = improve(env, policy, v, gamma)
+        if better == policy:
+            return history
+        policy = better
+```
+
+![From the die to the best policy in two improvements. Values and actions of each policy.](figures/rounds.svg){#fig-rounds}
+
+This is **policy iteration**. Two improvements are enough. The values of a robot that throws a die already show the way in six rooms out of eight, because even an aimless robot does better near the charger. The second round corrects A and C.
+
+### Why it cannot get worse {#sec-improvement}
+
+The improvement was computed as if the robot changed its behaviour once and went back to the die. Then the new action was put in everywhere and for good. Is that allowed?
+
+Call the old policy $\pi$ and the new one $\pi'$. In each state the new action is at least as good as the average of the old ones, so
+
+$$
+v_\pi(s) \le q_\pi(s, \pi'(s)) = \mathbb{E}\bigl[R_{t+1} + \gamma\, v_\pi(S_{t+1}) \mid S_t = s, A_t = \pi'(s)\bigr] .
+$$
+
+The right side contains $v_\pi$ of the next state. The same inequality holds there, so replace it by $q_\pi(S_{t+1}, \pi'(S_{t+1}))$, and the right side can only grow. Now two moves follow $\pi'$ and the rest follows $\pi$. Repeat this, and in the end all moves follow $\pi'$. Every step was upwards, hence
+
+$$
+v_\pi(s) \le v_{\pi'}(s) \quad \text{in every state.}
+$$ {#eq-improvement}
+
+This is the **policy improvement theorem** [@sutton2018reinforcement, p. 78]. If no room can be improved, then $v_\pi$ satisfies @eq-optimality, and the policy is a best one. There are only finitely many deterministic policies and each round is better than the last, so policy iteration ends
+[@sutton2018reinforcement, p. 80]. This also settles the question from the end of chapter 06. A policy that is best in all states at once exists, because this procedure finds it.
+
+## Which one is faster? {#sec-which}
+
+On the flat both are done at once. Here is a larger floor with 99 rooms.
+
+![Best actions on a larger floor. c is the charger, x are stairs, and darker rooms are worth more.](figures/floor.svg){#fig-floor}
+
+The author expected policy iteration to need fewer than 10 improvements and more sweeps in total than value iteration. Both were right. It took 9 improvements and 7847 sweeps, while value iteration took 73 sweeps. Of the 7847, the first evaluation alone used 7231. It computed to ten decimal places how
+long a robot with a die wanders through a building, although a rough idea would have been enough to improve it.
+
+So stop the evaluation early. With a single sweep between improvements, you are back at value iteration [@sutton2018reinforcement, p. 83]. Between the two extremes any mixture works. This picture of two processes, one that makes the values fit the policy and one that makes the policy greedy for the values, is called
+**generalised policy iteration** [@sutton2018reinforcement, p. 86]. Most methods in the coming chapters are of this kind.
+
+{{< video media/news.mp4 title="Value iteration on the larger floor, sweep by sweep. The value of the charger spreads by one room per sweep" >}}
+
+Look at the arrows in the middle of @fig-floor again. From 46 of the 99 rooms they lead to the stairs. This is no error of the program. A long walk to the charger costs more than a fall, and a reward that was reasonable in a flat with 8 rooms is a bad one in a larger building. If a fall costs 30 in place of 10, no arrow leads there any more.
+
+## Three ways to go wrong {#sec-wrong}
+
+### A policy that never ends {#sec-never}
+
+Take $\gamma = 1$ and a robot that always goes left. It ends up in the column of A, D and F and stays there for ever, paying 1 per move. After $n$ sweeps the value of A is $-n$, so the evaluation never settles, and a program that stops after a fixed number of sweeps returns that number as a
+value. Values without a discount exist only if the policy is certain to reach an end [@sutton2018reinforcement, p. 74]. Use a policy that does, such as the die, or a discount. With $\gamma = 0.9$ the same robot is worth −10 in A.
+
+### Actions that are equally good {#sec-ties}
+
+Policy iteration stops when the policy no longer changes. If two actions are equally good and the choice between them is left to chance or to rounding errors, it may change for ever [@sutton2018reinforcement, p. 82]. Make moves free, for example. Then all four actions tie in six of the eight rooms, and with a random choice no two of 200
+rounds in a row gave the same policy. The remedy is in `improve`. Keep the old action if it is as good as the best one.
+
+```{.python filename="chapters/07-solving/scratch.py"}
+        best = max(q, key=q.get)
+        old = max(policy[room], key=policy[room].get)
+        keep = policy[room][old] == 1 and q[old] >= q[best] - 1e-9
+        better[room] = {old if keep else best: 1.0}
+```
+
+### Too many states {#sec-curse}
+
+Let the robot clean as well, and each of the 8 rooms is clean or dirty. The state is now the position together with the condition of every room, which makes $8 \times 2^8 = 2048$ states. With 30 rooms it is $30 \times 2^{30}$, about 32 billion. The number grows exponentially with the number of things that matter, which is called the
+**curse of dimensionality** [@sutton2018reinforcement, p. 87]. A table with a row per state is out of the question then, and chapter 13 replaces it by a function with a few weights.
+
+## Your own floor {#sec-editor}
+
+Draw a building and let value iteration solve it. Some things to try:
+
+- step through the first ten sweeps and watch the values spread
+- set the slip to 0, solve, and raise it step by step. Watch the first room of the third row, from which the short way runs along the stairs
+- wall off a room completely and look at its value
+
+```{ojs}
+//| echo: false
+editor(flat)
+```
+
+## The end of part I {#sec-part-end}
+
+The methods of this chapter are called **dynamic programming**. Bellman developed them in the 1950s and also introduced the discrete stochastic decision process on which this book is built [@sutton2018reinforcement, p. 14]. They find the best policy exactly, and they ask for a lot. The table $p(s', r \mid s, a)$ must be known, and every state must be updated.
+
+A robot in a new flat has no table. It has `reset` and `step`. But two ideas survive without the table. A value can be corrected with the reward and the value of the next state, which means learning one guess from another. This is called **bootstrapping** [@sutton2018reinforcement, p. 89]. And a policy can be improved while its values are still rough.
+Part II is about what remains when the averages in @eq-bellman have to come from experience.
+
+::: {.callout-note appearance="simple"}
+## Milestone
+
+Exercise 5 asks for a solver that takes any finite decision process as a table. Together with your bandit from chapter 03 and the environment from chapter 05 it completes part I. You can then state a small problem, build it, test it, solve it exactly, and use the solution to
+judge every learning method of part II.
+:::
+
+## Exercises
+
+1. Do the first two sweeps for the rooms G and H by hand, with two arrays, starting from 0
+2. In the game, play the sequence A, B, H, G, E. Explain why the arrow in C is right although C was never updated
+3. A room that is walled off has $\gamma = 0.99$ and pays −1 per move. What is its value? What would value iteration do with $\gamma = 1$?
+4. A program starts from the uniform policy. After every evaluation it compares, state by state, the most likely action of the old policy with the greedy action, and stops if they agree. For a tie `argmax` returns the first action. Find the smallest problem for which it returns wrong values
+5. Write `solve` in `exercise.py` and run it. It gets the corridor of chapter 05, a task without an end, and two rooms of the flat
+6. In @tbl-stop the error is almost equal to the bound. Why? Think about the change per sweep when nearly all values still have to grow by the same amount
+7. Prove that with $\gamma < 1$ policy evaluation is a contraction too. Which step of the proof in @sec-contraction becomes shorter?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. In the first sweep G gets −1 for each action. H gets $0.8 \times 10 - 0.2 = 7.8$ by going right. In the second, G going right gets $0.8\,(-1 + 7.8) + 0.2\,(-1 - 1) = 5.04$, and H gets $0.8 \times 10 + 0.1\,(-1 - 1) + 0.1\,(-1 + 7.8) = 8.48$
+2. The arrow in C compares the actions with the present values of its neighbours, and E has already been told about H. An arrow depends on what the neighbours say. The value of C itself matters to B, to E, and to C when it runs against its wall
+3. It pays −1 for ever, so its value is $-1/(1 - 0.99) = -100$. With $\gamma = 1$ it falls by 1 in each sweep and the program never stops
+4. One state with two actions that both end the run, the first paying 1 and the second 0. The uniform policy is worth 0.5. Its most likely action by `argmax` is the first, which is also the greedy one, so the program stops at once. It returns the right policy with the value 0.5, although this policy is worth 1. Compare policies,
+   and evaluate the one you return
+5. One way to write it is
+
+```{.python filename="chapters/07-solving/solutions.py"}
+def solve(model, gamma, tolerance=1e-10):
+    v = {state: 0.0 for state in model}
+
+    def q(state, action):
+        return sum(p * (reward + gamma * v.get(new, 0))
+                   for p, new, reward in model[state][action])
+
+    change = tolerance + 1
+    while change > tolerance:
+        change = 0
+        for state in model:
+            best = max(q(state, action) for action in model[state])
+            change = max(change, abs(best - v[state]))
+            v[state] = best
+    return v, {state: max(model[state], key=lambda a: q(state, a))
+               for state in model}
+```
+
+6. After many sweeps the rooms are right relative to one another, and all of them are too low by the same amount $e$. The next sweep reduces this to exactly $\gamma e$, so the inequalities in the derivation become equalities
+7. The two sides now differ by an average over actions of numbers of size at most $\gamma d$, and an average cannot exceed the largest. The remark about the maximum is not needed
+:::

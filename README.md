@@ -3,7 +3,7 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-The course is in preparation. Chapters 00 and 01 are written.
+The course is in preparation. Part I, chapters 00 to 07, is written.
 
 ## Who it is for
 
@@ -15,7 +15,7 @@ are taught when they are first used.
 | Chapters | Subject | Status |
 |---|---|---|
 | 00 | sequential decisions and the agent-environment loop | written |
-| 01–07 | probability, linear algebra, bandits, Markov decision processes, dynamic programming | not started |
+| 01–07 | probability, gradient descent and matrices, bandits, Markov chains, decision processes, values, dynamic programming | written |
 | 08–13 | Monte Carlo, temporal differences, SARSA, Q-learning, eligibility traces, function approximation | not started |
 
 Release v0.1 is chapters 00 to 13. Nothing after it is committed.
@@ -53,7 +53,7 @@ _quarto.yml                 the book's settings
 _extensions/coursebook/     the theme
 kb/                         notes on concepts, sources and design decisions
 tools/                      the search over sources, and checks of notes, prose, code blocks and citations
-tests/                      tests of the text checks
+tests/                      tests of the text checks and of the interactive parts in a browser
 chapters/NN-name/           a chapter: text, code, checks, exercises
 .github/                    tests, publishing, theme updates and templates
 ```

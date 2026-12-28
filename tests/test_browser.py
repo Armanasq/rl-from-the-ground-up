@@ -12,8 +12,8 @@ import pytest
 
 sync = pytest.importorskip("playwright.sync_api")
 BOOK = Path(__file__).resolve().parents[1] / "_book"
-PAGE, LUCK = "chapters/00-the-problem/index.html", "chapters/01-probability/index.html"
-if not (BOOK / PAGE).exists() or not (BOOK / LUCK).exists():
+PARTS = {"00-the-problem": 4, "01-probability": 3, "02-descent": 3, "03-bandits": 2, "04-markov": 2, "05-decisions": 3, "06-values": 3, "07-solving": 2}       # interactive parts per chapter
+if not all((BOOK / f"chapters/{name}/index.html").exists() for name in PARTS):
     pytest.skip("run `quarto render` first", allow_module_level=True)
 
 
@@ -29,16 +29,16 @@ def browser():
     with sync.sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
 
-        def visit(path, figures):
+        def visit(name):
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.problems = []
             page.on("pageerror", lambda e: page.problems.append(str(e)))
             page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
-            page.goto(f"http://127.0.0.1:{server.server_port}/{path}")
-            page.wait_for_function(f"document.querySelectorAll('.gridworld').length === {figures}", timeout=30000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/chapters/{name}/index.html")
+            page.wait_for_function(f"document.querySelectorAll('.gridworld').length === {PARTS[name]}", timeout=30000)
             return page
 
-        yield visit
+        yield functools.lru_cache(None)(visit)
         browser.close()
     server.shutdown()
     server.server_close()
@@ -46,12 +46,12 @@ def browser():
 
 @pytest.fixture(scope="module")
 def page(browser):
-    return browser(PAGE, 4)
+    return browser("00-the-problem")
 
 
 @pytest.fixture(scope="module")
 def luck(browser):
-    return browser(LUCK, 3)
+    return browser("01-probability")
 
 
 def part(page, label):
@@ -178,13 +178,142 @@ def test_running_averages(luck):
         assert abs(last - mean) < 5 * error + 0.01
 
 
-def test_film(luck):
-    assert luck.evaluate("fetch(document.querySelector('video source, video').getAttribute('src')).then(r => r.ok)")
+def click(place, *texts):
+    for text in texts:
+        place.get_by_text(text, exact=True).first.click()
 
 
-@pytest.mark.parametrize("name", ["page", "luck"])
-def test_page_is_clean(name, request):
-    page = request.getfixturevalue(name)
+def slide(place, name, value):
+    place.get_by_label(name, exact=True).fill(str(value))
+
+
+def test_dial(browser):
+    game = part(browser("02-descent"), "Game")
+    click(game, "Reading and direction")
+    best, low, high = game.evaluate("e => e.best"), 0, 100
+    for tests in range(1, 8):
+        x = (low + high) // 2
+        slide(game, "Dial", x)
+        click(game, "Test this setting")
+        if f"The best setting is {best}." in game.inner_text():
+            break
+        low, high = (x, high) if "A little higher" in game.inner_text() else (low, x)
+    assert tests <= 6 and f"Your finished rounds: {tests} with direction" in game.inner_text()
+
+
+def test_step_size(browser):
+    steps = part(browser("02-descent"), "The size of a step")
+    slide(steps, "Step size", 0.5)
+    click(steps, "One step", "One step")
+    assert "2 steps, w = 3.088." in steps.inner_text()            # 4.1177 times 1 - 0.5 squared
+    slide(steps, "Step size", 2.1)
+    click(steps, "Ten steps", "Ten steps", "Ten steps")
+    assert "has left the picture" in steps.inner_text()
+
+
+def test_sockets(browser):
+    game = part(browser("03-bandits"), "Game")
+    best = game.evaluate("e => e.chances").index(0.8) + 1
+    click(game, f"Socket {best}")
+    assert "Visit 1 of 60" in game.inner_text()
+    for _ in range(12):
+        click(game, "The same socket 5 more times")
+    text = game.inner_text()
+    assert "Visit 60 of 60" in text and "brings 48 charges on average" in text and "Regret of your finished days: 0" in text
+
+
+def test_method_view(browser):
+    view = part(browser("03-bandits"), "Inside a method")
+    for name in ("Greedy", "UCB, c = 0.5", "Thompson sampling"):
+        click(view, name, "200 visits")
+        assert sum(int(n) for n in re.findall(r"(\d+) to socket", view.inner_text())) == 200
+
+
+def test_where(browser):
+    game = part(browser("04-markov"), "Game")
+    truth = game.evaluate("e => e.truth")
+    game.locator(f"[aria-label='Guess {dict(s='the socket', x='the stairs', c='the charger').get(truth, 'room ' + truth)}']").click()
+    assert "Found. It is" in game.inner_text() and "Found 1 of 1" in game.inner_text()
+
+
+def test_flow(browser):
+    flow = part(browser("04-markov"), "Probability on the move")
+    click(flow, "One move", "One move")
+    assert "24 %" in flow.inner_text() and "64 %" in flow.inner_text()        # D and F after two moves on the west route
+
+
+def test_rewards(browser):
+    game = part(browser("05-decisions"), "Game")
+    for k, answer in enumerate(("To the charger", "To the socket", "Round in circles", "To the charger", "Round in circles", "To the socket"), 1):
+        click(game, answer)
+        assert "Right." in game.inner_text() and f"{k} right so far" in game.inner_text()
+        if k < 6:
+            click(game, "Next")
+    assert game.get_by_text("Play again", exact=True).is_enabled()
+
+
+def test_clock_and_designer(browser):
+    clock, own = part(browser("05-decisions"), "The clock"), part(browser("05-decisions"), "Your own rewards")
+    slide(clock, "Moves left", 5)
+    assert "With 5 moves left, the best action in A is right and brings 0.17" in clock.inner_text()
+    slide(clock, "Moves left", 6)
+    assert "the best action in A is down and brings 1.34" in clock.inner_text()
+    slide(own, "Every move", 1)
+    assert "goes round and round, for ever" in own.inner_text()
+
+
+def test_prices(browser):
+    game = part(browser("06-values"), "Game")
+    for fair in ("4.12", "−0.2", "−24.62", "2.22"):
+        click(game, "Watch one run")
+        assert "Totals so far" in game.inner_text()
+        click(game, "Buy 1000 runs")
+        text = game.inner_text()
+        mean = float(re.search(r"brought ([−\d.]+) each", text)[1].replace("−", "-"))
+        assert f"The fair price is {fair}," in text and abs(mean - float(fair.replace("−", "-"))) < 5 * 24.1 / 1000 ** 0.5
+        if fair != "2.22":
+            click(game, "Next robot")
+    assert "All four robots priced" in game.inner_text()
+
+
+def test_patience_and_inspector(browser):
+    patience, inside = part(browser("06-values"), "Patience"), part(browser("06-values"), "Inside a value")
+    for g, action in ((0.78, "right"), (0.8, "down")):            # the change is at 0.79
+        slide(patience, "Discount γ", g)
+        assert f"The best action in A is {action}." in patience.inner_text()
+    assert "v(E) = 6.21" in inside.inner_text() and [c.inner_text() for c in inside.locator("td:nth-child(3)").all()] == ["2.49", "6.21", "5.37", "−6.79"]
+    click(inside, "Die")
+    assert "v(E) = −9.75" in inside.inner_text()
+
+
+def test_news(browser):
+    game = part(browser("07-solving"), "Game")
+    update = lambda rooms: [game.locator(f"[aria-label='Update room {r}']").click() for r in rooms]
+    update("H")
+    assert "H goes from 0 to 7.8." in game.inner_text()
+    update("GFEDCB")
+    assert "All 8 arrows are right after 7 updates." in game.inner_text()
+    click(game, "Start again")
+    update("ABHGE")
+    assert "All 8 arrows are right after 5 updates." in game.inner_text()
+
+
+def test_own_floor(browser):
+    floor = part(browser("07-solving"), "Your own floor")
+    click(floor, "Solve")
+    assert "Solved after 37 sweeps." in floor.inner_text()        # the same map in scratch.py
+    cell = floor.locator("[data-at='0,0']")
+    cell.focus()
+    cell.press("Enter")
+    assert cell.get_attribute("aria-label").endswith("wall. Change it") and "Then solve" in floor.inner_text()
+
+
+@pytest.mark.parametrize("name", PARTS)
+def test_page_is_clean(browser, name):
+    page = browser(name)
+    for film in page.locator("video source, video[src]").all():
+        assert page.evaluate("src => fetch(src).then(r => r.ok)", film.get_attribute("src"))
+    assert page.locator("figure img, .quarto-figure img").evaluate_all("all => all.every(i => i.complete && i.naturalWidth > 0 || i.loading === 'lazy')")
     assert page.problems == []
     for width in (1440, 768, 390):
         page.set_viewport_size({"width": width, "height": 800})

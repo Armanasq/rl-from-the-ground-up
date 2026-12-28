@@ -1,0 +1,284 @@
+---
+description: "What a way of behaving is worth, now or later, computed exactly and estimated from its own runs"
+---
+
+# Values {#sec-values .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- describe any behaviour, also a random one, as a policy
+- compute a discounted return by hand, and say what the discount means
+- compute the value of a state and of an action, and get one from the other
+- estimate a value from runs and state how far off it may be
+:::
+
+You need the decision process of [chapter 05](../05-decisions/index.qmd#sec-parts), the equation for values on a chain from
+[chapter 04](../04-markov/index.qmd#sec-reward-chain), and the standard error from [chapter 01](../01-probability/index.qmd#sec-spread).
+
+## Play first {#sec-price}
+
+Four robots are for hire. Every run starts in A and pays you the total the robot collects, so a run that ends on the stairs
+costs you money. Watch as many runs as you like. Then name the price at which you would buy 1000 runs without expecting to win or lose.
+
+```{ojs}
+//| echo: false
+import {priceGame, patience, inspector} from "./values.js"
+robots = FileAttachment("data/values.json").json()
+priceGame(robots)
+```
+
+The fair price of a run has a name. It is the **value** of room A under the robot's way of behaving. The four values are 4.12, −0.2, −24.62 and
+2.22. The author guessed −12 for the third robot before computing it, half of the true loss. Its runs take 27.5 moves on average, and almost all of
+them cost 1.
+
+The second robot is a surprise as well. It heads for a socket worth 3 that is three moves away, and still loses a little on average, because from C one
+slip in ten takes it down to E, next to the stairs.
+
+## A way of behaving {#sec-policy}
+
+The routes of the last chapters named one action per room. The third robot does not fit this description, since it throws a die. A
+**policy** $\pi$ covers both. It gives the probability of each action in each state [@sutton2018reinforcement, p. 58],
+
+$$
+\pi(a \mid s) = \Pr\{A_t = a \mid S_t = s\} .
+$$
+
+For a finite problem it is a table with a row per state and a column per action. A route has one 1 in each row and is called a **deterministic** policy.
+The die has 0.25 everywhere. In code a row is a small dictionary, and the fourth robot is a mixture of two tables.
+
+```{.python filename="chapters/06-values/scratch.py"}
+def mix(policy, other, share):
+    """Follows `other` in this share of the moves, else `policy`."""
+    return {room: {a: (1 - share) * policy[room].get(a, 0)
+                   + share * other[room].get(a, 0) for a in MOVES}
+            for room in ROOMS}
+```
+
+A policy looks at the present state and nothing else. That is enough if the state has the Markov property.
+
+### When a die helps {#sec-coin}
+
+Why would anybody want a random policy? The explorers of [chapter 03](../03-bandits/index.qmd#sec-epsilon) needed one in order to learn. There is a second reason, and
+it appears when the state is incomplete.
+
+Take three fields in a row with the charger in the middle. The robot starts on the left or on the right field, and it is dark, so both look the same to it. If it always goes right, it
+arrives in one move from the left field and never from the right one. "Always left" has the opposite problem. A coin decides correctly half of the time and arrives after 2 moves on
+average from either side.
+
+If the robot sees the full state, this advantage disappears. In a finite decision process there is always a deterministic policy that no other policy can beat
+[@zhao2025mathematical, p. 54].
+
+## Now or later {#sec-discount}
+
+So far a total was a plain sum, and a point counted the same whenever it came. For a robot that never stops, such a sum can grow without limit, as in the third round of the
+[reward game](../05-decisions/index.qmd#sec-orders). The usual remedy is to let a reward count for less the later it comes. With a **discount** $\gamma$ between 0 and 1, the **return** after time $t$ is
+
+$$
+G_t = R_{t+1} + \gamma R_{t+2} + \gamma^2 R_{t+3} + \dots
+$$ {#eq-return}
+
+With $\gamma < 1$ and bounded rewards the sum is finite even if it has no end [@sutton2018reinforcement, p. 55]. Take out the factor $\gamma$ from everything after the first reward, and what is left
+in the bracket is the next return:
+
+$$
+G_t = R_{t+1} + \gamma \bigl(R_{t+2} + \gamma R_{t+3} + \dots\bigr) = R_{t+1} + \gamma G_{t+1} .
+$$ {#eq-recursion}
+
+So all returns of a run can be computed in one pass from the end. For the run −1, −1, −1, −1, 10 and $\gamma = 0.9$ the last return is 10, the one before is $-1 + 0.9 \times 10 = 8$, and then
+$6.2$, $4.58$ and $3.12$.
+
+```{.python filename="chapters/06-values/scratch.py"}
+def returns(rewards, gamma):
+    """The return after every move, computed from the back."""
+    result, later = [], 0.0
+    for reward in reversed(rewards):
+        later = reward + gamma * later
+        result.append(later)
+    return result[::-1]
+```
+
+### A battery that may die {#sec-battery}
+
+What does $\gamma = 0.9$ mean? Suppose that after each move the battery dies with probability 0.1, and then nothing more is paid. The reward $R_{t+1}$ is certain to be received. The next one is received if
+the battery survived once, with probability 0.9, and the one after that with probability $0.9^2$. The expected plain total of this robot is
+
+$$
+\mathbb{E}[R_{t+1}] + 0.9\, \mathbb{E}[R_{t+2}] + 0.9^2\, \mathbb{E}[R_{t+3}] + \dots,
+$$
+
+which is the expected discounted return. Discounting by $\gamma$ is the same as running with a chance $1-\gamma$ of ending after each step [@murphy2025reinforcement, p. 15]. A simulation agrees. Among 4000 runs of the first robot with such a battery,
+the average plain total was 1.18 with a standard error of 0.07. The value with $\gamma = 0.9$ and a good battery is 1.23.
+
+### Patience changes the decision {#sec-patience}
+
+A discount is more than a mathematical convenience, because it changes what is best. Turn it down and watch room A.
+
+```{ojs}
+//| echo: false
+patience(robots)
+```
+
+The best action in A changes from down to right at $\gamma = 0.79$, and the one in C at 0.87. The author's guess for A had been 0.72. An impatient robot takes the near socket, and a patient one goes the long way.
+With $\gamma = 0$ only the next reward counts and every way out of A looks equally bad.
+
+![Value of A for the first two robots. They are equal at γ = 0.74.](figures/patience.svg){#fig-patience}
+
+Which $\gamma$ is right? If the problem has an end that is sure to be reached, as in the flat, $\gamma = 1$ says what is meant. Without an end one needs $\gamma < 1$ or a different measure, such as the average reward per move in
+[chapter 04](../04-markov/index.qmd#sec-patrol). A discount chosen for convenience has a price. The robot then solves a different problem from the one that was meant, as the arrows above show.
+
+::: {.callout-warning}
+## How far is far enough?
+
+An endless return has to be cut somewhere. If no reward is larger than $R$ in size, everything after $H$ moves adds up to at most $\gamma^H R / (1 - \gamma)$. For rewards up to 10 and an error of at most 0.1, this asks for
+66 moves with $\gamma = 0.9$ and for 917 with $\gamma = 0.99$. A program that always stops after 100 moves is fine in the first case and not in the second.
+:::
+
+## Two kinds of value {#sec-v-and-q}
+
+The value of a state is the expected return when the robot starts there and follows its policy [@sutton2018reinforcement, p. 58],
+
+$$
+v_\pi(s) = \mathbb{E}_\pi[G_t \mid S_t = s] .
+$$ {#eq-v}
+
+The subscript matters. "What is room E worth?" has no answer until somebody says who is driving. E is worth 6.21 to the first robot and −9.75 to the one with the die.
+
+The value of an action is the expected return when the robot starts in $s$, takes $a$, and follows its policy only after that,
+
+$$
+q_\pi(s, a) = \mathbb{E}_\pi[G_t \mid S_t = s, A_t = a] .
+$$ {#eq-q}
+
+By @eq-recursion such a return is the next reward plus $\gamma$ times the return from the next state. Average over what can happen, and
+
+$$
+q_\pi(s, a) = \sum_{s', r} p(s', r \mid s, a) \bigl[ r + \gamma\, v_\pi(s') \bigr] .
+$$ {#eq-q-from-v}
+
+The value of an end is 0, since nothing is paid after it. For the first robot in E, told to go down, with $\gamma = 1$:
+
+$$
+q(\text{E}, \text{down}) = 0.8\,(-1 + 9.36) + 0.1\,(-1 + 6.21) + 0.1\,(-10 + 0) = 6.21 .
+$$
+
+```{.python filename="chapters/06-values/scratch.py"}
+def action_value(env, v, room, action, gamma):
+    """The value of one action now and the policy afterwards."""
+    return sum(p * (reward + gamma * v.get(new, 0))
+               for (new, reward), p in env.table(room, action).items())
+```
+
+The way back is shorter. The value of a state is the average of its action values, weighted by how often the policy takes them:
+
+$$
+v_\pi(s) = \sum_a \pi(a \mid s)\, q_\pi(s, a) .
+$$ {#eq-v-from-q}
+
+Choose a robot and a room, and check @eq-v-from-q in the table.
+
+```{ojs}
+//| echo: false
+inspector(robots)
+```
+
+Look at E with the first robot. It never goes left there, so $\pi(\text{left} \mid \text{E}) = 0$. The value of going left is 5.37 all the same. An action that the policy never takes has a value like any other, and this is the point of $q$. It answers
+"what if I did something else, just once?" [@zhao2025mathematical, p. 32].
+
+Now look at H with the die. The room is worth −6.62, and going right is worth 6.16. This robot has just been told how to improve. Doing better in one place by looking at $q$ is the main idea of chapter 07.
+
+## Computing a value {#sec-exact-values}
+
+A policy together with a decision process is a Markov chain with rewards. Average the rows of the flat with the weights $\pi(a \mid s)$, and
+[chapter 04](../04-markov/index.qmd#sec-reward-chain) does the rest. The only new thing is the factor $\gamma$ in front of the next value:
+
+$$
+\mathbf{v} = \mathbf{r}_\pi + \gamma P_\pi \mathbf{v} .
+$$
+
+```{.python filename="chapters/06-values/scratch.py"}
+def values(env, policy, gamma):
+    """The value of every room under a policy: solve v = r + gamma P v."""
+    P, r = np.zeros((8, 8)), np.zeros(8)
+    for i, room in enumerate(ROOMS):
+        for action, share in policy[room].items():
+            for (new, reward), p in env.table(room, action).items():
+                r[i] += share * p * reward
+                if new in ROOMS:
+                    P[i, ROOMS.index(new)] += share * p
+    v = np.linalg.solve(np.eye(8) - gamma * P, r)
+    return dict(zip(ROOMS, v))
+```
+
+## Estimating a value {#sec-estimate}
+
+This needs the table of the flat. Without it, you can do what you did in the game, which is to let the robot run and average the returns. An estimate of this kind is called a **Monte Carlo** estimate
+[@sutton2018reinforcement, p. 59].
+
+```{.python filename="chapters/06-values/scratch.py"}
+def estimate(env, policy, gamma, start, runs):
+    """The average return of some runs, and its standard error."""
+    sample = [returns(episode(env, policy, start), gamma)[0]
+              for _ in range(runs)]
+    return np.mean(sample), np.std(sample) / np.sqrt(runs)
+```
+
+Always report the second number together with the first. The totals of the robot with the die have a standard deviation of 24. After 100 runs the average is therefore off by about 2.4, after 1000 runs by about 0.8, and one more digit costs a hundred times
+as many runs.
+
+![Five estimates for the robot with the die. Each orange line is the average of one series of runs.](figures/averages.svg){#fig-averages}
+
+One run says something about every room it passes, since the rest of the run is a run from there. The film uses all of them. A room settles later if fewer runs pass it.
+
+{{< video media/averages.mp4 title="Values of the robot with the die, estimated from 1 to 1000 of its own runs, next to the exact values" >}}
+
+An average hides its precision if all runs are alike. In one published lesson the value of a small world is estimated from 500 runs per state, with a deterministic policy in a world without chance. All 500 returns are the same, and the result shows
+nothing about averaging. Try your estimator on a problem with luck in it, and compare with an exact value.
+
+## Better and best {#sec-better}
+
+When is one policy better than another? The first robot is worth more than the second in every one of the eight rooms, if $\gamma = 1$. That settles it. With $\gamma = 0.6$ the first is worth −1.52 in A and the second −1.12, and in D it is −0.78 against −1.75.
+Each is better somewhere, and neither is better than the other.
+
+So the order has gaps. It is not obvious that there is a best policy at all. In fact there is always at least one that is as good as or better than every other policy in all states at once
+[@sutton2018reinforcement, p. 62]. It is called **optimal**. If there are several, they have the same values, written $v_*$ and $q_*$. This is surprising in view of the two robots. The reason is that a policy may choose freely in each state, so it can take the
+better half of each. Chapter 07 makes this precise and finds the policy.
+
+## Exercises
+
+1. Compute by hand all returns of the rewards −1, −1, 3 for $\gamma = 1$, $0.5$ and $0$
+2. Leave out the slipping. For which $\gamma$ is the socket, three moves from A, as good as the charger, five moves away? Why does the slippery floor move this point?
+3. Use the inspector to find $q(\text{C}, \text{right})$ for the robot with the die and explain why it is so much higher than the value of C
+4. Fill in the two functions in `exercise.py` and run it
+5. A colleague reports that a policy is worth 5.3, estimated from 25 runs with a standard deviation of 10. The old policy is known to be worth 3. Is the new one better?
+6. Add 5 to every reward of a task without an end, with $\gamma = 0.9$. By how much do the values change? Does the order of the policies change?
+7. In the dark corridor, let the robot go right with probability $p$. Find the average number of moves from each side, and the $p$ that is best if both starts are equally likely
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. For $\gamma = 1$ they are 1, 2 and 3. For $0.5$ they are $-1 + 0.5 \times 0.5 = -0.75$, $-1 + 1.5 = 0.5$ and 3. For 0 they are the rewards themselves
+2. The costs of the first two moves are the same for both. What remains is $3\gamma^2 = -\gamma^2 - \gamma^3 + 10 \gamma^4$, so $10\gamma^2 - \gamma - 4 = 0$ and $\gamma = 0.68$. A slip delays everything, and the longer way has more slips. So with slips it takes more patience to prefer
+   the charger
+3. It is 0.26, and C is worth −9.62. Most of what C is worth comes from the long wandering after a wrong move. Going right ends the run at the socket in 8 of 10 cases
+4. One way to write them is
+
+```{.python filename="chapters/06-values/solutions.py"}
+def state_value(choices, q):
+    return sum(p * q[action] for action, p in choices.items())
+
+
+def average_returns(episodes, gamma):
+    seen = {}
+    for episode in episodes:
+        later = 0.0
+        for room, reward in reversed(episode):
+            later = reward + gamma * later
+            seen.setdefault(room, []).append(later)
+    return {room: sum(found) / len(found) for room, found in seen.items()}
+```
+
+5. The standard error is $10/\sqrt{25} = 2$, and the difference of 2.3 is little more than that. The runs do not decide it. A hundred more would give a standard error below 1
+6. By $5 (1 + 0.9 + 0.9^2 + \dots) = 50$ in every state, for each policy. The order stays. In a task with ends the change would depend on how long the runs are
+7. From the left field each move succeeds with probability $p$, so it takes $1/p$ moves on average, and from the right field $1/(1-p)$. The mean of the two is $\tfrac{1}{2} \cdot \tfrac{1}{p(1-p)}$, smallest at $p = \tfrac{1}{2}$, where it is 2
+:::

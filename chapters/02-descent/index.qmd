@@ -1,0 +1,475 @@
+---
+description: "Turn a wrong prediction into a better one, step by step, and see when the steps make it worse"
+---
+
+# Learning in small steps {#sec-descent .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say what a loss measures and use its slope to improve a prediction
+- choose a step size, and recognise from the numbers that one is too large
+- read and write a prediction with vectors and matrices
+- explain why the running average of the last chapter is a case of stochastic gradient descent
+- test a gradient you derived by hand
+:::
+
+You need averages, variance and the slippery flat from [chapter 01](../01-probability/index.qmd). Derivatives, vectors and
+matrices are introduced here as far as this book uses them. The code now uses NumPy.
+
+## Play first {#sec-dial}
+
+The robot has a dial for its suction, from 0 to 100. With too little suction it has to clean every spot twice, and with
+too much the motor wastes power. Somewhere between lies the setting that uses the least battery. The curve is a different
+one in every round and you cannot see it. All you can do is set the dial, clean once and read how much battery was used.
+A lower reading is better, and you have found the setting when a test lies within 1 of it.
+
+Play a round with the reading only. Then switch on the direction, which also tells you whether a little more or a little
+less suction would have used less battery.
+
+```{ojs}
+//| echo: false
+import {dialGame, stepSize, twoWeights} from "./descent.js"
+page = FileAttachment("data/descent.json").json()
+dialGame()
+```
+
+A reading alone says how good a place is. To know where to go you need two of them, or the direction. With the direction,
+each test rules out one side of the dial. Testing the middle of what is left finds every setting in at most 6 tests.
+
+A real learner has the same problem with thousands of dials at once, and trying out their combinations is hopeless. The
+direction can still be computed for all of them, and the rest of this chapter is about using it.
+
+## How wrong is a prediction? {#sec-loss}
+
+Before a run from room A, the robot wants to predict the total. It is allowed one number $w$ and uses it for every run.
+Four runs brought 6, 6, 5 and −13. Which $w$ would have been best?
+
+The answer depends on what counts as wrong. The usual choice is to square the error of each run and average, which
+punishes one large error more than several small ones. A function that turns a prediction into a measure of its error is
+called a **loss**. This one is half the mean squared error, and the half is there to cancel a 2 in a moment.
+
+$$
+L(w) = \frac{1}{2n} \sum_{i=1}^{n} (w - G_i)^2
+$$ {#eq-loss}
+
+For $w = 0$ the squares are 36, 36, 25 and 169, and the loss is $266 / 8 = 33.25$. For $w = 1$ it is $262 / 8 = 32.75$,
+a little less. So 1 is better than 0. Is 2 better still?
+
+### The slope {#sec-slope}
+
+Change $w$ by a small amount $h$ and see how much the loss changes for each unit of $h$. For a single run with total $G$,
+
+$$
+\frac{\tfrac12 (w + h - G)^2 - \tfrac12 (w - G)^2}{h}
+= \frac{h\,(w - G) + \tfrac12 h^2}{h}
+= (w - G) + \tfrac12 h .
+$$ {#eq-derivative}
+
+As $h$ shrinks, the last part vanishes and $w - G$ is left. This limit is the **derivative** of the loss, written
+$L'(w)$. It is the slope of the line that touches the curve at $w$ [@deisenroth2020mathematics, p. 141]. For the mean over
+several runs, the slope is the mean of the slopes:
+
+$$
+L'(w) = \frac{1}{n} \sum_{i=1}^{n} (w - G_i) = w - \bar G .
+$$ {#eq-slope}
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def loss(w, samples):
+    """Half the mean squared error of the prediction w."""
+    return np.mean((w - samples) ** 2) / 2
+
+
+def slope(w, samples):
+    """The derivative of the loss: how fast it grows with w."""
+    return np.mean(w - samples)
+```
+
+![The loss of the four runs. Left of the lowest point the slope is negative and a larger prediction is better. Right of it
+the slope is positive.](figures/slopes.svg){#fig-slopes}
+
+At 0 the slope is −1, so increasing $w$ lowers the loss. At the lowest point the curve is level. The slope is 0 there, and
+@eq-slope says that this happens at $w = \bar G$, the average of the totals, here 1. **With a squared loss, the best single
+prediction is the mean** [@boyd2018introduction, p. 248]. If all possible runs are averaged, it is the expectation. This
+fact is used throughout the book. A learner that lowers a squared error is estimating an expected value, whether or not
+its author says so.
+
+Another loss has another best prediction. The mean of the absolute errors is lowest at the median, which for these
+four runs is any number between 5 and 6. It would ignore how bad the fall down the stairs was.
+
+## Walking downhill {#sec-steps}
+
+Here the lowest point could be computed in one line. For most losses in this book that is impossible, and the slope at the
+present $w$ is all there is. **Gradient descent** starts anywhere and repeatedly takes a step against the slope
+[@deisenroth2020mathematics, p. 228]:
+
+$$
+w \leftarrow w - \alpha\, L'(w) .
+$$ {#eq-descent}
+
+The number $\alpha > 0$ is the **step size**, also called learning rate. For the four runs with $\alpha = 0.5$ and
+$w = 0$, the slopes −1, −0.5 and −0.25 lead to 0.5, 0.75 and 0.875. The steps get shorter by themselves, because the
+curve gets flatter.
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def descend(w, gradient, step_size, steps):
+    """Gradient descent. Returns every w on the way."""
+    path = [w]
+    for _ in range(steps):
+        w = w - step_size * gradient(w)
+        path.append(w)
+    return path
+```
+
+How large may $\alpha$ be? Take the loss over all possible runs from A, whose lowest point is the expectation
+$\mu = 4.12$ and whose slope is $w - \mu$. Subtract $\mu$ on both sides of @eq-descent:
+
+$$
+w_{\text{new}} - \mu = (w - \mu) - \alpha (w - \mu) = (1 - \alpha)(w - \mu) .
+$$ {#eq-factor}
+
+Every step multiplies the distance to the goal by the same factor $1 - \alpha$. What happens for $\alpha = 1$? For
+$\alpha = 1.9$? Decide first, then try it.
+
+```{ojs}
+//| echo: false
+stepSize(page)
+```
+
+Up to 1 the prediction approaches from one side, and with exactly 1 it arrives in a single step. Between 1 and 2 it jumps
+over the lowest point each time and still gets closer. At 2 it jumps back and forth for ever, and beyond 2 every step makes
+it worse. After 20 steps with $\alpha = 2.1$ the prediction is 27.7 away from a goal that was 4.12 away at the start. A loss
+that grows from step to step is the sign of a step size that is too large.
+
+## One run at a time {#sec-sgd}
+
+The slope in @eq-slope is an average over all runs, and a robot that is still driving does not have them all. It has the
+run that just ended. For that one run the slope is $w - G$, and this is a random variable whose expectation is the slope
+that is wanted:
+
+$$
+\mathbb{E}[w - G] = w - \mathbb{E}[G] = w - \mu = L'(w) .
+$$
+
+A single run usually points in a somewhat wrong direction. On average it points in the right one. Using the slope of one
+random sample in place of the full slope is called **stochastic gradient descent**, or SGD
+[@deisenroth2020mathematics, p. 232]. After every run,
+
+$$
+w \leftarrow w - \alpha\,(w - G) = w + \alpha\,(G - w) .
+$$ {#eq-sgd}
+
+You have seen this line before. With $\alpha = 1/n$ for the $n$-th run it is the running average of
+[chapter 01](../01-probability/index.qmd#sec-average), which is therefore a special case of SGD
+[@zhao2025mathematical, p. 114].
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def follow_samples(w, samples, step_size):
+    """One step per sample, of size step_size(n) for the n-th."""
+    path = [w]
+    for n, x in enumerate(samples, start=1):
+        w = w - step_size(n) * (w - x)
+        path.append(w)
+    return path
+```
+
+![One series of 600 runs, followed with three step sizes. The dashed line is the expectation. The sharp drops are
+falls down the stairs.](figures/samples.svg){#fig-samples}
+
+With a constant step size the prediction never comes to rest, because each new run pulls it a little. How far does it stray
+in the long run? Write $V$ for the variance of $w$. One step keeps $(1 - \alpha)$ of the old $w$ and adds $\alpha$ times a
+fresh sample with variance $\sigma^2$. In the long run the variance before and after the step are the same, so
+
+$$
+V = (1 - \alpha)^2\, V + \alpha^2 \sigma^2
+\quad\Longrightarrow\quad
+V = \frac{\alpha}{2 - \alpha}\, \sigma^2 .
+$$ {#eq-jitter}
+
+For $\alpha = 0.1$ and the 3.46 of the west route the standard deviation is 0.79. That is as uncertain as a plain average
+of 19 runs, no matter how many thousand the robot has driven. A smaller step size gives a quieter prediction and a slower
+start, as the green line shows.
+
+Steps that shrink get both, if they shrink at the right speed. Their sum must be infinite, so that any distance can be
+covered, and the sum of their squares must be finite, so that the noise dies out [@sutton2018reinforcement, p. 33]. The
+steps $1/n$ satisfy both conditions. A constant step violates the second, and that can be what you want. If the floor gets
+more slippery over the months, a prediction that keeps moving is the one that stays right.
+
+## Several inputs {#sec-vectors}
+
+One number for all rooms is a poor prediction. From H the charger is next door, and from A it is five moves away. Let the
+prediction depend on the distance $d$, the number of moves to the charger if nothing slips:
+
+$$
+\text{prediction} = w_0 + w_1 d .
+$$
+
+There are two dials now, $w_0$ and $w_1$. An ordered list of numbers is a **vector** [@boyd2018introduction, p. 3], written
+as a bold letter. The weights form the vector $\mathbf w = (w_0, w_1)$, and what is known about a run forms
+$\mathbf x = (1, d)$, called its **features**. Multiplying matching entries and adding up gives the **inner product**
+[@boyd2018introduction, p. 19], and it is the prediction:
+
+$$
+\mathbf x^\top \mathbf w = 1 \cdot w_0 + d \cdot w_1 .
+$$
+
+The same formula covers two features or two million.
+
+### A slope for every weight {#sec-gradient}
+
+Take one run and its error $e = \mathbf x^\top \mathbf w - G$. The loss is $\tfrac12 e^2$. How does it react to the
+single weight $w_1$? Raising $w_1$ by a little raises $e$ by $d$ times as much, and raising $e$ by a little raises the loss
+by $e$ times as much, as in @eq-derivative. The effects multiply, which is the **chain rule**
+[@boyd2018introduction, p. 185]. So the slope with respect to $w_1$ is $e\,d$, and with respect to $w_0$ it is
+$e \cdot 1$. The vector of all these slopes is the **gradient**:
+
+$$
+\nabla L(\mathbf w) = \begin{pmatrix} e \cdot 1 \\ e \cdot d \end{pmatrix} = e\, \mathbf x
+= (\mathbf x^\top \mathbf w - G)\, \mathbf x .
+$$ {#eq-gradient}
+
+Each weight is corrected in proportion to the error and to its own feature. A weight whose feature was 0 had no part in
+the prediction and is left alone.
+
+Why follow the gradient and no other direction? A small step $\mathbf u$ changes the loss by about
+$\nabla L \cdot \mathbf u$. This inner product equals $\lVert \nabla L \rVert\, \lVert \mathbf u \rVert \cos\theta$, where
+$\theta$ is the angle between the two and $\lVert\cdot\rVert$ is the length. Among steps of the same length it is largest
+for $\theta = 0$ and most negative for the opposite direction. The gradient points where the loss rises fastest, and its
+negative where it falls fastest [@deisenroth2020mathematics, p. 228].
+
+Two steps by hand, starting from $\mathbf w = (0, 0)$ with $\alpha = 0.1$. A run from H ($d = 1$) brings 10. The
+prediction was 0, the error is −10, and the gradient is $(-10, -10)$, so the weights become $(1, 1)$. Then a run from G
+($d = 2$) brings 9. The prediction was $1 + 2 = 3$, the error is −6, the gradient is $(-6, -12)$, and the weights become
+$(1.6, 2.2)$. The code does the same.
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def learn_line(X, y, step_size):
+    """Stochastic gradient descent: one row, one step."""
+    w = np.zeros(X.shape[1])
+    path = [w]
+    for n, (x, target) in enumerate(zip(X, y), start=1):
+        error = x @ w - target
+        w = w - step_size(n) * error * x
+        path.append(w)
+    return np.array(path)
+```
+
+Here `@` is the inner product, and `error * x` is @eq-gradient.
+
+## All rooms at once {#sec-matrices}
+
+Put the features of all runs below each other, one row per run, and a table of numbers results. It is called a **matrix**.
+Multiplying a matrix by a vector means taking the inner product of every row with the vector
+[@boyd2018introduction, p. 119]. For one run from each of the five rooms on the route,
+
+$$
+X \mathbf w =
+\begin{pmatrix} 1 & 1 \\ 1 & 2 \\ 1 & 3 \\ 1 & 4 \\ 1 & 5 \end{pmatrix}
+\begin{pmatrix} w_0 \\ w_1 \end{pmatrix}
+= \begin{pmatrix} w_0 + w_1 \\ w_0 + 2 w_1 \\ w_0 + 3 w_1 \\ w_0 + 4 w_1 \\ w_0 + 5 w_1 \end{pmatrix}
+$$
+
+is the list of all five predictions. Turning a matrix on its side, so that rows become columns, is written $X^\top$. With
+$\mathbf y$ for the totals, $X \mathbf w - \mathbf y$ is the list of errors, and the average of all the
+$e\,\mathbf x$ from @eq-gradient is
+
+$$
+\nabla L(\mathbf w) = \frac1n X^\top (X \mathbf w - \mathbf y) .
+$$ {#eq-matrix-gradient}
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def line_gradient(w, X, y):
+    """The derivative with respect to each weight, in one vector."""
+    return X.T @ (X @ w - y) / len(y)
+
+
+def solve_line(X, y):
+    """The weights at which the gradient is zero."""
+    return np.linalg.solve(X.T @ X, X.T @ y)
+```
+
+Setting the gradient to zero gives $X^\top X \mathbf w = X^\top \mathbf y$, the **normal equations**
+[@boyd2018introduction, p. 229]. For the five rooms with their expected totals 9.36, 8.11, 6.70, 5.45 and 4.12, divided
+by 5, they read
+
+$$
+\begin{aligned}
+1\, w_0 + 3\, w_1 &= 6.75 \\
+3\, w_0 + 11\, w_1 &= 17.61 .
+\end{aligned}
+$$ {#eq-normal-two}
+
+The 3 is the mean distance and the 11 the mean of its square. Subtract three times the first line from the second and
+$2 w_1 = -2.63$ is left (from the unrounded numbers), so $w_1 = -1.31$ and then $w_0 = 10.69$. Each move away from
+the charger costs 1.31 points, the move itself plus the accidents that happen on it. The line misses none of the five
+expected totals by more than 0.05.
+
+`np.linalg.solve` does this elimination for any number of equations. Chapter 04 uses it for the expected totals
+themselves.
+
+## The long valley {#sec-valley}
+
+With an exact solution at hand, gradient descent can be watched closely. The left picture is a map of the loss with
+the two weights as axes. All points on one curve have the same loss, as on a hiking map, and the cross marks the lowest point.
+The right picture shows the line that belongs to the present weights.
+
+Start with the distance as feature and take 20 steps, several times. Increase the step size until it goes wrong. Then switch
+to the other feature.
+
+```{ojs}
+//| echo: false
+twoWeights(page)
+```
+
+With the distance as feature the map shows a long narrow valley. After 20 steps the walk has reached its floor and then
+creeps along it. A larger step does not help, since from 0.17 on the walk bounces between the walls and leaves. With
+the feature $d - 3$ the valley is nearly round, a step size of 0.6 is fine, and 10 steps are plenty.
+
+Both features describe the same lines. What differs is the shape of the loss, and it can be read from the matrix
+$A = \frac1n X^\top X$. By @eq-matrix-gradient the gradient is $A(\mathbf w - \mathbf w^*)$, with $\mathbf w^*$ for the
+lowest point. In most directions a matrix turns the vector it multiplies. In some directions it only stretches it,
+$A \mathbf u = \lambda \mathbf u$. Such a $\mathbf u$ is an **eigenvector** and $\lambda$ its **eigenvalue**. Along
+$\mathbf u$ the loss is a parabola as in @sec-steps with the slope multiplied by $\lambda$, so every step multiplies the
+distance in this direction by
+
+$$
+1 - \alpha \lambda .
+$$ {#eq-direction-factor}
+
+One step size has to serve all directions. For the two features,
+
+$$
+A_d = \begin{pmatrix} 1 & 3 \\ 3 & 11 \end{pmatrix}, \quad \lambda = 11.83 \text{ and } 0.17,
+\qquad
+A_{d-3} = \begin{pmatrix} 1 & 0 \\ 0 & 2 \end{pmatrix}, \quad \lambda = 2 \text{ and } 1 .
+$$
+
+The largest eigenvalue sets the limit $\alpha < 2 / 11.83 = 0.17$. With such a step the flat direction shrinks by a
+factor of $1 - 0.17 \times 0.17 = 0.97$ only, and to get 1000 times closer takes about 240 steps. For $d - 3$ the
+limit is 1, and with $\alpha = 2/3$ both directions shrink by a factor of $1/3$ per step, which needs 7. The ratio of the
+largest to the smallest eigenvalue is the **condition number** [@deisenroth2020mathematics, p. 230]. It is 70 in the first
+case and 2 in the second.
+
+Subtracting a feature's mean and dividing by its standard deviation is therefore done almost by habit in machine learning.
+In reinforcement learning it is less easy than it sounds, because an agent does not know the mean of what it is going to
+see.
+
+## The same runs, two features {#sec-line-experiment}
+
+Now the noisy version. One robot learns from single runs with the feature $d$, another from the same runs with $d - 3$, and
+both use @eq-gradient with a step size of 0.02.
+
+{{< video media/line.mp4 title="Two learned lines after 0 to 600 runs, with the distance and with the distance minus 3 as feature" >}}
+
+The film shows one series. For @fig-schedules it was repeated 1000 times, also with steps of $1/n$, and the loss above the
+lowest was computed exactly and averaged.
+
+![Average over 1000 repeats. Both axes are stretched so that equal factors take equal space.](figures/schedules.svg){#fig-schedules}
+
+After 1000 runs with step size 0.02, the feature $d$ leaves 4.4 times the loss of $d - 3$. This was expected
+from the valley. The other pair is more instructive. With $d - 3$ the steps $1/n$ win. With $d$ they lead to a disaster,
+although they satisfy both textbook conditions. The loss climbs above $10^8$ in the first runs, and after 1000 runs it is
+still 25 000. Half of the 1000 repeats end above 68, and a few extreme ones make up most of the average.
+
+The first steps explain it. A single run with features $(1, d)$ multiplies its own error by $1 - \alpha(1 + d^2)$. For
+$\alpha = 1$ and $d = 5$ this is −25. The next steps multiply again, and by the time $1/n$ is small enough the weights
+are far away. From there they crawl back along the flat direction with the steps that are left. The two conditions
+promise that the walk arrives if it goes on for ever. They say nothing about 1000 runs.
+
+::: {.callout-note appearance="simple"}
+## What was predicted
+
+Two predictions were written into `validate.py` before the first run. After 1000 runs the feature $d$ leaves at least twice
+the excess loss of $d - 3$, and with the feature $d$ the steps $1/n$ leave at least 10 times that of the constant step.
+Both held. The size of the second effect, a factor of 40 000, was not foreseen.
+:::
+
+## More than one valley {#sec-valleys}
+
+All losses so far had a single lowest point. A function whose curve never bends downwards is called **convex**, and for
+it every local minimum is a global one [@deisenroth2020mathematics, p. 227]. Squared error with a prediction
+$\mathbf x^\top \mathbf w$ is of this kind. With a neural network as predictor it no longer is.
+
+![Gradient descent from two starting points on a curve with two valleys. Each walk ends where the slope is 0, and only one
+of them at the lowest point.](figures/valleys.svg){#fig-valleys}
+
+Gradient descent finds a place where the slope is 0, near where it started. That is a promise about the slope and none
+about the loss.
+
+## Never trust a gradient you have not tested {#sec-check}
+
+A wrong gradient often still learns, only worse, and the mistake can stay hidden for a long time. There is a test
+that needs no insight. The derivative was defined through a small change $h$, so make one. For each weight, compute the loss
+a little above and a little below, and divide the difference by the distance.
+
+```{.python filename="chapters/02-descent/scratch.py"}
+def numerical_gradient(f, w, h=1e-5):
+    """Try each weight a little up and a little down."""
+    result = np.zeros_like(w)
+    for i in range(len(w)):
+        nudge = np.zeros_like(w)
+        nudge[i] = h
+        result[i] = (f(w + nudge) - f(w - nudge)) / (2 * h)
+    return result
+```
+
+At 20 random places it agrees with `line_gradient` to seven decimals. It is far too slow for learning, since every weight
+costs two evaluations of the loss, and it is the first thing to run when something you derived does not work.
+
+## Where this goes {#sec-descent-next}
+
+Every learning rule in the following chapters has the form of @eq-sgd, an estimate that takes a step towards a target. They
+differ in what the target is. In chapter 03 the target is a reward and the difficulty is that the robot chooses which
+rewards it gets to see. From chapter 09 on the target contains the estimate itself, and then the rule no longer follows the
+slope of any fixed loss. Chapter 13 shows what can go wrong with that.
+
+## Exercises
+
+1. Three runs brought 6, 3 and 0. Compute the loss and its slope at $w = 0$, take one step with $\alpha = 0.5$ and compute
+   the loss again
+2. Continue the hand calculation of @sec-gradient with a run from A ($d = 5$) that brings 6. What happened to the weights,
+   and why?
+3. In the film's setting a robot uses the features $(1, d - 3)$ and never starts in any room but F. Which weight does it
+   learn, and what does it predict for A?
+4. Which constant step size makes the prediction for room A as uncertain as an average of 100 runs?
+5. Someone writes `w = w + step_size * error * x` with the error of `learn_line`. What is the factor in @eq-factor now, and
+   what would you see?
+6. Fill in the two functions in `exercise.py` and run it. The first adds a memory of the last step, called momentum, and
+   the second limits the influence of outliers
+7. Use your `momentum` on the exact problem with the feature $d$ (`features` and `EXPECTED` in `scratch.py`), step size
+   0.1. How many steps does it need to come within 0.01 of the best weights with `keep` 0, 0.5, 0.9 and 0.99? Write down
+   your guess first
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The loss is $(36 + 9 + 0)/6 = 7.5$ and the slope −3. The step leads to 1.5, where the loss is
+   $(20.25 + 2.25 + 2.25)/6 = 4.125$
+2. The prediction is $1.6 + 5 \times 2.2 = 12.6$, the error 6.6 and the gradient $(6.6, 33)$. The weights become
+   $(0.94, -1.1)$. The second weight changes its sign in one step because its feature is large, which is the narrow direction
+   of the valley
+3. Its second feature is always 0, so $w_1$ is never touched and stays 0, while $w_0$ approaches 6.70. It predicts 6.70 for
+   every room, also for A, where 4.12 is right. A weight can only learn from runs in which its feature is active
+4. $\alpha / (2 - \alpha) = 1/100$ gives $\alpha = 2/101 \approx 0.02$
+5. The factor is $1 + \alpha$, larger than 1 for every step size. The loss grows from the first step on, also with
+   tiny steps. This distinguishes a wrong sign from a step size that is too large
+6. One way to write them is
+
+```{.python filename="chapters/02-descent/solutions.py"}
+def momentum(w, gradient, step_size, keep, steps):
+    move = 0.0
+    for _ in range(steps):
+        move = keep * move - step_size * gradient(w)
+        w = w + move
+    return w
+
+
+def huber_gradient(w, X, y, limit):
+    error = (X @ w - y).clip(-limit, limit)
+    return X.T @ error / len(y)
+```
+
+7. 409, 197, 133 and 1377 steps. Moves along the valley floor always point the same way and add up, while moves
+   between the walls cancel. With 0.99 the memory is so long that the walk overshoots and swings around the goal for a long
+   time
+:::

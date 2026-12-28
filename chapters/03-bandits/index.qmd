@@ -1,0 +1,365 @@
+---
+description: "Spend sixty visits on four unreliable sockets, and find out what a wrong choice costs and what caution costs"
+---
+
+# Bandits {#sec-bandits .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- explain why always taking the option that looks best can fail for ever, and compute how often it does
+- implement ε-greedy, UCB and Thompson sampling, and say what each does with its uncertainty
+- measure a method by its regret
+- recognise when plain averages are the wrong memory
+:::
+
+You need the running average from [chapter 01](../01-probability/index.qmd#sec-average) and the constant step size from
+[chapter 02](../02-descent/index.qmd#sec-sgd).
+
+## Play first {#sec-sockets}
+
+The charger in the flat is out of order. Along the corridor there are four old wall sockets, and all of them have a loose
+contact. A visit either charges the robot, which counts 1, or gives nothing, which counts 0. Each socket has its own chance of
+charging, and the chances stay the same all day. You have 60 visits. Collect as many charges as you can.
+
+The bars show the share of visits that charged so far. When the day is over you see the true chances and what your choices
+were worth.
+
+```{ojs}
+//| echo: false
+import {socketGame, insideView} from "./bandits.js"
+sockets = FileAttachment("data/sockets.json").json()
+socketGame(sockets)
+```
+
+In [chapter 01](../01-probability/index.qmd#sec-bet) you could watch both robots for as long as you liked before
+betting. Here every look costs a visit. Trying a doubtful socket teaches you something and probably wastes the visit. Going
+back to the good one brings a charge and teaches you little. This is the conflict between **exploration** and
+**exploitation** [@sutton2018reinforcement, p. 26].
+
+Problems of this shape are called **bandits**, after the slot machine that is known as a one-armed bandit. There
+are $k$ actions, each choice brings a random reward, and the distribution of that reward depends only on the action
+[@sutton2018reinforcement, p. 25]. Which advertisement to show and which of several treatments to give the next patient have the
+same shape. What is missing compared with the flat is a map. Whatever the robot does now, it faces the same four sockets
+at the next visit.
+
+## What a choice costs {#sec-regret}
+
+Write $q(a)$ for the expected reward of action $a$, called its **value**. Here it is the chance that socket $a$ charges, and
+from now on the four chances are 0.8, 0.55, 0.35 and 0.2. If you knew them you would always take the first, so each visit
+to another socket gives away the difference. These differences, 0.25, 0.45 and 0.6, are the **gaps**. The sum of what was
+given away is the **regret** [@agarwal2026reinforcement, p. 63].
+
+Suppose the 60 visits went 40, 10, 6 and 4 times to the four sockets. The regret is
+
+$$
+10 \times 0.25 + 6 \times 0.45 + 4 \times 0.6 = 7.6 ,
+$$
+
+and in general, with $N(a)$ for the number of visits,
+
+$$
+\text{regret} = \sum_a N(a)\,\bigl(\max_{b} q(b) - q(a)\bigr) .
+$$ {#eq-regret}
+
+Lucky and unlucky outcomes do not enter, only the choices. A method is good if its $N(a)$ stay small for the bad actions,
+and this has to happen without knowing which ones are bad.
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def play(chances, choose, visits, rng):
+    """Visit sockets. Returns the chosen ones and the rewards."""
+    k = len(chances)
+    tried, average = np.zeros(k), np.zeros(k)
+    chosen, rewards = [], []
+    for _ in range(visits):
+        a = choose(tried, average, rng)
+        reward = float(rng.random() < chances[a])
+        tried[a] += 1
+        average[a] += (reward - average[a]) / tried[a]
+        chosen.append(a)
+        rewards.append(reward)
+    return np.array(chosen), np.array(rewards)
+```
+
+The line that updates `average` is the running average, one per socket. All methods of this chapter remember the same two
+things, how often a socket was tried and what it brought on average. They differ only in `choose`.
+
+## Taking what looks best {#sec-greedy}
+
+The simplest rule tries every socket once and then always takes the highest average. It is called **greedy**.
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def best_of(scores, rng):
+    """The position of the largest score, by lot if several are equal."""
+    return rng.choice(np.flatnonzero(scores == scores.max()))
+```
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def greedy(tried, average, rng):
+    if tried.min() == 0:                     # every socket gets one visit
+        return tried.argmin()
+    return best_of(average, rng)
+```
+
+What if the best socket fails on its first visit? Its average is 0. As soon as any other socket has charged once, that
+one has an average above 0, and it stays above 0 whatever comes later. The greedy rule never goes back. The best socket
+fails with probability 0.2, and at least one of the others charges in the first round with probability
+$1 - 0.45 \times 0.65 \times 0.8 = 0.766$. So 15 % of all greedy players give up the best socket in the first four
+visits, for ever.
+
+There is a second way. If all four fail, the rule draws lots among them, and the best one is lost if another charges before
+the lot falls on it. That adds 2.5 %. In 4000 simulated days of 2000 visits, 18.2 % of the players visited the best socket
+exactly once, which agrees with $15.3 + 2.5 = 17.8$. Others lose it a little later, and after 2000 visits 22 % are on a
+wrong socket.
+
+![Regret of 4000 players after 2000 visits. The mean of the greedy players describes none of them.](figures/spread.svg){#fig-spread}
+
+A mean alone would hide this. Half of the greedy players have a regret below 2.3, better than any other method in this
+chapter. The rest pay for it with hundreds.
+
+### An average that chose its own samples {#sec-adaptive}
+
+Chapter 01 said that an average is right in the long run. Its samples were taken whatever they showed. A greedy player
+samples a socket as long as the average looks good and stops when it looks bad. Unlucky averages are never corrected and
+lucky ones are, so the averages that remain are too low.
+
+For two sockets with 0.8 and 0.55 and 20 greedy visits, all possible histories can be followed exactly, as in
+[chapter 01](../01-probability/index.qmd#sec-run). The expected value of the second average at the end is 0.34 instead of
+0.55, and that of the first is 0.67 instead of 0.8. Data collected by someone with an opinion carries that opinion. The same
+effect returns when an agent learns from data that another agent collected.
+
+## Trying at random {#sec-epsilon}
+
+**ε-greedy** repairs the rule with a coin. With a small probability ε it picks any socket by lot, and otherwise it is
+greedy [@sutton2018reinforcement, p. 28].
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def epsilon_greedy(epsilon):
+    def choose(tried, average, rng):
+        if rng.random() < epsilon:
+            return rng.integers(len(tried))
+        return greedy(tried, average, rng)
+    return choose
+```
+
+Now every socket is tried again and again, so no mistake lasts for ever. The price can be computed. A visit by lot
+costs the average gap, $(0 + 0.25 + 0.45 + 0.6)/4 = 0.325$. With $\varepsilon = 0.1$ every visit costs at least
+$0.1 \times 0.325 = 0.0325$ on average, also after a year, when everything worth knowing is known. In the simulation it is
+0.0325 per visit in the second thousand.
+
+The rule wastes its trials, too. It visits the socket with 20 % as often as the one with 55 %, although after some
+visits only one of the two could still turn out to be the best.
+
+## Giving the benefit of the doubt {#sec-ucb}
+
+A socket deserves another visit if it might be better than it looks. How much better could it be? An average over many visits
+is reliable and one over few is not, so the room for doubt shrinks with the number of visits. **UCB**, short for upper
+confidence bound, adds this room to the average and takes the socket with the highest sum
+[@sutton2018reinforcement, pp. 35-36]:
+
+$$
+\text{score}(a) = \bar X(a) + c \sqrt{\frac{\ln t}{N(a)}} ,
+$$ {#eq-ucb}
+
+where $\bar X(a)$ is the average, $N(a)$ the number of visits to $a$ and $t$ the number of the present visit. Take
+$c = 0.5$ at visit 20 after these results:
+
+| Socket | Visits | Average | Doubt | Score |
+|:--|--:|--:|--:|--:|
+| 1 | 10 | 0.7 | 0.27 | 0.97 |
+| 2 | 5 | 0.6 | 0.39 | 0.99 |
+| 3 | 2 | 0.5 | 0.61 | **1.11** |
+| 4 | 2 | 0.0 | 0.61 | 0.61 |
+
+: Socket 3 has neither the best average nor the best excuse alone, but the best sum. {#tbl-ucb}
+
+The rule goes to socket 3. If it fails there, both its average and its doubt go down, and the turn passes to another.
+While a socket is left alone, $\ln t$ grows and so does its doubt, slowly. No socket is forgotten, and bad ones are visited
+ever more rarely.
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def ucb(c):
+    def choose(tried, average, rng):
+        if tried.min() == 0:
+            return tried.argmin()
+        t = tried.sum() + 1
+        return best_of(average + c * np.sqrt(np.log(t) / tried), rng)
+    return choose
+```
+
+### Where the square root comes from {#sec-hoeffding}
+
+The standard error of an average is $\sigma/\sqrt n$, which explains the $\sqrt{N(a)}$ below the line. The logarithm comes
+from asking for more and more certainty. Hoeffding's inequality bounds the chance that an average of $n$ rewards
+between 0 and 1 lies more than $b$ below its expectation by $e^{-2nb^2}$. Put in the doubt with $c = \sqrt 2$:
+
+$$
+b = \sqrt{\frac{2 \ln t}{n}}
+\quad\Longrightarrow\quad
+e^{-2nb^2} = e^{-4 \ln t} = t^{-4} .
+$$
+
+With this constant, the chance that the score of a socket lies below its true value is at most $t^{-4}$ for a given number of
+visits, and that vanishes quickly. (The proof cited below uses the same inequality for rewards between −1 and 1, on p. 65.) If the score of the best socket is never below 0.8, a worse socket is chosen only
+while its own score is above 0.8. For that its doubt has to be larger than its gap, and this ends after a number
+of visits that grows with $\ln t$. From an argument of this kind it follows that the regret of UCB grows only like
+the logarithm of the number of visits, with a proof in @agarwal2026reinforcement [pp. 64-66] for a close variant.
+ε-greedy with a fixed ε grows in proportion to the visits.
+
+## Drawing from what you believe {#sec-thompson}
+
+The third idea keeps more than a score. It keeps, for each socket, a distribution over what its chance might be.
+
+Before the first visit every chance $q$ between 0 and 1 is equally plausible, which is the constant density 1. Now the
+socket charges. By the rule for [conditional probability](../01-probability/index.qmd#sec-given), each candidate $q$ is
+weighted by how well it predicted this, and it predicted it with probability $q$. After one charge the density is therefore
+proportional to $q$. A failure multiplies by $1 - q$. After $m$ charges and $n$ failures,
+
+$$
+f(q) \propto q^{m} (1 - q)^{n} .
+$$ {#eq-beta}
+
+This is the **Beta distribution** with parameters $1 + m$ and $1 + n$ [@murphy2025reinforcement, p. 179]. After 3 charges
+and 1 failure it is $20\, q^3 (1 - q)$, with the mean $4/6$.
+
+**Thompson sampling** draws one number from the curve of each socket and visits the socket with the highest draw
+[@murphy2025reinforcement, p. 177]. A socket with a wide curve sometimes draws a high number and gets its trial. One
+whose curve lies clearly below another's hardly ever does. Each socket is chosen exactly as often as it is believed to be
+the best one.
+
+```{.python filename="chapters/03-bandits/scratch.py"}
+def thompson(tried, average, rng):
+    charged = average * tried
+    failed = tried - charged
+    guess = rng.beta(1 + charged, 1 + failed)     # one draw per socket
+    return guess.argmax()
+```
+
+{{< video media/beliefs.mp4 title="The four curves of Thompson sampling during 400 visits. The dashed lines are the true chances" >}}
+
+At the end of the film the curve of the best socket is a narrow peak, and those of the others are still wide. The method
+knows little about them, and it knows enough. Nobody has to find out whether a socket charges in 20 or in 35 % of the
+cases when another is known to be better than both.
+
+Step through the three methods and watch what makes them choose. The dashed line is the true chance, which the method
+cannot see. The thick mark is the score that won.
+
+```{ojs}
+//| echo: false
+insideView(sockets)
+```
+
+## Who wins? {#sec-bandit-experiment}
+
+::: {.callout-tip appearance="simple"}
+## Predict before you look
+
+Five methods play 2000 visits. They are greedy, ε-greedy with 0.1, UCB with the constant 1.41 of the theory, UCB with 0.5, and
+Thompson sampling. Put them in order.
+:::
+
+![Mean regret of 4000 players per method. The standard error at the end is at most 0.4, except for greedy with
+4.6.](figures/regret.svg){#fig-regret}
+
+UCB with $c = 0.5$ ends at 13, Thompson sampling at 15, ε-greedy at 74, UCB with 1.41 at 75 and greedy at 147. The
+constant from the proof is safe for every bandit with rewards between 0 and 1, and that safety is expensive here. The curve
+of UCB with 1.41 bends, and that of ε-greedy does not, so on longer days UCB will be ahead. At 2000 visits the guarantee
+has not paid off yet.
+
+The order also depends on the length of the day. In the 60 visits of the game, greedy has a regret of 6.3 and Thompson
+sampling one of 7.1. What is learned late in a short day can no longer be used.
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+Four predictions were written into `validate.py` before the long runs. One failed. Thompson sampling was expected to
+have the lowest regret after 2000 visits, and UCB with 0.5 beat it, 13.1 against 15.2.
+
+Is 0.5 a better method or a lucky constant? As a follow-up every player got four sockets of its own, with chances drawn
+evenly between 0 and 1. Then Thompson sampling has 16.4 and UCB with 0.5 has 17.5, both with a standard error of 0.2. UCB
+with 0.25 has 22 and with 1.0 it has 46. The constant matters more than the difference between the two methods, and Thompson
+sampling needs none. It has another assumption, that every chance was equally plausible at the start, which is exactly
+true in the follow-up.
+
+The other three held. UCB with 1.41 had more regret than ε-greedy, by one point. The greedy averages were too low. The
+constant step of the next section cut the regret after a change by more than half.
+:::
+
+## When the sockets change {#sec-drift}
+
+After 1000 visits somebody repairs the worst socket and breaks the best one, so that the two swap their chances. An ε-greedy
+robot has visited the old favourite about 900 times by then. Its average is 0.8, and each new failure moves it by less than a
+thousandth. The rule needs hundreds of failures before it believes them.
+
+The remedy is the constant step size of chapter 02:
+
+$$
+Q \leftarrow Q + \alpha\,(R - Q) .
+$$ {#eq-constant}
+
+A reward that came $j$ visits ago has the weight $\alpha (1 - \alpha)^j$ in this estimate
+[@sutton2018reinforcement, pp. 32-33]. With $\alpha = 0.1$ the last 22 visits carry 90 % of the weight, and older ones are
+forgotten.
+
+![4000 robots with ε = 0.1. At visit 1000 the best and the worst socket change places.](figures/change.svg){#fig-change}
+
+Three hundred visits after the swap, the robots with the constant step make 84 % of their visits to the new best socket.
+Those with plain averages make 2 %, and even after another 1000 visits only 30 %. The regret of the second half is 77 against 499. In the first half, where nothing
+changes, the plain average is better, 42 against 55. Forgetting costs something when there is nothing to forget.
+
+In the rest of this book the second case is the common one. A learning agent changes its own behaviour, and with it
+the rewards it can expect from any room.
+
+## Where this goes {#sec-bandits-next}
+
+Bandits have actions and rewards but no consequences. In the flat, a move decides where the robot stands next, and a
+choice that pays nothing now can be the right one. For this the robot needs a description of how rooms follow each other,
+which is the subject of chapter 04. The question how much to explore stays open throughout. ε-greedy is the crudest of the
+three answers and still the one that most of the following algorithms use, because it needs no measure of doubt.
+Sutton and Barto give two reasons why UCB is hard to carry over, changing rewards and large state spaces
+[@sutton2018reinforcement, p. 36].
+
+## Exercises
+
+1. A player visited the four sockets 25, 15, 10 and 10 times. What is the regret? What would 60 visits by lot cost?
+2. Continue @tbl-ucb. Socket 3 fails. Compute its new average and all four scores at visit 21. Which socket is next?
+3. How should ε change over time so that ε-greedy stops paying 0.0325 per visit and still never gives up a socket?
+   Compare with the conditions on step sizes in [chapter 02](../02-descent/index.qmd#sec-sgd)
+4. Fill in the two functions in `exercise.py` and run it. The first starts every average with a high value, called
+   optimistic initial values [@sutton2018reinforcement, p. 34], and the second is Bayes' rule for a socket whose chance is
+   one of a few values
+5. Use your `optimistic` as a third argument to `best_of` and let it play 2000 visits against `greedy`. How often does it lose
+   the best socket with a start value of 1?
+6. The sockets now charge with 0.80 and 0.79. Which of the five methods do you expect to have the largest regret after 2000
+   visits, and does it matter?
+7. Two robots share the corridor, and each sees only its own results. Would you let them share a table of averages? What
+   changes if one of them is greedy? Think of @sec-adaptive
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $15 \times 0.25 + 10 \times 0.45 + 10 \times 0.6 = 14.25$. By lot it is $60 \times 0.325 = 19.5$
+2. The average becomes $1/3$. With $\ln 21 = 3.04$ the scores are $0.7 + 0.28 = 0.98$, $0.6 + 0.39 = 0.99$,
+   $0.33 + 0.50 = 0.84$ and 0.62. Socket 2 is next
+3. It should go to 0, so that the cost per visit vanishes, and its sum should be infinite, so that every socket is
+   visited without end. $\varepsilon_t = 1/t$ does both. The first step-size condition is the same demand
+4. One way to write them is
+
+```{.python filename="chapters/03-bandits/solutions.py"}
+def optimistic(start, tried, average):
+    return (start + tried * average) / (1 + tried)
+
+
+def posterior(prior, charged, failed):
+    joint = {q: p * q ** charged * (1 - q) ** failed for q, p in prior.items()}
+    whole = sum(joint.values())
+    return {q: p / whole for q, p in joint.items()}
+```
+
+5. In about 10 % of the days instead of 22 %. One extra reward of 1 keeps a socket interesting after a first failure, and
+   its effect fades as real visits come in. It cannot repair a long run of bad luck
+6. The methods end between 7.6 and 9.5, with greedy last, and the largest possible regret in 2000 visits is 20. By the rule of [chapter 01](../01-probability/index.qmd#sec-back) it takes about 13 000 visits to each socket to tell 0.80 from
+   0.79. A small gap is hard to find and cheap to miss
+7. Sharing gives each robot twice the data. A greedy robot adds samples that stop after bad luck, so the shared averages of
+   the sockets it gave up are too low. The exploring robot repairs this with its own later visits
+:::

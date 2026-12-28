@@ -1,0 +1,344 @@
+---
+description: "Predict where a robot will be, how long it will take and what it will earn, from one table of probabilities"
+---
+
+# Markov chains {#sec-markov .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a fixed route on a slippery floor into a matrix, and compute where the robot is after any number of moves
+- compute how often it passes each room, how long a run takes and where it ends, without simulating
+- get the expected total from each room by solving linear equations
+- decide whether a description of the world remembers enough, and repair one that does not
+:::
+
+You need [conditional probability](../01-probability/index.qmd#sec-given), and vectors and matrices from
+[chapter 02](../02-descent/index.qmd#sec-matrices).
+
+## Play first {#sec-hidden}
+
+The robot is on the west route of [chapter 01](../01-probability/index.qmd#sec-run), down from A and then along the bottom
+to the charger, and one move in five goes sideways. It left room A a few moves ago and you cannot see it. Click the place
+where you think it is. It may have reached an end already, and then it stays there.
+
+After your guess the map shows how likely each place was.
+
+```{ojs}
+//| echo: false
+import {whereGame, flow} from "./chain.js"
+chain = FileAttachment("data/chain.json").json()
+whereGame(chain)
+```
+
+Nobody can be right every time. A player who always names the most likely place finds the robot in 52 % of the rounds.
+To play like that you need the probability of every place after every number of moves. The first half of this chapter
+computes it, and the second half gets the totals from the same table.
+
+## A route as a table {#sec-matrix}
+
+On a fixed route the action is decided by the room, so for each room there is one distribution of the next place. Written as
+rows, they form a table. Here is its upper left part for the west route:
+
+| from \\ to | A | B | C | D | E | F | … |
+|:--|--:|--:|--:|--:|--:|--:|:-:|
+| A | 0.1 | 0.1 | | 0.8 | | | |
+| B | | 0.2 | 0.8 | | | | |
+| C | | 0.1 | | | 0.8 | | |
+| D | | | | 0.2 | | 0.8 | |
+
+: Empty cells are 0. In row C the missing 0.1 lies further right, at the socket. {#tbl-transition}
+
+The entry in row $i$ and column $j$ is the probability that the next place is $j$ if the robot is now in $i$. The table is
+the **transition matrix** $P$ [@grinstead1997introduction, p. 406]. Each row is a distribution and sums to 1. The three
+ends get rows too. Nobody leaves an end, so such a row has a 1 on the diagonal, and the state is called **absorbing**
+[@grinstead1997introduction, p. 416].
+
+```{.python filename="chapters/04-markov/scratch.py"}
+def transition_matrix(route):
+    """P[i, j]: the probability of going from i to j in one move."""
+    P = np.zeros((11, 11))
+    for i, room in enumerate(ROOMS):
+        for (new, _, _), p in answers(room, route[room]).items():
+            P[i, PLACES.index(new)] += p
+    for end in range(8, 11):
+        P[end, end] = 1              # nobody leaves an end
+    return P
+```
+
+A sequence of states in which the next one is drawn from a table like this is a **Markov chain**. The table asks where the
+robot is and nothing else. How it got there, and how long ago it started, plays no role
+[@grinstead1997introduction, p. 405]. @sec-memory looks at a floor where this is wrong.
+
+## After two moves, after twenty {#sec-powers}
+
+Where is the robot after two moves from A? Take room D. After one move it is in A, B or D with 0.1, 0.1 and 0.8. To be in
+D after the second move, it comes from one of these three:
+
+$$
+\underbrace{0.1 \times 0.8}_{\text{from A}} + \underbrace{0.1 \times 0}_{\text{from B}} + \underbrace{0.8 \times 0.2}_{\text{from D}} = 0.24 .
+$$
+
+This is the rule "multiply along a way, add over the ways" again. It is also an inner product, of the present distribution
+with column D of the matrix. Doing it for all columns at once is the product of a row vector with a matrix. If $\mu_t$ is the
+row of probabilities after $t$ moves,
+
+$$
+\mu_{t+1} = \mu_t P, \qquad \mu_t = \mu_0 P^t .
+$$ {#eq-push}
+
+So the entry $(i, j)$ of the power $P^t$ is the probability of being in $j$, $t$ moves after a start in $i$
+[@grinstead1997introduction, p. 407].
+
+```{.python filename="chapters/04-markov/scratch.py"}
+def after(P, start, moves):
+    """Where the robot is after some moves: one probability per place."""
+    where = np.zeros(len(P))
+    where[start] = 1
+    for _ in range(moves):
+        where = where @ P
+    return where
+```
+
+Chapter 01 needed a list of every combination of room and total. This needs eleven numbers, whatever the number of moves.
+
+Move the probability along yourself. The darker a place, the more likely the robot is there.
+
+```{ojs}
+//| echo: false
+flow(chain)
+```
+
+Look at the west route after 5 and after 6 moves. After 5, a run without a slip has just arrived, and every other run is
+spread over the rooms behind. The film shows both routes side by side. On the north route the probability passes the socket and the
+stairs, and some of it stays there.
+
+{{< video media/flow.mp4 title="Probability of every place for the west and the north route, 0 to 16 moves" >}}
+
+## How often, how long, where to {#sec-visits}
+
+![Share of the runs that have ended.](figures/length.svg){#fig-length}
+
+Sooner or later every run ends. Wherever the robot is, an end can be reached from there, and in such a chain the walk is
+absorbed with probability 1 [@grinstead1997introduction, p. 417]. How long does it take on average?
+
+Count the visits. Let $N_{ij}$ be the expected number of times that a robot started in room $i$ is in room $j$, where the
+start counts as a visit. Look one move ahead, as in [chapter 01](../01-probability/index.qmd#sec-total). There is one visit now
+if $i = j$. After that the robot is in some room $k$ with probability $P_{ik}$ and makes $N_{kj}$ visits from there:
+
+$$
+N_{ij} = \mathbb 1\{i = j\} + \sum_{k \text{ a room}} P_{ik} N_{kj} .
+$$
+
+With $Q$ for the part of $P$ that leads from rooms to rooms and $I$ for the matrix with ones on the diagonal, this is
+$N = I + QN$, hence
+
+$$
+(I - Q)\, N = I \quad\Longrightarrow\quad N = (I - Q)^{-1} .
+$$ {#eq-fundamental}
+
+$M^{-1}$ is the **inverse** of $M$, the matrix with $M M^{-1} = I$. For chains with absorbing states, $N$ is called the
+fundamental matrix [@grinstead1997introduction, p. 418].
+
+Try it on a chain that fits on one line. From E and H the robot can only reach E, H, the stairs and the charger.
+
+![The last two rooms of the route. The numbers are the probabilities of the next place.](figures/two-rooms.svg){#fig-two-rooms}
+
+$$
+Q = \begin{pmatrix} 0.1 & 0.8 \\ 0.1 & 0.1 \end{pmatrix}, \quad
+I - Q = \begin{pmatrix} 0.9 & -0.8 \\ -0.1 & 0.9 \end{pmatrix}, \quad
+N = \frac{1}{0.73} \begin{pmatrix} 0.9 & 0.8 \\ 0.1 & 0.9 \end{pmatrix} .
+$$
+
+Multiply the last two to see that the result is $I$, with $0.9 \times 0.9 - 0.8 \times 0.1 = 0.73$. The second row says that
+a robot starting in H is in E $0.1/0.73 = 0.137$ times and in H 1.233 times on average. Everything else follows from
+these numbers.
+
+**How long?** Each visit to a room is followed by one move, so the expected number of moves is the sum of the row. From H it is
+$1/0.73 = 1.37$. For the whole west route from A it is 6.31, where a run without a slip takes 5. The north route
+takes 5.76, and part of the reason is that more of its runs end early on the stairs.
+
+**Where to?** Every visit to E leads to the stairs with 0.1, so a run from H ends there with probability
+$0.137 \times 0.1 = 0.014$, and at the charger with $1.233 \times 0.8 = 0.986$. In matrix form the probabilities of the ends are
+$N R$, where $R$ holds the columns of $P$ that lead from rooms to ends [@grinstead1997introduction, p. 420].
+
+```{.python filename="chapters/04-markov/scratch.py"}
+def visits(P):
+    """N[i, j]: how often a robot that starts in room i is in room j."""
+    Q = P[:8, :8]                    # from room to room
+    return np.linalg.inv(np.eye(8) - Q)
+
+
+def ends(P):
+    """The probability of every end, for a start in each room."""
+    return visits(P) @ P[:8, 8:]
+```
+
+## Rewards on a chain {#sec-reward-chain}
+
+Every visit to a room also earns something, the expected reward $r_i$ of the next move. In E it is −1.9, as computed in
+[chapter 01](../01-probability/index.qmd#sec-expectation). In H it is $0.8 \times 10 - 0.2 = 7.8$. A Markov chain with a reward for each
+state is a **Markov reward process**. Its expected total is the number of visits times what a visit earns:
+
+$$
+v_H = 0.137 \times (-1.9) + 1.233 \times 7.8 = 9.36 .
+$$
+
+This is the 683/73 from chapter 01, found by a different way. In general $\mathbf v = N \mathbf r$, and multiplying
+both sides by $I - Q$ gives
+
+$$
+\mathbf v = \mathbf r + Q \mathbf v .
+$$ {#eq-reward-chain}
+
+Read a single row of it: what a room is worth is what the next move earns, plus what the next room is worth on average.
+Chapter 01 wrote this down for two rooms and solved it on paper. Now it is one line for any number of rooms.
+
+```{.python filename="chapters/04-markov/scratch.py"}
+def values(P, r):
+    """The expected total from each room: solve v = r + Q v."""
+    return np.linalg.solve(np.eye(8) - P[:8, :8], r)
+```
+
+For the west route it returns 4.12 in A and 9.36 in H, the same as the full distributions of chapter 01. The method
+is exact, and it is limited by size. A chain with $n$ states needs a table with $n^2$ entries, and solving
+the equations takes time that grows like $n^3$.
+
+::: {.callout-warning appearance="simple"}
+## A check that cannot fail
+
+Leave the three ends in the equations, as rows that lead to themselves with reward 0. Then $\mathbf v = \mathbf r + P \mathbf v$ still
+holds for the right values, and it also holds if you add 100 to all of them. The matrix $I - P$ has no inverse. A
+routine that returns some solution anyway may give the ends a value other than 0 and shift every room by the same amount, and
+putting the result back into the equation confirms it. Fix the ends at 0, or leave them out as `values` does.
+:::
+
+## When the room is not enough {#sec-memory}
+
+The robot has driven through a puddle. After a slip its wheels are wet, and the next move slips with probability 0.6. After a
+good move they are dry, and the next one slips with 0.1. Over a long time it is still one move in five.
+
+Somebody records thousands of runs from A and counts how often each room is followed by each place, without knowing about the
+puddle. Of the visits to E, 62 % happen with wet wheels, because the usual way into E on this route is a slip. The records
+therefore say that a move in E ends on the stairs in 20.5 % of the cases.
+
+| In room E, told to go down | reaches the stairs |
+|:--|--:|
+| by the records of the room | 20.5 % |
+| wheels dry | 5 % |
+| wheels wet | 30 % |
+
+: One room, two situations. {#tbl-wet}
+
+The number 20.5 is a correct average and describes neither situation. The chance of the next place depends on
+something beyond the present room, so the rooms alone do not form a Markov chain. They lack the **Markov property**. A state
+has it if it contains everything about the past that makes a difference for the future
+[@sutton2018reinforcement, p. 49]. It is a demand on the description you choose. The puddle does not violate it. Leaving
+the wheels out of the description does.
+
+The repair is to put them in. With the states (room, dry) and (room, wet) there are 16 instead of 8, the next state depends only on
+the present one, and every formula of this chapter works again.
+
+![Expected total from each room on the west route, with dry and with wet wheels.](figures/wet.svg){#fig-wet}
+
+How bad is it to ignore the wheels? For an average over whole runs from A it does no harm at all. The chain fitted to the rooms
+gives 4.05 for A and the right probabilities of all three ends, exactly. The reason is @eq-fundamental, which needs only how often each
+departure happens on average, and that is what the records count. The error shows up elsewhere:
+
+- the fitted chain gives E a value of 3.39, while it is 6.77 with dry and −0.06 with wet wheels
+- the variance of the total comes out as 17.2 instead of 20.9, so results look steadier than they are
+- the best action in E depends on the wheels. With wet wheels, pushing left against the wall is worth 4.29, because the robot cannot fall
+  and has a good chance to dry. Going down is worth −0.06. An agent that sees only the room can never find this out
+
+Real robots always leave something out. The present camera image does not show how fast a door is moving, and two images in a row do.
+Whether a state is Markov is seldom a yes or no question in practice, and Sutton and Barto expect that the states of real
+agents will not be [@sutton2018reinforcement, p. 465]. What matters is whether the missing part would change a decision.
+
+::: {.callout-note appearance="simple"}
+## What was predicted
+
+Two predictions were written into `validate.py` once the values of E were known. The fitted chain gets the variance of the
+total wrong by at least 10 %, and pushing against the wall in (E, wet) is better than going down by at least 1 point. Both
+held, with 18 % and 4.35 points. That the mean from A and the ends come out exactly right had not been expected.
+:::
+
+## A robot that never stops {#sec-patrol}
+
+Some tasks have no end. Let the robot patrol. As soon as it reaches an end, it is carried back to A and starts again.
+Now $\mu_t$ does not drain into the ends. It settles, and after some moves it is the same from step to step:
+
+$$
+\mu = \mu P .
+$$ {#eq-stationary}
+
+A distribution with this property is **stationary**. If from some time on every state can be reached from every other in the same
+number of moves, the chain has exactly one, and $\mu_t$ approaches it from any start [@grinstead1997introduction, pp. 433-434].
+By @eq-stationary, $\mu$ is an eigenvector of $P^\top$ with eigenvalue 1, in the terms of
+[chapter 02](../02-descent/index.qmd#sec-valley).
+
+On the west route the robot spends 17.6 % of its time in A. There is a check for this. A round lasts 6.31 moves and contains 1.11
+visits to A, and $1.11 / 6.31 = 0.176$. The average reward per move is $4.12 / 6.31 = 0.65$, against 0.45 on the north
+route.
+
+The condition is needed. Two rooms that always lead to each other have the stationary distribution (½, ½), but a robot
+that starts in the first is there after every even number of moves with certainty, for ever.
+
+## Where this goes {#sec-markov-next}
+
+In a Markov chain nobody decides anything. The route was fixed first, and then the table followed from it. The wet wheels have
+already shown a room where the better action depends on the state. Chapter 05 puts the actions back in, and the chain becomes
+a decision process. @eq-reward-chain stays with us, and in chapter 07 it is called the Bellman equation.
+
+## Exercises
+
+1. Compute by hand the distribution after two moves on the north route from A
+2. Use $N$ for E and H to compute the expected number of moves from E, and the probability that a run from E ends on the stairs
+3. On the west route from A the expected number of visits to C is 0.123. Is that the probability that a run passes through C?
+4. Fill in the two functions in `exercise.py` and run it. The first answers questions like the last one, and the second
+   estimates a transition matrix from recorded episodes
+5. A frog sits on one of three stones in a row. From the middle it jumps to either side with probability ½, and from the outer stones always
+   to the middle. Find the stationary distribution. Does $\mu_t$ approach it from every start?
+6. The robot's battery may be low, and then it moves only every second time. Which of these must be part of the state so that the
+   Markov property holds: the room, the battery level, the number of moves so far, whether it moved last time?
+7. Fit a matrix with your `fit` to 100 simulated runs of `wet_chain` that record only the room, and to 100 that record the room and
+   the wheels. Which one predicts better what happens in E? Which one has more numbers to estimate from the same data?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. After one move A 0.1, B 0.8, D 0.1. After two, A $0.1 \times 0.1 = 0.01$, B $0.1 \times 0.8 + 0.8 \times 0.2 = 0.24$, C
+   $0.8 \times 0.8 = 0.64$, D $0.1 \times 0.1 + 0.1 \times 0.2 = 0.03$ and F $0.1 \times 0.8 = 0.08$
+2. $(0.9 + 0.8)/0.73 = 2.33$ moves, and $0.9/0.73 \times 0.1 = 0.123$
+3. No. Some runs are in C more than once, by slipping back to B, so the probability is a little smaller. It is
+   $N_{AC}/N_{CC} = 0.111$, because a run that reaches C at all has $N_{CC}$ visits from then on
+4. One way to write them is
+
+```{.python filename="chapters/04-markov/solutions.py"}
+def ever(P, start, goal):
+    P = P.copy()
+    P[goal] = 0
+    P[goal, goal] = 1
+    stay = np.isclose(np.diag(P), 1)
+    if stay[start]:
+        return float(start == goal)
+    Q, into = P[np.ix_(~stay, ~stay)], P[~stay, goal]
+    answer = np.linalg.solve(np.eye(len(Q)) - Q, into)
+    return answer[np.flatnonzero(~stay).tolist().index(start)]
+
+
+def fit(episodes, places):
+    counts = np.zeros((len(places), len(places)))
+    for episode in episodes:
+        for here, there in zip(episode, episode[1:]):
+            counts[places.index(here), places.index(there)] += 1
+    departures = counts.sum(axis=1, keepdims=True)
+    return counts / np.maximum(departures, 1)
+```
+
+5. (¼, ½, ¼). It is not approached from any single stone. After every second jump the frog is back in the middle or back outside, as
+   with the two rooms
+6. The room, the battery level, and whether it moved last time if the battery is low. The number of moves is not needed as long as the
+   battery level is known
+7. The second one, for E. It has twice as many rows, and each gets fewer records, so with little data its rarely visited rows are
+   poorly known. A richer state costs data
+:::

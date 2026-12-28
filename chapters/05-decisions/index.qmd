@@ -1,0 +1,314 @@
+---
+description: "Say exactly what a robot can do, what it sees and what it is paid for, and see how easily the payment goes wrong"
+---
+
+# Decision processes {#sec-mdp .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write down a problem as states, actions, rewards and one table of probabilities
+- build it as an environment with `reset` and `step`, and test that it does what the table says
+- tell an episode that ended from one that was stopped, and say why the difference changes what is learned
+- foresee some of the ways in which a reward asks for something other than what was meant
+:::
+
+You need the transition matrix from [chapter 04](../04-markov/index.qmd#sec-matrix). The code uses a small Python class.
+
+## Play first {#sec-orders}
+
+In this game you know the rules and the robot is perfect. It knows the flat and its slippery floor, and it always chooses the
+actions that bring the highest total on average. All that changes from round to round is what it is paid. Read the numbers and
+say where it will go.
+
+```{ojs}
+//| echo: false
+import {rewardGame, clock, designer} from "./decisions.js"
+decisions = FileAttachment("data/decisions.json").json()
+rewardGame(decisions)
+```
+
+::: {.callout-note appearance="simple"}
+## How well did the author do?
+
+Before anything was computed, the author wrote down what a perfect robot would do in six such cases and with 4 and 5 moves on the
+clock of @sec-clock. Three of the eight guesses were wrong. A cost of 3 per move was expected to leave the charger attractive, and
+79 % of the runs end at the socket. A bonus of 2 for entering room C was expected to make the robot go in circles. It does not,
+because every return costs 1 on the way out and 1 on the way in. With 3 it does. The third miss is in @sec-clock.
+:::
+
+The robot did nothing wrong in any round. It did what the numbers asked for. This chapter gives the problem a precise form, in which such
+questions can be computed, and then returns to the rewards.
+
+## The four parts {#sec-parts}
+
+![Agent and environment. Everything the agent cannot change at will belongs to the right side.](figures/loop.svg){#fig-loop}
+
+A **Markov decision process**, or MDP, is what the robot has been living in since chapter 00. It consists of a set of
+**states**, a set of **actions**, a set of **rewards**, and the function
+
+$$
+p(s', r \mid s, a) = \Pr\{S_{t+1} = s', R_{t+1} = r \mid S_t = s, A_t = a\} ,
+$$ {#eq-dynamics}
+
+the probability of the next state and the reward for each state and action [@sutton2018reinforcement, p. 48]. If the
+sets are finite the MDP is called finite. In the flat there are 8 rooms and 4 actions, hence 32 distributions, and one of them is
+
+| from E, told to go down | $s'$ | $r$ | $p(s', r \mid s, a)$ |
+|:--|:--|--:|--:|
+| wheels hold | H | −1 | 0.8 |
+| slip to the left, a wall | E | −1 | 0.1 |
+| slip to the right | stairs | −10 | 0.1 |
+
+: One of the 32 rows of the flat. {#tbl-dynamics}
+
+Everything else can be computed from this function. Leave the rewards out by adding over them, and what remains is the
+probability of the next state, $p(s' \mid s, a) = \sum_r p(s', r \mid s, a)$. Weight the rewards by their probabilities, and the
+result is the expected reward of the move [@sutton2018reinforcement, p. 49]:
+
+$$
+r(s, a) = \sum_{s', r} r \; p(s', r \mid s, a), \qquad r(\text{E}, \text{down}) = -0.8 - 0.1 - 1 = -1.9 .
+$$ {#eq-expected-reward}
+
+Fix one action per room, as the routes did, and each state has one distribution of the next state left. That is a Markov chain with
+rewards, and all of chapter 04 applies. An MDP is a bundle of such chains, one for each way to behave. The flat has $4^8 = 65\,536$ of
+them.
+
+### What belongs in the state {#sec-state-choice}
+
+The bar in @eq-dynamics says that only the present state and action matter. As with the wet wheels in
+[chapter 04](../04-markov/index.qmd#sec-memory), this is a demand on whoever writes down the state. An action adds a second question to the
+first. Does the state contain what the agent needs in order to choose well?
+
+### Where the agent ends {#sec-boundary}
+
+The robot's motors are part of the robot, and in the MDP they belong to the environment, because the agent orders a direction and cannot order
+that the wheels hold. The usual rule is that whatever the agent cannot change arbitrarily lies outside of it
+[@sutton2018reinforcement, p. 50]. This includes the computation of the reward, even if it happens on the same chip. Otherwise the best action would
+be to write a large number into the memory cell. An agent may know everything about its environment and still have to act in it. The boundary marks
+the limit of control and says nothing about knowledge.
+
+## Building the flat {#sec-environment}
+
+A program that learns should not see the table. It should only be able to act and look, as you did in chapter 00. The table stays inside, and
+two functions form the door. `reset` starts an episode and returns the first state. `step` takes an action, draws from the table and returns what
+happened.
+
+```{.python filename="chapters/05-decisions/scratch.py"}
+    def table(self, room, action):
+        """p(next, reward | room, action) as a dictionary."""
+        one, other = SIDES[action]
+        result = {}
+        for direction, p in ((action, 1 - self.slip),
+                             (one, self.slip / 2), (other, self.slip / 2)):
+            new = self.neighbour(room, direction)
+            key = new, self.ends.get(new, self.move)
+            result[key] = result.get(key, 0) + p
+        return result
+```
+
+```{.python filename="chapters/05-decisions/scratch.py"}
+    def step(self, action):
+        """One move: observation, reward, terminated, truncated, info."""
+        outcomes = self.table(self.room, action)
+        k = self.rng.choice(len(outcomes), p=list(outcomes.values()))
+        self.room, reward = list(outcomes)[k]
+        self.moves += 1
+        terminated = self.room in self.ends
+        truncated = not terminated and self.moves == self.limit
+        return self.room, reward, terminated, truncated, {}
+```
+
+The five return values are those of Gymnasium [@towers2024gymnasium], a standard interface for environments.
+A loop written for the flat therefore runs on any environment that follows it. The last value is a place for extra information, which the flat has no use for.
+
+```{.python filename="chapters/05-decisions/scratch.py"}
+def run(env, route, seed=None):
+    """One episode with a fixed action per room."""
+    room, _ = env.reset(seed)
+    total, over = 0, False
+    while not over:
+        room, reward, terminated, truncated, _ = env.step(route[room])
+        total += reward
+        over = terminated or truncated
+    return total, terminated
+```
+
+An environment with an error is worse than a learner with one, because every learner will look wrong in it. Two tests are cheap. Call `step` 4000
+times for each room and action and compare the frequencies with the table. The largest of the deviations is 2.2 standard errors, which is
+nothing unusual among 32 rows. Then let a route run whose value is known. The west route brings 4.12 on average in 6000 episodes, and the linear
+equations of chapter 04 say 4.12.
+
+## Ended or stopped {#sec-truncation}
+
+`step` returns two flags where one seems enough. An episode is over when the robot reaches an end. This is a fact of the task, and the state after it is a
+**terminal state** [@sutton2018reinforcement, p. 54]. An episode can also be over because somebody looked at the clock. The robot stands in G, and
+nothing in the flat has ended. The first case is called **terminated** and the second **truncated**.
+
+Suppose the clock stops every episode after 6 moves. On the west route 35 % of the runs are then unfinished. If you treat them as ended, the average
+total is 1.13. The route is worth 4.12. What is missing is the rest of the unfinished runs. A run that stands in H after six moves could still
+expect 9.36, and one in G 8.11. Add to each unfinished run what its last room is worth, and the average is 4.12 again, exactly.
+
+The same holds for a single move. A step from F to G costs 1. If G is worth 8.11, the move turned out to be worth
+
+$$
+-1 + 8.11 = 7.11
+$$
+
+to the robot, whether or not the clock rang at that moment. A program that takes "the episode is over" to mean "nothing more to come" writes down −1. It
+will learn that G is a bad room, and the more often the clock rings there, the worse. Only `terminated` may set the future to 0
+[@pardo2018time, pp. 1-2].
+
+The error is easy to make, because both flags leave the loop in the same way. Whenever you read or write a line such as `done = terminated or truncated`, look at what
+`done` is used for afterwards. For leaving the loop it is right. For computing a target it is wrong.
+
+### When the clock is part of the game {#sec-clock}
+
+Now suppose the battery really dies after six moves. Then nothing more comes, and the stop is an end like the others. But the robot must know how much
+time it has, because it matters for what to do. Move the slider and watch the arrow in A.
+
+```{ojs}
+//| echo: false
+clock(decisions)
+```
+
+With five moves left the charger is exactly five moves away, and a single slip makes it unreachable. The better choice in A is to go right, past C, where
+the socket and the lower rooms are both still open. The author had guessed down. From six moves on, down is best. With one move left, E turns to the left and drives
+against the wall, because the only thing left to do is not to fall.
+
+![The best action for each room and number of moves left. Orange arrows differ from the best action without a clock.](figures/clock.svg){#fig-clock}
+
+So with a real time limit the room alone is no longer a sufficient state. The pair (room, moves left) is [@pardo2018time, p. 1]. The two cases call for opposite treatment.
+
+| | The limit belongs to the task | The limit is a convenience of training |
+|:--|:--|:--|
+| Example | the battery dies | nobody wants to wait for a robot that is stuck |
+| Flag | terminated | truncated |
+| Value after the stop | 0 | that of the room reached |
+| Moves left in the state | yes | no |
+
+: Two clocks. {#tbl-clocks}
+
+The arrows were computed by counting backwards. With one move left, the best action is the one with the highest expected reward. With two left, it is the one with the
+highest reward plus what the next room is worth with one left, and so on. This idea carries chapter 07, and `plan` in `scratch.py` is a preview.
+
+### Tasks without an end {#sec-continuing}
+
+A task that breaks into episodes is called **episodic**, and one that goes on without limit, like the patrol of
+[chapter 04](../04-markov/index.qmd#sec-patrol), is **continuing** [@sutton2018reinforcement, p. 54]. For a continuing task the total reward can be infinite. In the third
+round of the game a move earned 1, and the robot could collect as much as it liked. Chapter 06 deals with this by discounting.
+
+One notation covers both kinds. Treat the end as a state that leads to itself for ever and pays 0 [@sutton2018reinforcement, p. 57]. Books differ here. In Zhao's, the target is a state like
+any other and can be left again and pay again [@zhao2025mathematical, p. 10], so the same grid has other values there.
+
+## Paying for the right thing {#sec-reward}
+
+The reward is the only place where the designer says what is wanted. The assumption behind the whole field is that a goal can be expressed as the
+expected sum of a number received step by step [@sutton2018reinforcement, p. 53]. The game showed what can go wrong with it. In each round the note described an intention, and the numbers expressed something else.
+
+It happens outside of toy flats. In a boat race that paid for power-ups along the track, the learned boat circled to collect them again and again, and did not finish the race
+[@skalse2022defining, p. 1]. A cleaning robot that is paid for seeing no mess can close its eyes [@amodei2016concrete, p. 7]. Such behaviour is called **reward hacking**. The learner has
+found a way to score well that its designer did not mean.
+
+Three patterns from the game are worth recognising:
+
+- **Paying for being busy.** With a positive reward per move, ending is a loss. The flat had −1 per move so that the robot has a reason to finish
+- **Paying for progress that can be undone.** A bonus for entering C can be earned again after leaving C. It works like a machine that gives a coin at every visit
+- **Changing the balance without noticing.** The charger at 10, the socket at 3 and the cost of a move of 1 belong together. Tripling one of them, for a good reason, moved the robot
+  to another end
+
+Rewards should say what is to be achieved. How to achieve it is what the agent is there to find out [@sutton2018reinforcement, p. 54].
+
+### A hint that does no harm {#sec-shaping}
+
+Often one does want to give a hint, because a reward that comes only at the end is hard to find by trying. A natural hint is 3 points for every move that brings the robot closer to
+the charger. The best robot then goes back and forth for ever, one step away and one step closer.
+
+The repair is to take the points back when the robot moves away. Give every place a number $\Phi$, for example minus its distance to the charger, and 0 at the ends. Add the difference to
+each reward:
+
+$$
+r' = r + \Phi(s') - \Phi(s) .
+$$ {#eq-shaping}
+
+Along an episode from A the additions cancel one another, up to the first and the last:
+
+$$
+\begin{aligned}
+&\bigl(\Phi(S_1) - \Phi(S_0)\bigr) + \bigl(\Phi(S_2) - \Phi(S_1)\bigr) + \dots + \bigl(\Phi(S_T) - \Phi(S_{T-1})\bigr) \\
+&\qquad = \Phi(S_T) - \Phi(S_0) = 0 - \Phi(\text{A}) = 5 .
+\end{aligned}
+$$
+
+Every run gets the same 5 points extra, whatever the robot did. So no way of behaving gains on another, and going round in circles earns nothing. The robot still
+gets its hint, because each good move now pays 0 and each step away costs 2. This is called **potential-based shaping**. The derivation needs $\Phi = 0$ at every end. With
+different values at the socket and the charger, the sum would favour one of them.
+
+### Your own rewards {#sec-design}
+
+Try to make the robot do each of these:
+
+- go to the socket although the charger pays more
+- jump down the stairs
+- reach the charger with as few falls as possible, however long it takes
+
+```{ojs}
+//| echo: false
+designer(decisions)
+```
+
+## Where this goes {#sec-mdp-next}
+
+The problem is now stated completely. What is missing is a way to judge a behaviour that does not follow a fixed route, and a way to compare a point now with a point later. Chapter
+06 provides both, and chapter 07 finds the best behaviour. From chapter 08 on, the robot has to manage with `reset` and `step` alone.
+
+## Exercises
+
+1. Write down the distribution $p(s', r \mid \text{H}, \text{up})$ and the expected reward
+2. A learner plays chess against a fixed opponent. What are the states, the actions and the reward? In which state does the environment move? What happens if the state is only the
+   present position and the rules forbid repeating a position three times?
+3. A vacuum robot gets 1 point for each gram of dust it picks up. Describe the best behaviour of a robot that is able to empty its bag. How would you change the reward?
+4. Fill in the function and the class in `exercise.py` and run it. You will need the corridor again in chapter 09
+5. In a task without an end, add 5 to every reward. Does the best behaviour change? What about a task with episodes?
+6. Use $\Phi$ = minus the distance, but give the stairs $\Phi = -1$, because they lie right next to the charger. By how much does falling now change the total? Is the hint still harmless?
+7. The robot gets 100 for the charger and 0 for everything else, also for moves. A learner that tries actions at random has just found the charger for the first time after 300 moves. What has it been told
+   about its first 299 moves? Compare with −1 per move
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. E with probability 0.8 and reward −1, G with 0.1 and −1, the charger with 0.1 and 10. The expected reward is $-0.9 + 1 = 0.1$, better than for most moves, although it is the wrong
+   direction
+2. The states are the positions in which the learner is to move, the actions the legal moves, and the reward is 1 for a win and 0 otherwise, for example. The opponent's reply is part of the
+   environment, so the next state is the position after it. The repetition rule depends on earlier positions, so the present position alone is not enough. The state needs the number of times each position has
+   occurred
+3. It empties the bag on the floor and picks the dust up again. Paying for a clean floor at the end of the day helps, and then the robot should not be the one who measures it
+4. One way to write them is
+
+```{.python filename="chapters/05-decisions/solutions.py"}
+def target(reward, next_room, terminated, truncated, worth):
+    return reward + (0 if terminated else worth[next_room])
+
+
+class Corridor:
+    def __init__(self, limit=None):
+        self.limit = limit
+
+    def reset(self, seed=None):
+        self.field, self.moves = 2, 0
+        return self.field, {}
+
+    def step(self, action):
+        self.field += 1 if action == "right" else -1
+        self.moves += 1
+        terminated = self.field in (0, 4)
+        truncated = not terminated and self.moves == self.limit
+        return self.field, int(self.field == 4), terminated, truncated, {}
+```
+
+5. Without an end, every behaviour gets the same 5 more per step, and nothing changes. With episodes, long ones gain more than short ones. In the flat a move would earn 4, and the robot would never
+   finish
+6. A run that ends on the stairs gets $\Phi(\text{stairs}) - \Phi(\text{A}) = -1 + 5 = 4$ extra and all others get 5, so a fall costs 1 more than before. This is a small change of the task and no longer only a hint
+7. Nothing. All of them were paid 0, and the good ones look like the useless ones. With −1 per move it has learned that wandering costs something, but also not where the charger is. How to spread the
+   news of a late reward over the moves before it is the subject of chapters 08 and 09
+:::
