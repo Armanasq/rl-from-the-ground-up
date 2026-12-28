@@ -1,0 +1,28 @@
+name: Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --extra dev --python 3.10
+      - run: uv run --no-sync pytest -q
+      - name: Run each chapter's checks    # validate.py exits non-zero only when a correctness check fails
+        run: |
+          for script in chapters/*/validate.py; do
+            [ -e "$script" ] || continue
+            echo "== $script"
+            uv run --no-sync python "$script"
+          done

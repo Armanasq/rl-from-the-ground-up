@@ -1,0 +1,37 @@
+project:
+  type: book
+  output-dir: _book
+  resources:
+    - "/chapters/*/data/*.json"
+    - "/chapters/*/media/*"
+
+book:
+  title: "RL from the Ground Up"
+  subtitle: "From the mathematics of decisions to reproducible research"
+  author: "Arman Asgharpoor"
+  date: last-modified
+  date-format: "D MMMM YYYY"
+  search: true
+  page-navigation: true
+  sidebar:
+    style: docked
+  page-footer:
+    left: "RL from the Ground Up, by Arman Asgharpoor"
+  chapters:
+    - index.qmd
+    - roadmap.qmd
+    - part: "Foundations"
+      chapters:
+        - chapters/00-the-problem/index.qmd
+    - references.qmd
+
+coursebook:
+  roadmap: roadmap.qmd
+
+# With the public repository, add repo-url, repo-actions and site-url under book.
+
+bibliography: references.bib
+lang: en-GB
+
+format:
+  coursebook-html: default

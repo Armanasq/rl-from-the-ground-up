@@ -1,0 +1,35 @@
+name: Publish
+
+# A push to main publishes the web pages to the gh-pages branch. Before the first run, create that branch once from your
+# own machine with `quarto publish gh-pages`, and set GitHub Pages to serve it
+on:
+  workflow_dispatch:
+  push:
+    branches: main
+    paths: ["**.qmd", "chapters/**", "_extensions/**", "_quarto.yml", "references.bib", ".github/coursebook.yml", ".github/workflows/publish.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: quarto
+        run: |
+          version=$(sed -n 's/^quarto: "\([0-9][0-9.]*\)"$/\1/p' .github/coursebook.yml)
+          test -n "$version" || { echo "quarto is not set in .github/coursebook.yml"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: ${{ steps.quarto.outputs.version }}
+      - run: quarto render
+      - run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+          quarto publish gh-pages --no-render --no-prompt --no-browser

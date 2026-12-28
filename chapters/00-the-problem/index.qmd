@@ -1,0 +1,384 @@
+---
+description: "Play the learner yourself, then name what you did and write it in fifty lines of Python"
+---
+
+# The problem {#sec-problem .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- describe a task as states, actions and rewards, and say when that is the wrong way to describe it
+- compute the return of an episode by hand
+- write an environment and the loop that connects it to an agent
+- explain why a learner has to try actions that look worse than the best one it knows
+:::
+
+You need Python lists, dictionaries and functions. No mathematics beyond adding and averaging is used.
+
+## Play first {#sec-play}
+
+Below are four buttons. You are somewhere, each button does something, and after each press you get a number. An attempt
+ends when the game says so, and the next one starts from the same place with the same rules. Your aim is the highest
+total in one attempt.
+
+Nobody will tell you the rules. Play at least five attempts before you open the map, and stay on this part of the page,
+because the next section gives the answer away.
+
+```{ojs}
+//| echo: false
+import {blindGame, loopStepper, policyEditor, learningPlayer} from "./world.js"
+world = FileAttachment("data/world.json").json()
+blindGame(world)
+```
+
+Before you read on, answer two questions for yourself. What was your best total, and what makes you believe there is no
+better one?
+
+## What you just did {#sec-words}
+
+@fig-map shows the world you were in. A robot starts in room A with a battery to charge. Every move costs 1. The weak
+socket in the top right gives 3, the charger in the bottom right gives 10, and the stairs between them cost 10. Each of
+these three ends the attempt. Walking into a wall costs 1 and leaves the robot where it is.
+
+![The robot's world and three ways through it. The dark cell is a wall.](figures/map.svg){#fig-map}
+
+You were given none of this, and you still found out part of it. The rest of this book is about programs that do the
+same. Their parts have names, and you have already met what each one refers to.
+
+| Word | In the game | Written |
+|:--|:--|:--|
+| **agent** | you, whatever chooses | |
+| **environment** | everything that answers the choice, here the rooms and the rules | |
+| **state** | the place you were in | $S_t$ |
+| **action** | the button you pressed | $A_t$ |
+| **reward** | the number you got back | $R_{t+1}$ |
+| **episode** | one attempt, from the start to an end | |
+
+: The vocabulary of the game. The small $t$ counts moves, starting at 0. {#tbl-words}
+
+The reward for the action at time $t$ carries the number $t+1$, because it arrives together with the next state. Sutton
+and Barto write it this way [@sutton2018reinforcement, p. 48], and so does this book. Some papers write $R_t$ for the
+same quantity, so check which one a formula means before you copy it into code.
+
+An agent and an environment only ever exchange these three messages. Step through one episode and watch them go round.
+
+```{ojs}
+//| echo: false
+loopStepper(world)
+```
+
+The boundary between the two is not the robot's skin. Whatever the agent cannot change at will belongs to the
+environment, and that includes the robot's own motors and battery [@sutton2018reinforcement, p. 50]. The agent is only
+the part that chooses.
+
+## The world in code {#sec-world-code}
+
+The map can be typed as it looks. Each letter is a room, and the three small letters are the ends.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+# s: weak socket, x: stairs, c: charger, #: wall
+MAP = ["ABCs",
+       "D#Ex",
+       "FGHc"]
+ENDS = {"s": 3, "x": -10, "c": 10}   # entering one ends the episode
+MOVES = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
+PLACE = {name: (r, c) for r, row in enumerate(MAP)
+         for c, name in enumerate(row)}
+ROOMS = "ABCDEFGH"
+```
+
+`MOVES` says how each action changes the row and the column. Row 0 is at the top, so going up subtracts 1. `PLACE` turns
+the picture around and looks up the row and column of a letter, so `PLACE["E"]` is `(1, 2)`.
+
+The environment is one function. It receives a state and an action, and returns the next state, the reward, and whether
+the episode is over.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+def step(room, action):
+    """One move: the next room, the reward, whether the episode ended."""
+    r, c = PLACE[room]
+    dr, dc = MOVES[action]
+    r, c = r + dr, c + dc
+    inside = 0 <= r < len(MAP) and 0 <= c < len(MAP[0])
+    if not inside or MAP[r][c] == "#":
+        return room, -1, False       # bumped: stay, and pay for it
+    new = MAP[r][c]
+    if new in ENDS:
+        return new, ENDS[new], True
+    return new, -1, False
+```
+
+The test `inside` has to come first. Python accepts the index `-1` and would hand back the last row, so without the test
+a robot walking up from A would appear at the bottom of the map and no error would be raised.
+
+The agent is a function too. It receives a room and returns an action, and it is called a **policy**. The loop below
+connects any policy to the environment and writes down what happened.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+def run(policy, start="A", limit=50, rule=step):
+    """Let `policy` act until an end, or for at most `limit` moves."""
+    room, history = start, []
+    for _ in range(limit):
+        action = policy(room)
+        new, reward, ended = rule(room, action)
+        history.append((room, action, reward))
+        room = new
+        if ended:
+            break
+    return history, room
+```
+
+The `limit` is there because a policy can walk in circles for ever. Stopping it after 50 moves is our decision and not
+an event in the robot's world. Confusing the two is a common error in published code, and @sec-problem-next says where
+the book deals with it.
+
+## What counts as good {#sec-return}
+
+Look at the first two moves of the three routes in @fig-map. Every one of them costs 1, so the rewards so far give no
+reason to prefer any route. The difference comes later. What the agent should compare is the sum of all rewards from now
+to the end of the episode, which is called the **return** and written $G_t$:
+
+$$
+G_t = R_{t+1} + R_{t+2} + \dots + R_T ,
+$$ {#eq-problem-return}
+
+where $T$ is the time at which the episode ends [@sutton2018reinforcement, p. 54]. Add up the routes before you look at
+the table.
+
+| Route from A | Rewards | $G_0$ |
+|:--|:--|--:|
+| right, right, right | −1, −1, +3 | 1 |
+| down, down, right, right, right | −1, −1, −1, −1, +10 | 6 |
+| right, right, down, right | −1, −1, −1, −10 | −13 |
+
+: Three episodes and their returns. {#tbl-routes}
+
+An agent in room C that looks only one reward ahead sees +3 on its right and −1 below, and takes the socket. Two rooms
+further down is the charger. Going there from C collects −1, −1 and +10, which is 8 against 3.
+
+A policy for this world is one arrow per room. Select a room to turn its arrow. The number in each room is the return
+from that room when the arrows are followed, so you can see which arrows matter from where.
+
+```{ojs}
+//| echo: false
+policyEditor(world)
+```
+
+::: {.callout-tip appearance="simple"}
+## Try this
+
+Find arrows that give 6 from A. Then find the largest number that room C can show, and explain why it is larger than the
+number in A although both lead to the same charger.
+:::
+
+The number in a room depends on the arrows in the rooms after it. It is the return you can expect from that room under
+that policy, and its name is the **value** of the state. A reward says what one move brought, and a value says what is
+still to come [@sutton2018reinforcement, p. 6]. Much of this book is about ways to find values.
+
+## Learning from what followed {#sec-learning}
+
+You looked at the map to set the arrows. A learner has no map. What it can do is remember, for each room and each
+action, the returns that followed when it chose that action there, and prefer the action with the best average.
+
+Do two episodes by hand. In the first, the robot goes right, right, right and collects −1, −1, +3. After the choice in C
+came 3. After the choice in B came −1 and 3, which is 2. After the choice in A came 1. In the second episode it goes
+right, right, down, right and collects −1, −1, −1, −10. From A that is −13, from B −12, from C −11 and from E −10.
+
+| Room and action | First episode | Second episode | Average |
+|:--|--:|--:|--:|
+| A, right | 1 | −13 | −6 |
+| B, right | 2 | −12 | −5 |
+| C, right | 3 | | 3 |
+| C, down | | −11 | −11 |
+| E, right | | −10 | −10 |
+
+: The learner's memory after two episodes. {#tbl-memory}
+
+In C the memory now prefers the socket to going down, which is sound advice given what the robot has seen. In A, going
+right has the average −6, although it leads to a route worth 6. The blame for the stairs has been spread over every
+choice before them, including the harmless ones. Only more episodes can sort that out.
+
+Going backwards through the episode makes the sums cheap, because each return is one reward plus the return after it.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+def remember(memory, history):
+    """Credit each choice with all rewards from there to the end."""
+    after = 0
+    for room, action, reward in reversed(history):
+        after += reward
+        memory[room, action][0] += after
+        memory[room, action][1] += 1
+```
+
+Each entry of `memory` holds a sum and a count, and their quotient is the average. To choose, the learner takes the best
+average. An action it has never tried counts as 0, and ties are broken at random.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+def best(memory, room, rng):
+    """The action with the highest average so far."""
+    average = {a: memory[room, a][0] / max(memory[room, a][1], 1)
+               for a in MOVES}
+    top = max(average.values())
+    return rng.choice([a for a in MOVES if average[a] == top])
+```
+
+One more ingredient is needed, and the next section shows what happens without it. With a small probability `explore`,
+the learner ignores its memory and presses a random button.
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
+def learn(episodes, explore, seed):
+    rng = random.Random(seed)
+    # the sum and the count for every room and action
+    memory = {(room, a): [0, 0] for room in ROOMS for a in MOVES}
+
+    def policy(room):
+        if rng.random() < explore:
+            return rng.choice(list(MOVES))
+        return best(memory, room, rng)
+
+    totals = []
+    for _ in range(episodes):
+        history, _ = run(policy)
+        remember(memory, history)
+        totals.append(total(history))
+    return memory, totals
+```
+
+The map appears nowhere in `learn`, `best` or `remember`. They would work in any world that answers with a state, a
+reward and an end.
+
+Here are two learners, recorded for 60 episodes. These two runs were chosen because they show the two most common
+endings, and @sec-explore counts how often each one happens. Press play, or drag the slider. An arrow is the current best action
+of a room, a pale one has not been tried yet, and the blue line is where the robot would go without exploring.
+
+```{ojs}
+//| echo: false
+runs = FileAttachment("data/learning.json").json()
+learningPlayer(world, runs)
+```
+
+## Why it must try worse-looking actions {#sec-explore}
+
+The learner that never explores finds the socket, sees a positive return, and from then on every untried action in A
+looks worse than the one it knows. It has no reason ever to look for the charger. Preferring what has worked is called
+**exploitation**, trying something else is called **exploration**, and an agent that does only one of them fails
+[@sutton2018reinforcement, p. 3].
+
+Two recorded runs prove nothing, so the next experiment trains 1000 learners at each of five exploration rates and
+then lets each follow its memory once without exploring.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you look
+
+Of 1000 learners that never explore, how many end at the charger after 200 episodes? And do learners that press a random
+button half of the time do better or worse than those that do it 10 % of the time?
+:::
+
+![Where the learners go after training. Left, 1000 learners per bar. The grey part never reaches an end. Right, the share
+that reaches the charger when training goes on, 200 learners per point at 1000 and 5000 episodes.](figures/explore.svg){#fig-explore}
+
+Without exploration, a quarter of the learners reach the charger, half settle for the socket, and another quarter walk in
+circles until the limit stops them. With 10 % random moves, half reach the charger.
+
+::: {.callout-warning appearance="simple"}
+## A prediction that failed
+
+The prediction written down before the first run was that 50 % exploration would find the charger as often as 10 %, and
+only earn less on the way. After 200 episodes it found it in 34 % of the runs against 50 %.
+
+The first explanation was that a robot that moves at random half of the time is better off with the nearby socket. The
+exact averages say otherwise. With half of the moves random, aiming for the charger is worth 0.60 and aiming for the
+socket −0.59. The two goals have come closer, though. With 10 % random moves they are worth 5.45 and 0.99.
+
+A smaller difference takes more episodes to see, and that can be tested. After 5000 episodes the learners with 50 %
+random moves reach the charger in 89 % of the runs and those with 10 % in 80 %.
+:::
+
+Even then one learner in five still goes to the socket at 10 % exploration. Its averages include every early, clumsy
+episode with the same weight as the latest one. Whether that is the reason is Exercise 6.
+
+## A reward that asks for the wrong thing {#sec-wrong-reward}
+
+The reward is the only description of the task that the agent gets. Suppose you want the robot to pass through room B and
+pay it 2 for every visit. It can now walk from A to B and back. Fifty moves between them collect
+$25 \times 2 - 25 \times 1 = 25$, far more than the 6 of the best honest route, and the battery is never charged. The
+robot has done exactly what it was paid for.
+
+Sutton and Barto give the same warning with chess. A program that is paid for taking pieces may learn to take pieces and
+lose the game [@sutton2018reinforcement, pp. 53-54]. Their advice is to reward what you want achieved, and to leave how
+to achieve it to the agent.
+
+## When to use something else {#sec-when}
+
+```{mermaid}
+flowchart TD
+  A[A decision has to be made] --> B{Does it change<br>what you can do next?}
+  B -->|no| C{Do you know the right<br>answer for many examples?}
+  C -->|yes| D[Supervised learning]
+  C -->|no| E[Bandits, chapter 03]
+  B -->|yes| F{Do you know the rules<br>of the environment?}
+  F -->|yes, and it is small| G[Planning, chapter 07]
+  F -->|no, or it is too large| H[Reinforcement learning,<br>from chapter 08]
+```
+
+If you know the map, the robot's problem needs no learning at all, and a route search solves it
+[@zhao2025mathematical, p. 2]. If somebody can tell you the correct action for thousands of situations, you can train a
+program to imitate the answers, which is **supervised learning**. Reinforcement learning is for the remaining case. A
+reward scores what happened and never says which action would have been right, its cause may lie many moves back, and
+each action also decides which situations the learner gets to see [@sutton2018reinforcement, pp. 1-2].
+
+The idea of learning by trial and error came from the study of animals. In Thorndike's experiments, responses followed
+by satisfaction became more likely to recur, and `best` and `remember` are a blunt version of that rule. The idea of
+computing the value of a state came from control engineering in the 1950s, with Richard Bellman. For decades the two were
+studied separately [@sutton2018reinforcement, pp. 13-15].
+
+## Where this goes {#sec-problem-next}
+
+This chapter used three things without justifying them. Averages stood in for what to expect, which chapter 01 makes
+precise. Chapter 03 takes exploration apart in a world with a single room. And the episodes that we cut off after 50
+moves were treated as if they had ended there, which is wrong in a way that matters, as chapter 05 shows.
+
+The learner itself comes back in chapter 08 under the name Monte Carlo control.
+
+## Exercises
+
+1. The route right, right, down, down, right also reaches the charger. Compute its return. Then say which of the two
+   routes you would give to a robot whose wheels slip now and then
+2. How many different policies does this world have, if a policy is one arrow per room?
+3. Let every move cost $k$ instead of 1. For which $k$ is the socket as good as the charger from A?
+4. Fill in the two functions in `exercise.py` and run it. It compares them with answers worked out by hand
+5. Describe the timing of a traffic light as states, actions and rewards. Then find a way to collect a high return under
+   your rewards while the drivers are worse off
+6. At 10 % exploration, one learner in five still prefers the socket after 5000 episodes. One possible reason is that
+   the average never forgets its early episodes. Change `remember` so that recent episodes count more, write down what you
+   expect, and test it on at least 200 seeds
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The return is 6, the same as through D. Two of its rooms lie next to trouble, since a slip to the right in E ends on
+   the stairs. With 10 % random moves the route through D is worth 5.45 and this one 4.92
+2. Four arrows in each of eight rooms give $4^8 = 65\,536$
+3. The socket costs two moves and the charger four, so $3 - 2k = 10 - 4k$, which gives $k = 3.5$. Above that the robot
+   should hurry to the socket
+4. One way to write them is
+
+```{.python filename="chapters/00-the-problem/solutions.py"}
+def corridor_step(place, action):
+    new = max(place - 1, 0) if action == "left" else place + 1
+    if new == 4:
+        return new, 5, True
+    return new, -1, False
+
+
+def totals_to_come(rewards):
+    after, result = 0, []
+    for reward in reversed(rewards):
+        after += reward
+        result.append(after)
+    return result[::-1]
+```
+
+Exercises 5 and 6 have no single answer. For 6, a change that helps should raise the share at the charger by more than
+about 11 points, which is the smallest difference that 200 seeds per variant can show reliably near 80 %.
+:::
