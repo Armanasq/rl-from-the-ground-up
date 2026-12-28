@@ -1,0 +1,274 @@
+---
+description: "Values and better decisions from finished runs alone, one's own or somebody else's"
+---
+
+# Learning from whole runs {#sec-runs .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- estimate values from finished runs and say which visits to count
+- improve a policy without a table of the environment
+- judge one policy from runs that another one made, and see when this breaks down
+:::
+
+You need [values](../06-values/index.qmd#sec-v-and-q) and [policy improvement](../07-solving/index.qmd#sec-improvement). From here on the table $p(s', r \mid s, a)$ is no longer given. The learner
+sees only what happens to it.
+
+## Play first {#sec-cards}
+
+A simple form of a card game known from casinos. You want a sum closer to 21 than the dealer's, but not above 21. Pictures count 10. An ace counts 11 as long as this does not take the sum above 21, and
+1 otherwise. You may take cards one at a time and stop when you like. The dealer then takes cards until the sum is 17 or more. A win is worth 1 and a loss −1.
+
+Play ten hands or more, then ask how well you chose.
+
+```{ojs}
+//| echo: false
+import {cardGame, thresholds, loopRuns} from "./runs.js"
+cards = FileAttachment("data/cards.json").json()
+cardGame(cards)
+```
+
+You learned something from these hands, though nobody gave you a probability. A single result says little, because a good choice can lose and a bad one can win. Averages over many hands say more, and this chapter
+needs nothing else.
+
+The game is a decision process with three facts in its state, which are your sum, the dealer's open card, and whether you hold an ace that counts 11. Below 12 no card can hurt, so decisions start at 12. That leaves
+$10 \times 10 \times 2 = 200$ states [@sutton2018reinforcement, p. 93]. The cards are drawn as if from an endless deck, so past cards do not matter.
+
+Chapter 07 would now ask for a table with the probability of every next state and reward. What is the chance to win if you stop at 14 against a 6? It can be computed, but the computation has to follow everything the dealer may draw. Playing the game takes a few lines.
+
+## The value of a careless rule {#sec-predict}
+
+Take somebody who stops only with 20 or 21. To find what each state is worth under this rule, play many hands with it. After each hand, go through the states it passed and include the result in the average of each one. Rewards
+come only at the end and there is no discount, so the return after every state of a hand is the result of the hand.
+
+An average can be kept without storing the results, as in [chapter 03](../03-bandits/index.qmd). If $G$ is the $n$-th result, then
+
+$$
+V(s) \leftarrow V(s) + \tfrac{1}{n}\bigl[G - V(s)\bigr] .
+$$ {#eq-mc}
+
+A capital $V$ stands for an estimate and a small $v$ for the exact value.
+
+```{.python filename="chapters/08-runs/scratch.py"}
+def predict(env, rule, hands):
+    """The average result after each state, and its number of visits."""
+    value, visits = {}, {}
+    for _ in range(hands):
+        steps, result = play(env, rule)
+        for state, _ in steps:
+            visits[state] = visits.get(state, 0) + 1
+            old = value.get(state, 0.0)
+            value[state] = old + (result - old) / visits[state]
+    return value, visits
+```
+
+Methods that learn from the averages of complete returns are called **Monte Carlo methods** [@sutton2018reinforcement, p. 91].
+
+![Values under the careless rule. The upper row, with an ace that counts 11, is reached less often and stays rough for longer.](figures/careless.svg){#fig-careless}
+
+Only 20 and 21 are good states for this player. With 19 most hands are won by stopping, and the rule throws them away. It loses 0.354 per hand.
+
+The estimates know nothing of each other. The value of 13 is not built from the value of 17. In the language of chapter 07 there is no sweep, and you can estimate one state you care about and leave out the rest. The price is that each average
+has to become precise on its own, and its standard error falls only with the square root of its number of visits [@sutton2018reinforcement, p. 93].
+
+How good can a rule with a single number be? Move the slider.
+
+```{ojs}
+//| echo: false
+thresholds(cards)
+```
+
+Stopping from 16 on is the best of them, at −0.075 per hand. The best rule of all looks at the dealer's card as well and still loses 0.047 per hand, because a player who goes above 21 has lost before the dealer draws.
+
+## When a run comes back {#sec-visits}
+
+In the card game no state can occur twice in a hand. In the flat, the robot with the die passes room A again and again. Should the return after each visit count, or only the one after the first?
+
+- With first visits, each run gives one return per room. The runs are independent, so this is a plain average like the ones in chapter 01, and its expected value is right
+- With every visit, each run gives several returns. They overlap, since the return after the first visit contains the one after the second, and the average is no longer right on average for a small number of runs
+
+Both approach the exact value as the runs increase [@sutton2018reinforcement, p. 93]. The author expected that using every visit has the smaller error after 10 runs, because it uses more data. This is what 3000 repetitions gave for room A, whose value is −24.62.
+
+| runs | first visit, average error | typical error | every visit, average error | typical error |
+|---|---|---|---|---|
+| 1 | −0.3 | 25.0 | +8.6 | 17.8 |
+| 10 | 0.1 | 7.6 | +1.5 | 9.0 |
+| 100 | −0.1 | 2.4 | 0.0 | 3.3 |
+
+: Error of the two averages in room A for the robot with the die. "Typical" is the square root of the mean squared error. The last row has 600 repetitions {#tbl-visits}
+
+The guess was wrong from 10 runs on. A long run contributes many returns that are all bad for the same reason. They look like more evidence than they are, and one such run pulls the average of every visit far away. The number of independent runs matters, and not the number of returns. With a single
+run the every-visit average is 8.6 too high and still closer on average, which shows that no bias is not the same as a small error.
+
+::: {.callout-warning}
+## Blackjack cannot teach this difference
+
+Some lessons ask the reader to compare first and every visit on the card game. Both give the same numbers there, because no state repeats. To test such a difference, use a task with loops.
+:::
+
+## Finding a better rule {#sec-control}
+
+Policy improvement in chapter 07 looked one step ahead with the table. Without the table, $v$ is not enough, because it does not say which action leads to a good state. So average the results for each pair of a state and an action, which estimates $q$. Then the better action can be
+read off.
+
+If the player always takes the action that looks best, the other one is never tried again, and its average never gets corrected. This is the problem of the [bandits](../03-bandits/index.qmd#sec-epsilon), now in 200 places. The remedy is also the same. With probability $\varepsilon$ the player chooses at random.
+
+```{.python filename="chapters/08-runs/scratch.py"}
+    def rule(state):
+        if env.rng.random() < epsilon:
+            return env.rng.choice(["hit", "stick"])
+        return max(("stick", "hit"), key=lambda a: q.get((state, a), 0.0))
+
+    for _ in range(hands):
+        steps, result = play(env, rule)
+        for pair in steps:
+            visits[pair] = visits.get(pair, 0) + 1
+            old = q.get(pair, 0.0)
+            q[pair] = old + (result - old) / visits[pair]
+```
+
+The rule changes after every hand, since it reads `q`. Evaluation and improvement take turns as in policy iteration, but neither waits for the other to finish [@zhao2025mathematical, p. 80].
+
+{{< video media/rule.mp4 title="The rule after 0 to 500 000 hands, left, and the best rule, right. Decisions that differ are red" >}}
+
+In the film, the large blocks are right after some ten thousand hands: stop with 17 or more, take cards against a high card of the dealer. The last red cells do not go away. Five learners with 500 000 hands each ended with 7 to 12 wrong decisions out of 200.
+
+Are these learners bad? Their rules lose between 0.002 and 0.004 per hand compared with the best rule. The wrong cells are those where the choice hardly matters. With 12 against a 4, stopping is better by 0.0025. One result has a standard deviation close to 1, so it takes about $1/0.0025^2 = 160\,000$ visits to this
+one state until the standard error is as small as the difference. When you compare a learned policy with a known one, do not count the different actions. Compute what they cost.
+
+### What is proved {#sec-proof}
+
+One classical version explores in another way. It starts each run in a random state with a random action and is greedy afterwards. It looks as if it had to converge to the best policy, but the standard textbook calls this one of the most fundamental open questions of the field [@sutton2018reinforcement, p. 99]. With a fixed $\varepsilon$ there is a second limit. The averages belong to a player who errs with probability
+$\varepsilon$, and the best rule for such a player may differ from the best one for a player without errors [@zhao2025mathematical, p. 92]. [Chapter 10](../10-sarsa/index.qmd) shows a case where it does.
+
+## Somebody else's hands {#sec-off-policy}
+
+Suppose you own the records of a player who tosses a coin at every decision. Can they tell you how good the careless rule is? You would like to learn about a **target policy** $\pi$ from the data of a **behaviour policy** $b$. This is called **off-policy** learning, and with $\pi = b$ it is **on-policy**.
+
+The plain average of the records gives the value of the coin. But some hands of the coin are hands that the careless player could have played as well, and these are rarer in the records than they should be. Start with 13, an ace counted as 11, against a 2. The coin takes a card and gets 17, takes another and gets 20, and stops.
+The careless rule does the same with certainty, and the coin does it with probability $\tfrac{1}{2} \cdot \tfrac{1}{2} \cdot \tfrac{1}{2}$. So this hand should count $8$ times. If the coin had stopped at 17, the careless rule would never have played this hand, and it should count 0 times.
+
+In general, the probability of a run is a product of the policy's choices and of the environment's answers. In the ratio of the two probabilities the answers cancel:
+
+$$
+\rho = \frac{\pi(a_0 \mid s_0)\, p(s_1 \mid s_0, a_0)\, \pi(a_1 \mid s_1) \cdots}{b(a_0 \mid s_0)\, p(s_1 \mid s_0, a_0)\, b(a_1 \mid s_1) \cdots} = \prod_t \frac{\pi(a_t \mid s_t)}{b(a_t \mid s_t)} .
+$$ {#eq-ratio}
+
+This is why it works without the table [@sutton2018reinforcement, p. 104]. The method is called **importance sampling**. Weighting by $\rho$ repairs the average, because each run $\tau$ then contributes
+
+$$
+\sum_\tau b(\tau)\, \rho(\tau)\, G(\tau) = \sum_\tau b(\tau) \frac{\pi(\tau)}{b(\tau)} G(\tau) = \sum_\tau \pi(\tau)\, G(\tau) = v_\pi .
+$$
+
+One condition is hidden in the division. Whatever $\pi$ may do, $b$ must do sometimes [@sutton2018reinforcement, p. 103]. No weight can repair a hand that is never in the records.
+
+```{.python filename="chapters/08-runs/scratch.py"}
+def weigh(steps, rule):
+    """How much likelier the hand is under the rule than the coin."""
+    weight = 1.0
+    for state, action in steps:
+        weight *= (rule(state) == action) / 0.5
+    return weight
+```
+
+There are two ways to average. The **ordinary** estimate divides the weighted sum by the number of hands, and the **weighted** one divides it by the sum of the weights,
+
+$$
+V_{\text{ordinary}} = \frac{\sum_i \rho_i G_i}{n}, \qquad V_{\text{weighted}} = \frac{\sum_i \rho_i G_i}{\sum_i \rho_i} .
+$$
+
+Say the first hand has weight 8 and is lost. The ordinary estimate is then −8, although no hand can cost more than 1. The weighted estimate is −1. If the second hand has weight 0, they become −4 and −1.
+
+The ordinary estimate is right on average, and it can be wild. The weighted one always stays within the results that occurred, but after few hands it is biased. After a single hand that counts, it is just the result of a hand of the coin. This bias disappears as the hands increase [@sutton2018reinforcement, p. 105].
+
+![Error of the two estimates for this state, averaged over 100 series. The exact value is −0.277.](figures/weights.svg){#fig-weights}
+
+In this task the difference is over after about 30 hands. Records of another player remain expensive in any case. Only 14 % of the coin's hands have a weight above 0. The author had guessed 35 %. The quantity $(\sum \rho_i)^2 / \sum \rho_i^2$ tells roughly how many hands of one's own the records are worth. It is 96 for 1000 hands of the coin.
+
+### An average that never settles {#sec-loop}
+
+The weights are products, so they can grow without limit in long runs. A robot stands in front of a door. If it pushes, the door opens in one of 10 cases and the run ends with a reward of 1. Otherwise the robot is back where it was. It can also leave, for 0. The target policy always pushes, so the true value is 1. The records come from a robot that
+pushes with probability $\tfrac{1}{2}$ [the example is from @sutton2018reinforcement, p. 106].
+
+```{ojs}
+//| echo: false
+loopRuns()
+```
+
+A run in which the robot pushed $k$ times and got through has weight $2^k$ and probability $0.5^k \cdot 0.9^{k-1} \cdot 0.1$. The average weighted result is $\sum_k 0.1 \cdot 0.9^{k-1} = 1$, as it should be. For the variance we need the average of its square,
+
+$$
+\sum_k 0.5^k \cdot 0.9^{k-1} \cdot 0.1 \cdot (2^k)^2 = 0.2 \sum_k 1.8^{\,k-1} = \infty .
+$$
+
+The standard error from chapter 01 does not exist here. Most averages lie below 1 for a long time, until a rare run with a huge weight throws them up.
+
+![Eight series of three million runs each.](figures/loop.svg){#fig-loop}
+
+This is dangerous in practice, because an average below 1 that hardly moves looks like a result. The weighted estimate is exactly 1 after the first run that counts. But don't take that as proof of its quality, since every run that counts has the result 1 in this example.
+
+## What it costs to wait for the end {#sec-end}
+
+Monte Carlo learning needs no table, and it does not even need the Markov property for estimating values, because it only averages what happened. But it needs the end of a run. Imagine that the robot with the die is stopped after 10 moves, and somebody takes the sum up to there as the return. The average is then −8.8, and with 50 moves it is −21.8. The exact value is
+−24.6. A run that was cut off has no return yet, and calling the partial sum a return makes a bad policy look better.
+
+So what can be done with an unfinished run? One could add an estimate of what would still have come. This idea leads to [chapter 09](../09-errors/index.qmd).
+
+::: {.callout-note collapse="true"}
+## A cell where the textbook and the casino disagree
+
+With 18, an ace counted as 11, against the dealer's ace, the best rule takes a card. The textbook computed the same by simulation and remarks that a published casino strategy stops there, for a reason its authors do not know [@sutton2018reinforcement, p. 99].
+
+One explanation fits our own calculation. In many casinos the dealer looks at the hidden card first and ends the hand if it makes 21. If play goes on, the player knows that the hidden card is not a ten. We computed both versions exactly for one deck of 52 cards and the hand ace and seven, in `notch.py`.
+
+| | stop | take a card |
+|---|---|---|
+| dealer does not look | −0.395 | −0.360 |
+| dealer has looked | −0.101 | −0.108 |
+
+The better action changes. With an endless deck it does not, so both the look and the finite deck are needed. We have not checked the rules on which the published strategy was based, so this remains an explanation that fits and no more.
+:::
+
+## Exercises
+
+1. A run is A −1, B −1, A −1, C 3, where each number is the reward after leaving the room. Give the first-visit and the every-visit estimate of A, without a discount
+2. Use the slider. Why does stopping from 12 on, which can never exceed 21, still lose more than stopping from 16?
+3. The coin plays three hands from the same state. They have weights 4, 0 and 8 and results 1, −1 and −1. Compute both estimates
+4. Fill in the two functions in `exercise.py` and run it
+5. The target is the coin and the records come from the careless player. Why is there no way to estimate the value of the coin?
+6. The robot at the door pushes with probability 0.9 in the records instead of 0.5. Is the variance finite now?
+7. Change `control` to use $\varepsilon = 0$. Which states end up wrong, and why does the learner not notice?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The returns after the visits to A are 0 and 2. First visit gives 0, every visit gives 1
+2. The dealer never stops below 17, so a sum of 12 to 16 wins only if the dealer goes above 21. Against a high card this happens too rarely
+3. The weighted sum is $4 - 8 = -4$. Ordinary: $-4/3$. Weighted: $-4/12 = -1/3$. The first is outside the possible results
+4. One way to write them is
+
+```{.python filename="chapters/08-runs/solutions.py"}
+def first_visits(episode):
+    found, later = {}, 0
+    for state, reward in reversed(episode):
+        later += reward
+        found[state] = later
+    return found
+
+
+def weighted_average(runs, target, behaviour):
+    total = weights = 0.0
+    for steps, result in runs:
+        w = 1.0
+        for state, action in steps:
+            w *= target[state].get(action, 0) / behaviour[state][action]
+        total += w * result
+        weights += w
+    return total / weights if weights else 0
+```
+
+5. The careless player never stops at 15 and never takes a card at 20. The coin does both, so its hands contain choices that are missing in the records
+6. No, but only just. A run with $k$ pushes has probability $0.9^k \cdot 0.9^{k-1} \cdot 0.1$ and weight $(1/0.9)^k$. Its term in the average of the squares is $0.9^k \cdot 0.9^{k-1} \cdot 0.1 \cdot (1/0.9)^{2k} = 0.1/0.9$, the same for every $k$, so the sum is infinite. With any probability above 0.9 the terms shrink and the variance is finite
+7. States in which the first results of the better action were bad. The learner never tries that action again, so nothing in its data contradicts the wrong average
+:::

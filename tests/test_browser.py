@@ -1,9 +1,11 @@
 """The interactive parts of the rendered pages. Needs `quarto render` first and playwright; skipped without them.
 
 The expected numbers are the ones done by hand in the text, not read from the page's own code.
+The browser is Chrome; ENGINE=webkit or ENGINE=firefox takes another one, after `playwright install` has fetched it.
 """
 import functools
 import http.server
+import os
 import re
 import threading
 from pathlib import Path
@@ -12,7 +14,8 @@ import pytest
 
 sync = pytest.importorskip("playwright.sync_api")
 BOOK = Path(__file__).resolve().parents[1] / "_book"
-PARTS = {"00-the-problem": 4, "01-probability": 3, "02-descent": 3, "03-bandits": 2, "04-markov": 2, "05-decisions": 3, "06-values": 3, "07-solving": 2}       # interactive parts per chapter
+PARTS = {"00-the-problem": 4, "01-probability": 3, "02-descent": 3, "03-bandits": 2, "04-markov": 2, "05-decisions": 3, "06-values": 3, "07-solving": 2,
+         "08-runs": 3, "09-errors": 2, "10-sarsa": 2, "11-q-learning": 3, "12-traces": 2, "13-features": 2}       # interactive parts per chapter
 if not all((BOOK / f"chapters/{name}/index.html").exists() for name in PARTS):
     pytest.skip("run `quarto render` first", allow_module_level=True)
 
@@ -27,7 +30,8 @@ def browser():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(BOOK)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync.sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome")
+        engine = os.environ.get("ENGINE")
+        browser = getattr(p, engine).launch() if engine else p.chromium.launch(channel="chrome")
 
         def visit(name):
             page = browser.new_page(viewport={"width": 1440, "height": 900})
@@ -145,7 +149,7 @@ def test_bet(luck):
     for _ in range(20):
         click("Run both 10 times")
     west = next(c for c, route in game.evaluate("e => e.hides").items() if route == "west")
-    averages = {c: float(v.replace("−", "-").replace("+", "")) for c, v in re.findall(r"(blue|orange): \d+ runs, average ([+−]?[\d.]+\d)", game.inner_text().lower())}
+    averages = {c: float(v.replace("−", "-").replace("+", "")) for c, v in re.findall(r"(blue|orange): \d+ runs, average ([+−]?[\d.]*\d)", game.inner_text().lower())}
     assert averages[west] > max(v for c, v in averages.items() if c != west)          # wrong once in 2000 at 200 runs each
     click(f"Bet on {west}")
     text = game.inner_text()
@@ -306,6 +310,140 @@ def test_own_floor(browser):
     cell.focus()
     cell.press("Enter")
     assert cell.get_attribute("aria-label").endswith("wall. Change it") and "Then solve" in floor.inner_text()
+
+
+def number(text):
+    return float(text.replace("−", "-").replace("+", ""))
+
+
+def hand(cards):
+    """The sum of a hand: an ace counts 11 if that is not too much."""
+    total = sum(1 if c == "ace" else int(c) for c in cards)
+    return total + 10 if "ace" in cards and total <= 11 else total
+
+
+def test_cards(browser):
+    game = part(browser("08-runs"), "Game")
+    for k in range(12):
+        mine = hand(re.search(r"Your cards: ([^.]+)\.", game.inner_text())[1].split(", "))
+        assert f"Your sum is {mine}" in game.inner_text()
+        click(game, "Stop")
+        text = game.inner_text()
+        dealer = hand(re.search(r"The dealer has (.+?), which makes", text)[1].split(", "))
+        assert dealer >= 17 and ("You win" in text) == (dealer > 21 or mine > dealer) and ("You lose" in text) == (mine < dealer <= 21)
+        click(game, "Next hand")
+    assert "12 hands finished" in game.inner_text()
+    click(game, "How well did I choose?")
+    assert "12 choices" in game.inner_text()
+
+
+def test_threshold_and_loop(browser):
+    rule, loop = part(browser("08-runs"), "One number"), part(browser("08-runs"), "An average")
+    slide(rule, "Stop from a sum of", 16)
+    assert "brings −0.075 per hand. The best rule brings −0.047." in rule.inner_text()
+    click(loop, "1000 runs")
+    good = int(re.search(r"1000 runs, (\d+) with a weight", loop.inner_text())[1])
+    assert abs(good - 1000 / 11) < 5 * 9.1                        # 0.05 / (1 - 0.45) of the runs get through
+
+
+def test_worth_of_a(browser):
+    game = part(browser("09-errors"), "Game")
+    slide(game, "B is worth", 0.75), slide(game, "A is worth", 0.75)
+    click(game, "These are my numbers", "Continue in the first world")
+    assert float(re.search(r"it is ([\d.]+) off", game.inner_text())[1]) < 0.07
+    click(game, "Continue in the second world")
+    assert "it is 0.75 off" in game.inner_text()
+
+
+def test_two_learners(browser):
+    race = part(browser("09-errors"), "Two learners")
+    td, mc, path = [0, .5, .5, .5, .5, .5, 0], [0, .5, .5, .5, .5, .5, 0], []
+    for _ in range(60):
+        click(race, "One step")
+        a, b = re.search(r"From (\d) to (the left exit|the right exit|\d)", race.inner_text()).groups()
+        a, b = int(a), {"the left exit": 0, "the right exit": 6}.get(b) if len(b) > 1 else int(b)
+        path.append(a)
+        td[a] += 0.1 * ((b == 6 if b in (0, 6) else td[b]) - td[a])
+        if b in (0, 6):
+            for room in path:
+                mc[room] += 0.1 * ((b == 6) - mc[room])
+            path = []
+        seen = race.evaluate("e => e.values")
+        assert seen["td"] == pytest.approx(td) and seen["mc"] == pytest.approx(mc)
+
+
+def test_cliff(browser):
+    game, routes = part(browser("10-sarsa"), "Game"), part(browser("10-sarsa"), "Which route")
+    click(game, "1000 drives along the middle row")
+    mean, exact = [number(x) for x in re.search(r"Average total ([−\d.]*\d)\. The exact value is ([−\d.]*\d)", game.inner_text()).groups()]
+    assert abs(mean - exact) < 5 and exact < -13
+    slide(routes, "Share of random moves ε", 0)
+    assert "along the edge" in routes.inner_text() and "gets −13" in routes.inner_text()
+    slide(routes, "Share of random moves ε", 0.1)
+    assert "along the middle row" in routes.inner_text() and "gets −20.7" in routes.inner_text()
+
+
+def test_q_update(browser):
+    lab = part(browser("11-q-learning"), "One update")
+    assert "= 5.5." in lab.inner_text() and "= 3.05." in lab.inner_text()
+    lab.get_by_role("checkbox").check()
+    assert "= 1.7." in lab.inner_text()
+
+
+def test_stumbling_and_machines(browser):
+    game, machines = part(browser("11-q-learning"), "Game"), part(browser("11-q-learning"), "The best of ten")
+    for _ in range(10):
+        click(game, "10000 random moves")
+    assert "All 8 arrows were right for the first time" in game.inner_text()
+    for _ in range(4):
+        click(machines, "Play 100 rounds, always the highest")
+    shown, second, paid = [number(x) for x in re.search(r"had shown ([−\d.]*\d), a second look gave ([−\d.]*\d), and they really paid ([−\d.]*\d)", machines.inner_text()).groups()]
+    assert abs(shown - 0.69) < 0.07 and abs(second) < 0.12 and abs(paid) < 0.03
+
+
+def test_tuning(browser):
+    game = part(browser("12-traces"), "Game")
+    game.get_by_label("Steps n").select_option("4")
+    slide(game, "Step size α", 0.35)
+    click(game, "Test with 200 learners", "Show me the best pair")
+    assert "Your best error is 0.272" in game.inner_text() and "n = 4 with α = 0.35" in game.inner_text() and "Yours is 0 % above it" in game.inner_text()
+
+
+def test_traces(browser):
+    view = part(browser("12-traces"), "The traces")
+    trace, value = [0.0] * 11, [0.0] * 11
+    for _ in range(60):
+        if view.get_by_text("One step", exact=True).is_disabled():
+            click(view, "Next walk")
+            trace = [0.0] * 11
+        click(view, "One step")
+        a, b = re.search(r"(\d) → (left exit|right exit|\d)", view.inner_text()).groups()
+        trace[int(a)] += 1
+        error = (b == "right exit") + (0 if "exit" in b else value[int(b)]) - value[int(a)]
+        last = view.evaluate("e => e.last")
+        assert last["z"] == pytest.approx(trace) and last["error"] == pytest.approx(error)
+        value = [v + 0.5 * error * z for v, z in zip(value, trace)]
+        trace = [0.8 * z for z in trace]
+
+
+def test_lessons(browser):
+    game = part(browser("13-features"), "Game")
+    game.get_by_label("Length of a piece").select_option("0.2")
+    click(game, "Until it is good")
+    assert "Not good enough after 1000 lessons" in game.inner_text()
+    game.get_by_label("Number of grids").select_option("8")
+    click(game, "Until it is good", "Show typical numbers")
+    assert "Good enough after" in game.inner_text() and "never" in game.inner_text()
+
+
+def test_two_rooms(browser):
+    lab = part(browser("13-features"), "Two rooms")
+    click(lab, "One round")
+    assert "the weight is 1.51." in lab.inner_text() and "It is growing." in lab.inner_text()     # 1.08 ** 12 * 0.6
+    click(lab, "Start again")
+    slide(lab, "Updates in room 1 per round", 6)
+    click(lab, "One round")
+    assert "the weight is 0.95." in lab.inner_text() and "It is shrinking." in lab.inner_text()
 
 
 @pytest.mark.parametrize("name", PARTS)

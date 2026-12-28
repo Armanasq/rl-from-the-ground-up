@@ -1,0 +1,259 @@
+---
+description: "Values for places never seen before, with shared weights, and the reason why such a learner can explode"
+---
+
+# When there are too many states {#sec-features .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- describe a state by features and compute its value with a few weights
+- derive the TD update for weights and say which half of the gradient it leaves out
+- choose between features that learn fast and features that end up precise
+- compute where TD settles, and predict from a matrix whether it settles at all
+- name the three things that together can make the values explode
+:::
+
+You need TD from [chapter 09](../09-errors/index.qmd#sec-td), gradients from [chapter 02](../02-descent/index.qmd), and Sarsa and Q-learning from chapters [10](../10-sarsa/index.qmd) and [11](../11-q-learning/index.qmd).
+
+## No place is visited twice {#sec-no-table}
+
+Take the rooms out of the corridor. The position of the robot is now any number between 0 and 1. It starts at 0.5, and each step moves it by a random distance of up to 0.2 to the left or to the right. The left end pays −1 and the right end 1.
+
+How large must the table be? In 200 runs with 4586 steps the robot stood in 4387 different places. Only the start came up more than once. A table would have 4387 entries, almost all with a single observation, and for the next position it would have none.
+
+But a robot at 0.71 should be able to use what it learned at 0.70. For this the two places have to share something.
+
+## Shared numbers {#sec-shared}
+
+We describe a position by a short list of numbers, its **features** $\mathbf{x}(s)$. The learner keeps one weight for each feature. The value is the sum of the products:
+
+$$
+\hat v(s, \mathbf{w}) = w_1 x_1(s) + w_2 x_2(s) + \dots = \mathbf{w}^\top \mathbf{x}(s) .
+$$ {#eq-linear}
+
+The features are chosen by us, the weights are learned. When one weight changes, the values of many states change [@sutton2018reinforcement, p. 197]. This is called **generalisation**. It is the whole advantage of the method, and at the end of the chapter it will be the danger.
+
+Three ways to describe a position are
+
+- boxes. The corridor is cut into equal pieces. The feature of the piece with the robot is 1, all others are 0
+- shifted grids. Several such cuts lie on top of each other, each shifted a little. In each grid one feature is 1. This is **tile coding** [@sutton2018reinforcement, p. 217]
+- a line. The features are 1 and the position itself, so the value is $w_1 + w_2 x$
+
+![The active features, dark, for a robot at 0.47. With one grid, the robot shares its weight with one piece of the corridor. With shifted grids it shares more weights with near places and fewer with places further away.](figures/tiles.svg){#fig-tiles}
+
+In the code a kind of features is a function from a position to a vector.
+
+```{.python filename="chapters/13-features/scratch.py"}
+def tiles(grids, width):
+    """Several grids of boxes, each shifted a little."""
+    count = math.ceil(1 / width) + 1
+
+    def features(x):
+        out = np.zeros((grids, count))
+        for g in range(grids):
+            out[g, int(x / width + g / grids)] = 1
+        return out.ravel()
+    return features
+```
+
+Which features learn fastest? In this game the learner gets lessons. Each one tells it the right value of a random place, and the weights that are active there move half of the way. The curve is good enough when it is nowhere wrong by more than 0.15. Find the features that need the fewest lessons.
+
+```{ojs}
+//| echo: false
+import {lessonsGame, twoRooms} from "./features.js"
+page = FileAttachment("data/corridor.json").json()
+lessonsGame(page)
+```
+
+One grid with pieces of 1/5 never gets there. Within a piece the value cannot change, so the ends of the piece stay wrong. Pieces of 1/50 could be very exact, but each of the 50 needs its own lessons, and that takes 368 in the middle. Large pieces share more, small pieces can show more. Shifted grids separate the two. The length of a piece says how far a lesson reaches, and the number of grids says how fine the steps of the curve are. With 8 grids and pieces of 1/2, 57 lessons are enough.
+
+## The update {#sec-weights-update}
+
+Nobody tells the robot the right values. It has only a target. Suppose the target $U$ is a fixed number. Then we know from chapter 02 what to do. The loss is $\tfrac{1}{2}\bigl[U - \hat v(s, \mathbf{w})\bigr]^2$, and its gradient is $-\bigl[U - \hat v(s, \mathbf{w})\bigr]\, \mathbf{x}(s)$, because the derivative of @eq-linear with respect to $w_i$ is $x_i(s)$. A step downhill is
+
+$$
+\mathbf{w} \leftarrow \mathbf{w} + \alpha \bigl[ U - \hat v(s, \mathbf{w}) \bigr]\, \mathbf{x}(s) .
+$$ {#eq-step}
+
+Each weight moves by the error times its feature. Weights with feature 0 stay as they are. With the TD target $U = R + \gamma \hat v(S', \mathbf{w})$ this becomes
+
+```{.python filename="chapters/13-features/scratch.py"}
+def td_step(w, x, reward, x_new, alpha, gamma=1):
+    """x and x_new are feature vectors. x_new is None after an end."""
+    target = reward + (0 if x_new is None else gamma * (w @ x_new))
+    error = target - w @ x
+    w += alpha * error * x
+    return error
+```
+
+Tables are a special case. Give each room a feature of its own that is 1 in this room and 0 elsewhere. Then $\mathbf{w}^\top \mathbf{x}(s)$ is the entry of the room, and @eq-step changes only this entry. With such features the function above gives the same numbers as the table of chapter 09.
+
+If 8 features are active, all 8 weights move, and the value changes 8 times as much as with one. So the step size is divided by the number of grids.
+
+## Half a gradient {#sec-half}
+
+There was a small trick in the last section. The target was called a fixed number, but it contains $\mathbf{w}$. The gradient of the squared TD error has a second part, from the value of the next state. TD leaves it out, which is why the method is called a **semi-gradient** method [@sutton2018reinforcement, p. 202].
+
+You can check this numerically. Shift each weight by a very small amount and see how the squared error changes. If the target is held fixed, the measured slope agrees with the TD step to 9 digits. If the target moves along, it does not agree at all.
+
+Is that a mistake to be repaired? Let us repair it and look. In the corridor of chapter 09 with 5 rooms, these are the values for which the mean squared TD error is really the smallest:
+
+| room | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| right value | 0.167 | 0.333 | 0.500 | 0.667 | 0.833 |
+| smallest TD errors | 0.326 | 0.435 | 0.500 | 0.565 | 0.674 |
+
+: The full gradient leads to the second row {#tbl-wrong-goal}
+
+They are wrong. With the right values the TD errors are not 0, since a coin decides where the robot goes, and each move is a small surprise of $\pm\tfrac{1}{6}$. If all values are pushed towards the middle, the surprises inside the corridor become smaller. The full gradient makes the errors small, and that was not the question. A learner whose TD errors get smaller
+does not have to be a learner whose values get better.
+
+So TD does not run downhill on this loss [@zhao2025mathematical, p. 168]. That has a price. A method that goes downhill cannot run away. TD can.
+
+## Where does it settle? {#sec-settle}
+
+With 5 boxes the curve cannot be right everywhere. Which weights does TD end up with? The place where it settles can be computed. On average, one step changes the weights by $\alpha(\mathbf{b} - \mathbf{A}\mathbf{w})$, with
+
+$$
+\mathbf{A} = \mathbb{E}\bigl[ \mathbf{x}(S)\, (\mathbf{x}(S) - \gamma\, \mathbf{x}(S'))^\top \bigr], \qquad \mathbf{b} = \mathbb{E}\bigl[ R\, \mathbf{x}(S) \bigr] .
+$$ {#eq-ab}
+
+To see it, put $R + \gamma \mathbf{w}^\top \mathbf{x}(S') - \mathbf{w}^\top \mathbf{x}(S)$ into @eq-step and sort the terms. TD is at rest where $\mathbf{A}\mathbf{w} = \mathbf{b}$. This point is the **TD fixed point** [@sutton2018reinforcement, p. 206]. One can also collect $\mathbf{A}$ and $\mathbf{b}$ from recorded steps and solve the equations directly. Then there is no step size to choose.
+
+```{.python filename="chapters/13-features/scratch.py"}
+            f = features(x)
+            f_new = 0 if terminated else gamma * features(new)
+            A += np.outer(f, f - f_new)
+            b += reward * f
+```
+
+![The right curve of the corridor and the curve at the TD fixed point, for three kinds of features.](figures/settle.svg){#fig-settle}
+
+The table compares the way there with the end. After 10 and after 100 runs the best of 24 step sizes is used for each row. An untrained learner has an error of 0.511.
+
+| features | weights | after 10 runs | after 100 runs | where it settles |
+|---|---|---|---|---|
+| 5 boxes | 5 | 0.206 | 0.161 | 0.152 |
+| 10 boxes | 10 | 0.201 | 0.101 | 0.061 |
+| 50 boxes | 50 | 0.403 | 0.126 | 0.010 |
+| 8 shifted grids, pieces of 1/5 | 48 | 0.187 | 0.096 | 0.013 |
+| a line | 2 | 0.488 | 0.209 | 0.008 |
+
+: Typical error in the long corridor, averages over 100 learners {#tbl-features}
+
+- The author expected the shifted grids to be at least 20 % better than 10 boxes after 100 runs. They are 5 % better. At this time the noise of the runs matters more than the shape of the features. Their advantage comes later
+- The line has two weights and ends up best, since the right curve happens to be almost straight. But it learns slowly. The change of the weights in one step contains the factor $\mathbf{A}$, and for the slope this factor is only 0.0076. The middle height of the line is found quickly, the slope is not
+
+The rate in every direction is given by an eigenvalue of $\mathbf{A}$. A direction with eigenvalue $c$ gets closer to its goal by the factor $1 - \alpha c$ per step. Keep this in mind, and ask yourself what happens if $c$ is negative.
+
+Is the fixed point the best curve that the features allow? No. With 5 boxes, TD settles at an error of 0.127, weighted by how often a place is visited, and 0.097 would be possible. The author had expected a difference of at most 5 %. For a task that goes on for ever with $\gamma < 1$ there is a guarantee. If the states are updated as often as the policy visits them, the mean squared error at the fixed point is at most $1/(1-\gamma)$ times the smallest possible one [@sutton2018reinforcement, p. 207]. In 1000 random examples it was never broken. For $\gamma = 0.99$ the factor may be 100. The median was 2.5 and the largest value 35.
+
+Monte Carlo has a target without $\mathbf{w}$, so it is a true gradient method and goes to the best curve. It pays with noise, as before.
+
+## A car that is too weak {#sec-car}
+
+Now decisions. A car stands in a valley and should reach the top of the right hill. Its motor is too weak for the slope. It has to drive backwards first, up the other side, and then use the swing [@sutton2018reinforcement, p. 245]. The state has two numbers, position and velocity, and there are three actions, push left, push right and do nothing. Each move costs 1.
+
+We use 8 shifted grids over the plane of position and velocity, each with 8 × 8 tiles, and one set of weights for each action. The method is Sarsa from chapter 10, with @eq-step in place of the change of an entry.
+
+```{.python filename="chapters/13-features/scratch.py"}
+            a, new_active, new_value = choose(state)
+            w[active] += alpha / 8 * (reward + new_value - value)
+```
+
+`active` contains the places of the 8 weights that make up the value of the present state and action.
+
+{{< video media/car.mp4 title="The car in episodes 1, 20 and 500. Right: how many moves the learner believes it still needs, dark means many, with the path of the car. In episode 1 it circles through the plane for 2420 moves. In episode 500 it swings back once and drives up" >}}
+
+There is no random exploration here at all. The weights start at 0, and since every move costs 1, all right values are below 0. So every place that has not been tried looks better than those that have [@sutton2018reinforcement, p. 246]. In the film this is the reason for the growing circles.
+
+In 8 repetitions the first episode took between 902 and 2420 moves. In episodes 401 to 500 the average was 116. A planner that knows the physics, computed with the value iteration of chapter 07 on a fine grid, needs 98.
+
+The learner has 1944 weights. It has never seen most of the states it drives through, and it works.
+
+## Two rooms, one weight {#sec-explode}
+
+This looks as if tables could simply be replaced by weights everywhere. Here is the smallest example in which that goes wrong [@sutton2018reinforcement, p. 260]. There are two rooms and one weight. The feature is 1 in the first room and 2 in the second, so their values are $w$ and $2w$. From the first room the robot always goes to the second, and from there to the end. All rewards are 0. The right weight is 0, and we start with 1.
+
+An update in the first room has the target $\gamma \times 2w$. For $\gamma = 0.9$ this is $1.8w$, more than $w$, so the weight goes up. But then the target goes up as well, because it uses the same weight. An update in the second room has the target 0 and pulls the weight down. If the robot walks through both rooms, there is one update of each kind. Now suppose that the updates are not taken as the robot walks. How many updates in the first room does it take for each one in the second until the weight grows without end?
+
+```{ojs}
+//| echo: false
+twoRooms()
+```
+
+One update in the first room multiplies $w$ by $1 + \alpha(2\gamma - 1) = 1.08$, one in the second by $1 - 4\alpha = 0.6$. The product of six and one is $1.08^6 \times 0.6 = 0.95$. With seven it is 1.03, and the weight grows. A smaller step size does not help. With $\alpha = 0.01$ six updates are already too many. It only takes longer until you notice.
+
+The matrix $\mathbf{A}$ of this example is a single number. If the first room has $k$ updates for each one in the second, it is $\bigl[k(1 - 2\gamma) + 4\bigr] / (k + 1)$. For $\gamma = 0.9$ it is negative for all $k > 5$. A negative eigenvalue means that each step leads away from the fixed point. No step size can repair a wrong direction.
+
+When the updates follow the policy that is being evaluated, this cannot happen. Whoever enters the second room has to leave it again, and then the promise is checked [@sutton2018reinforcement, p. 261].
+
+## The deadly triad {#sec-triad}
+
+Baird's example has seven rooms and eight weights, and all rewards are 0 [@sutton2018reinforcement, p. 261]. The policy to be evaluated always goes to room 7, while the updates are spread evenly over all rooms. The features could represent the right values, 0 everywhere, without any error. Still the values run away, for every step size [@sutton2018reinforcement, p. 262]. With $\alpha = 0.01$ the largest one is 677 after 1000 sweeps, and then it doubles about every 265 sweeps.
+
+Three things come together in it
+
+- values with shared weights
+- targets that contain the learner's own values
+- updates spread differently from the visits of the policy that is evaluated, which is off-policy learning
+
+This is the **deadly triad** [@sutton2018reinforcement, p. 264]. We took out one part at a time and left everything else unchanged.
+
+![Baird's example with all three parts, and with one part removed. All four learners start with the same values.](figures/triad.svg){#fig-triad}
+
+If any one of them is missing, nothing grows. The smallest eigenvalue says the same without running anything. With all three parts its real part is −0.24, and in the other cases it is not negative. The table comes down so slowly because $\gamma = 0.99$ and because $\alpha$ is small.
+
+The danger is not a law. In @sec-car all went well with two of the three parts, and many programs work with all three. Q-learning with weights has all three, since its target belongs to a policy that is not the one that moves the robot. Nothing in the theory promises that it will settle. The networks of part III use exactly this combination, and much of what is added to them serves to keep it under control.
+
+## What can be done {#sec-ways-out}
+
+| give up | what you get | what it costs |
+|---|---|---|
+| shared weights | a table, safe | works only for few states |
+| the learner's own values in the target | Monte Carlo, a true gradient | noise, and waiting for the end |
+| off-policy learning | Sarsa instead of Q-learning | data only from the present policy |
+
+There are also methods that change the update so that it becomes a true gradient of another loss. They are stable in Baird's example, but slow. After 1000 sweeps they were still far from the right values [@sutton2018reinforcement, p. 281].
+
+This is the end of part II. The robot can now learn from experience alone, from whole runs, single steps or anything between, and also with more states than it can count. The features were still made by hand. In part III they are learned too.
+
+## Exercises
+
+1. A robot stands at 0.47. There are 4 grids with pieces of 0.2, and grid $g$ is shifted by $g/4$ of a piece. Compute the number of the active piece in each grid and compare with @fig-tiles
+2. Fill in the two functions in `exercise.py` and run it
+3. The learner has a single feature that is always 1. Where does TD settle in the long corridor?
+4. In the example with two rooms, can the weight explode for $\gamma = 0.4$ and small $\alpha$?
+5. In the same example choose $\alpha = 0.6$ and one update of each kind per round. The weight explodes too. How is this different, and how can you tell the two apart?
+6. A colleague shows that the mean squared TD error of a learner falls during training and concludes that the values become better. What do you answer?
+7. Someone uses 200 boxes for the corridor "to be precise". When is this right?
+8. Research question. In @tbl-features the shifted grids had pieces of 1/5. The game suggests longer ones. Does the learner with TD targets agree? Write down your expectation, then change `shown` in `validate.py`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $0.47 / 0.2 = 2.35$. With the shifts this gives 2.35, 2.6, 2.85 and 3.1, so the active pieces are 2, 2, 2 and 3, counted from 0
+2. One way to write them is
+
+```{.python filename="chapters/13-features/solutions.py"}
+def active_tiles(x, grids, width):
+    return [int(x / width + g / grids) for g in range(grids)]
+
+
+def update(w, x, reward, x_new, terminated, alpha, gamma):
+    value = sum(a * b for a, b in zip(w, x))
+    target = reward
+    if not terminated:
+        target += gamma * sum(a * b for a, b in zip(w, x_new))
+    for i in range(len(w)):
+        w[i] += alpha * (target - value) * x[i]
+```
+
+3. All places have the same value $w$. Steps inside the corridor have an error of 0. Only the last steps count, and they pull $w$ to the average result, which is 0
+4. No. The factor of the first room is $1 + \alpha(2 \times 0.4 - 1) = 1 - 0.2\alpha$, which is below 1
+5. The second room now has the factor $1 - 4 \times 0.6 = -1.4$. The step jumps over the goal and lands further away on the other side, so the sign changes in every round. This is the ordinary effect of a step size that is too large, from chapter 02, and a smaller $\alpha$ removes it. The explosion of @sec-explode stays for every $\alpha$
+6. The two are different goals, as @tbl-wrong-goal shows. The errors can become small because the values are pushed together. Compare the values with the results of whole runs instead
+7. When there are very many runs. Each box has to be learned separately. In @tbl-features 50 boxes were worse than 10 even after 100 runs, although they settle at a much smaller error
+8. There is no solution here. Look at the errors after 10 runs and after 100 runs separately
+:::

@@ -66,6 +66,10 @@ $$
 = (w - G) + \tfrac12 h .
 $$ {#eq-derivative}
 
+The first step multiplies out the square, $(w - G + h)^2 = (w - G)^2 + 2h\,(w - G) + h^2$, and the half cancels the 2. Try it
+with $w = 0$, $G = 6$ and $h = 0.01$. The loss of this run falls from 18 to 17.94005, which is −5.995 per unit of $h$, and
+$w - G$ is −6.
+
 As $h$ shrinks, the last part vanishes and $w - G$ is left. This limit is the **derivative** of the loss, written
 $L'(w)$. It is the slope of the line that touches the curve at $w$ [@deisenroth2020mathematics, p. 141]. For the mean over
 several runs, the slope is the mean of the slopes:
@@ -73,6 +77,8 @@ several runs, the slope is the mean of the slopes:
 $$
 L'(w) = \frac{1}{n} \sum_{i=1}^{n} (w - G_i) = w - \bar G .
 $$ {#eq-slope}
+
+The samples are kept in a NumPy array. Arithmetic with an array is done entry by entry, so `1 - np.array([6, 5])` is `[-5, -4]`.
 
 ```{.python filename="chapters/02-descent/scratch.py"}
 def loss(w, samples):
@@ -107,7 +113,7 @@ $$
 w \leftarrow w - \alpha\, L'(w) .
 $$ {#eq-descent}
 
-The number $\alpha > 0$ is the **step size**, also called learning rate. For the four runs with $\alpha = 0.5$ and
+The arrow means that $w$ becomes what stands on the right. The number $\alpha > 0$ is the **step size**, also called learning rate. For the four runs with $\alpha = 0.5$ and
 $w = 0$, the slopes −1, −0.5 and −0.25 lead to 0.5, 0.75 and 0.875. The steps get shorter by themselves, because the
 curve gets flatter.
 
@@ -186,13 +192,14 @@ V = (1 - \alpha)^2\, V + \alpha^2 \sigma^2
 V = \frac{\alpha}{2 - \alpha}\, \sigma^2 .
 $$ {#eq-jitter}
 
-For $\alpha = 0.1$ and the 3.46 of the west route the standard deviation is 0.79. That is as uncertain as a plain average
+The second line follows because $1 - (1 - \alpha)^2 = \alpha\,(2 - \alpha)$. For $\alpha = 0.1$ the factor is $0.1 / 1.9 = 0.053$. With the 3.46 of the west route
+the variance is $0.053 \times 3.46^2 = 0.63$ and the standard deviation 0.79. That is as uncertain as a plain average
 of 19 runs, no matter how many thousand the robot has driven. A smaller step size gives a quieter prediction and a slower
 start, as the green line shows.
 
 Steps that shrink get both, if they shrink at the right speed. Their sum must be infinite, so that any distance can be
 covered, and the sum of their squares must be finite, so that the noise dies out [@sutton2018reinforcement, p. 33]. The
-steps $1/n$ satisfy both conditions. A constant step violates the second, and that can be what you want. If the floor gets
+steps $1/n$ satisfy both conditions. The sum $1 + \frac12 + \frac13 + \dots$ grows beyond every bound, though slowly, and is 7.5 after 1000 terms. The sum of the squares, $1 + \frac14 + \frac19 + \dots$, never passes 1.65. A constant step violates the second, and that can be what you want. If the floor gets
 more slippery over the months, a prediction that keeps moving is the one that stays right.
 
 ## Several inputs {#sec-vectors}
@@ -213,7 +220,8 @@ $$
 \mathbf x^\top \mathbf w = 1 \cdot w_0 + d \cdot w_1 .
 $$
 
-The same formula covers two features or two million.
+Read $\mathbf x^\top \mathbf w$ as "the inner product of $\mathbf x$ and $\mathbf w$". The sign $\top$ is explained in @sec-matrices. For
+$\mathbf x = (1, 2)$ and $\mathbf w = (1, 1)$ it is $1 + 2 = 3$. The same formula covers two features or two million.
 
 ### A slope for every weight {#sec-gradient}
 
@@ -228,19 +236,30 @@ $$
 = (\mathbf x^\top \mathbf w - G)\, \mathbf x .
 $$ {#eq-gradient}
 
+The rule of @eq-descent stays the same, $\mathbf w \leftarrow \mathbf w - \alpha\, \nabla L(\mathbf w)$, and is carried out entry by entry.
 Each weight is corrected in proportion to the error and to its own feature. A weight whose feature was 0 had no part in
 the prediction and is left alone.
-
-Why follow the gradient and no other direction? A small step $\mathbf u$ changes the loss by about
-$\nabla L \cdot \mathbf u$. This inner product equals $\lVert \nabla L \rVert\, \lVert \mathbf u \rVert \cos\theta$, where
-$\theta$ is the angle between the two and $\lVert\cdot\rVert$ is the length. Among steps of the same length it is largest
-for $\theta = 0$ and most negative for the opposite direction. The gradient points where the loss rises fastest, and its
-negative where it falls fastest [@deisenroth2020mathematics, p. 228].
 
 Two steps by hand, starting from $\mathbf w = (0, 0)$ with $\alpha = 0.1$. A run from H ($d = 1$) brings 10. The
 prediction was 0, the error is −10, and the gradient is $(-10, -10)$, so the weights become $(1, 1)$. Then a run from G
 ($d = 2$) brings 9. The prediction was $1 + 2 = 3$, the error is −6, the gradient is $(-6, -12)$, and the weights become
 $(1.6, 2.2)$. The code does the same.
+
+Why follow the gradient and no other direction? Draw a vector $(a, b)$ as an arrow, $a$ to the right and $b$ upwards. Its length is
+$\sqrt{a^2 + b^2}$. In the first step above the gradient was $(-10, -10)$. A small step $\mathbf u$ changes the loss by about the inner product of the gradient and
+$\mathbf u$. Compare three directions, each with an arrow of length 1:
+
+| Direction | Change of the loss per unit of length |
+|:--|--:|
+| $(1, 0)$, only $w_0$ | −10 |
+| $(0.71, 0.71)$, against the gradient | −14.1 |
+| $(0.71, -0.71)$, across it | 0 |
+
+: Three ways to leave the point $(0, 0)$. {#tbl-directions}
+
+This holds in general. The inner product of two arrows is the product of their lengths times $\cos\theta$, where $\theta$ is the angle between them. Among arrows of the same length it is
+largest if they point the same way and most negative if they point in opposite ways. The gradient points where the loss rises fastest, and its
+negative where it falls fastest [@deisenroth2020mathematics, p. 228].
 
 ```{.python filename="chapters/02-descent/scratch.py"}
 def learn_line(X, y, step_size):
@@ -254,7 +273,7 @@ def learn_line(X, y, step_size):
     return np.array(path)
 ```
 
-Here `@` is the inner product, and `error * x` is @eq-gradient.
+`X` holds one row of features per run, and `X.shape[1]` is the number of features. `np.zeros` makes an array of zeros, `@` is the inner product, and `error * x` is @eq-gradient.
 
 ## All rooms at once {#sec-matrices}
 
@@ -269,9 +288,14 @@ X \mathbf w =
 = \begin{pmatrix} w_0 + w_1 \\ w_0 + 2 w_1 \\ w_0 + 3 w_1 \\ w_0 + 4 w_1 \\ w_0 + 5 w_1 \end{pmatrix}
 $$
 
-is the list of all five predictions. Turning a matrix on its side, so that rows become columns, is written $X^\top$. With
-$\mathbf y$ for the totals, $X \mathbf w - \mathbf y$ is the list of errors, and the average of all the
-$e\,\mathbf x$ from @eq-gradient is
+is the list of all five predictions. Turning a matrix on its side, so that rows become columns, is written with a $\top$:
+
+$$
+X^\top = \begin{pmatrix} 1 & 1 & 1 & 1 & 1 \\ 1 & 2 & 3 & 4 & 5 \end{pmatrix} .
+$$
+
+With $\mathbf y$ for the totals, $X \mathbf w - \mathbf y$ is the list of errors $e_1$ to $e_5$. Multiply $X^\top$ by this list. The first row gives the sum of the errors, and the second the sum of each error times its distance. These are
+the sums of the $e \cdot 1$ and the $e \cdot d$ from @eq-gradient. Divide by the number of runs, and the average gradient is
 
 $$
 \nabla L(\mathbf w) = \frac1n X^\top (X \mathbf w - \mathbf y) .
@@ -289,8 +313,13 @@ def solve_line(X, y):
 ```
 
 Setting the gradient to zero gives $X^\top X \mathbf w = X^\top \mathbf y$, the **normal equations**
-[@boyd2018introduction, p. 229]. For the five rooms with their expected totals 9.36, 8.11, 6.70, 5.45 and 4.12, divided
-by 5, they read
+[@boyd2018introduction, p. 229]. Here a matrix is multiplied by a matrix. It means taking the inner product of every row of the first with every column of the second:
+
+$$
+X^\top X = \begin{pmatrix} 5 & 15 \\ 15 & 55 \end{pmatrix}, \qquad 1 + 4 + 9 + 16 + 25 = 55 .
+$$
+
+The rows of $X$ belong to the rooms H, G, F, D and A, with the expected totals 9.36, 8.11, 6.70, 5.45 and 4.12. Divided by 5, the normal equations read
 
 $$
 \begin{aligned}
@@ -314,7 +343,7 @@ the two weights as axes. All points on one curve have the same loss, as on a hik
 The right picture shows the line that belongs to the present weights.
 
 Start with the distance as feature and take 20 steps, several times. Increase the step size until it goes wrong. Then switch
-to the other feature.
+to the other feature, $d - 3$. It is the distance minus its mean, so the rooms have the values −2 to 2.
 
 ```{ojs}
 //| echo: false
@@ -325,12 +354,19 @@ With the distance as feature the map shows a long narrow valley. After 20 steps 
 creeps along it. A larger step does not help, since from 0.17 on the walk bounces between the walls and leaves. With
 the feature $d - 3$ the valley is nearly round, a step size of 0.6 is fine, and 10 steps are plenty.
 
-Both features describe the same lines. What differs is the shape of the loss, and it can be read from the matrix
-$A = \frac1n X^\top X$. By @eq-matrix-gradient the gradient is $A(\mathbf w - \mathbf w^*)$, with $\mathbf w^*$ for the
-lowest point. In most directions a matrix turns the vector it multiplies. In some directions it only stretches it,
-$A \mathbf u = \lambda \mathbf u$. Such a $\mathbf u$ is an **eigenvector** and $\lambda$ its **eigenvalue**. Along
-$\mathbf u$ the loss is a parabola as in @sec-steps with the slope multiplied by $\lambda$, so every step multiplies the
-distance in this direction by
+Both features describe the same lines, since $10.69 - 1.31\,d = 6.75 - 1.31\,(d - 3)$ up to rounding. What differs is the shape of the loss, and it can be read from the matrix
+$A = \frac1n X^\top X$. For the feature $d - 3$ it is
+
+$$
+A = \begin{pmatrix} 1 & 0 \\ 0 & 2 \end{pmatrix} .
+$$
+
+By @eq-matrix-gradient the gradient is $A$ times the arrow from the lowest point $\mathbf w^*$ to the present $\mathbf w$. Suppose this arrow is $(0, 1)$. Then the gradient is $(0, 2)$, and a step changes the arrow
+to $(0, 1) - \alpha\,(0, 2) = (0, 1 - 2\alpha)$. The direction has stayed the same, and the distance was multiplied by $1 - 2\alpha$. For the arrow $(1, 0)$ the factor is $1 - \alpha$.
+
+These two arrows are special. In most directions a matrix turns the vector it multiplies, and in a few it only stretches it, $A \mathbf u = \lambda \mathbf u$. Such a $\mathbf u$ is an **eigenvector** and
+the number $\lambda$ its **eigenvalue**. Here the eigenvalues are 1 and 2. For the feature $d$ one eigenvector is $(1, 3.61)$, because the matrix below turns it into $(11.83, 42.7)$, which is 11.83 times as long. Along an eigenvector each step multiplies the
+distance by
 
 $$
 1 - \alpha \lambda .
@@ -361,7 +397,11 @@ both use @eq-gradient with a step size of 0.02.
 
 {{< video media/line.mp4 title="Two learned lines after 0 to 600 runs, with the distance and with the distance minus 3 as feature" >}}
 
-The film shows one series. For @fig-schedules it was repeated 1000 times, also with steps of $1/n$, and the loss above the
+The film shows one series. After 100 runs the line on the right already falls with the distance, as the expected totals do,
+and the one on the left is still flat. After 600 runs the right one goes through the expected totals, and the left one lies
+several points too low everywhere. A few runs that ended on the stairs pull both lines down for a moment.
+
+For @fig-schedules the series it was repeated 1000 times, also with steps of $1/n$, and the loss above the
 lowest was computed exactly and averaged.
 
 ![Average over 1000 repeats. Both axes are stretched so that equal factors take equal space.](figures/schedules.svg){#fig-schedules}
@@ -371,7 +411,8 @@ from the valley. The other pair is more instructive. With $d - 3$ the steps $1/n
 although they satisfy both textbook conditions. The loss climbs above $10^8$ in the first runs, and after 1000 runs it is
 still 25 000. Half of the 1000 repeats end above 68, and a few extreme ones make up most of the average.
 
-The first steps explain it. A single run with features $(1, d)$ multiplies its own error by $1 - \alpha(1 + d^2)$. For
+The first steps explain it. A step moves the weights by $-\alpha\, e\, \mathbf x$, so the prediction for the same run moves by $-\alpha\, e\, \mathbf x^\top \mathbf x$, and with features $(1, d)$ the inner product
+$\mathbf x^\top \mathbf x$ is $1 + d^2$. The step has multiplied the error of its own run by $1 - \alpha(1 + d^2)$. For
 $\alpha = 1$ and $d = 5$ this is −25. The next steps multiply again, and by the time $1/n$ is small enough the weights
 are far away. From there they crawl back along the flat direction with the steps that are left. The two conditions
 promise that the walk arrives if it goes on for ever. They say nothing about 1000 runs.

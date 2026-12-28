@@ -1,0 +1,14 @@
+sutton2018reinforcement	sb	143	No real algorithm can use the n-step return until after it has seen	The n-step update is delayed by n steps
+sutton2018reinforcement	sb	143	an equal number of additional updates are made at the end of the episode	The last states of an episode are updated after termination
+sutton2018reinforcement	sb	144	This is called the error reduction property of n-step returns	Name of the error reduction property (7.3)
+sutton2018reinforcement	sb	145	Note that methods with an intermediate value of n worked best	19-state random walk: intermediate n wins
+sutton2018reinforcement	sb	292	the eligibility trace is a short-term memory, typically lasting less time than the length of an episode	The trace is short-term memory next to the long-term weights
+sutton2018reinforcement	sb	292	the eligibility trace vector is initialized to zero at the beginning of the episode	TD(lambda) resets the trace at each episode start
+sutton2018reinforcement	sb	294	then the two algorithms perform virtually identically	TD(lambda) matches the off-line lambda-return algorithm at or below the best step size
+sutton2018reinforcement	sb	294	is much worse and may even be unstable	TD(lambda) degrades badly when the step size is too large
+sutton2018reinforcement	sb	299	an exact computationally congenial	True online TD(lambda) implements the online lambda-return algorithm exactly for linear functions
+sutton2018reinforcement	sb	312	decays its eligibility traces in the usual way as long as a greedy	Watkins's Q(lambda) cuts traces after a non-greedy action
+sutton1988learning	td-1988	7	linear TD(1) procedure produces the same per-sequence weight changes as the Widrow-Hoff procedure	Linear TD(1) equals the supervised rule over one sequence
+sutton1988learning	td-1988	21	Also open is the question of convergence of linear TD	Sutton 1988 left convergence for 0 < lambda < 1 open
+sutton2018reinforcement	sb	142	form a spectrum ranging from one-step TD methods to Monte Carlo methods	n = 1 is TD, a long n is Monte Carlo
+sutton2018reinforcement	sb	289	all subsequent n-step returns are equal to the conventional return	The weight beyond the end goes to the full return

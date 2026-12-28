@@ -1,0 +1,267 @@
+---
+description: "How one success can teach a whole route, with targets of any length and with traces"
+---
+
+# Several steps at once {#sec-traces .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- build targets that use the rewards of the next $n$ steps
+- explain why a medium length often learns fastest
+- mix all lengths into one target and compute it by hand
+- get the same changes without waiting, with a trace for each state
+- say what traces cost, and which mistakes with them stay hidden
+:::
+
+You need TD from [chapter 09](../09-errors/index.qmd#sec-td) and Sarsa from [chapter 10](../10-sarsa/index.qmd#sec-sarsa-update). The floor plan comes from [chapter 07](../07-solving/index.qmd).
+
+## One success, one number {#sec-one-success}
+
+The robot is on the large floor with 99 rooms. It starts in the upper right corner and looks for its charger, which pays 1. Nothing else pays or costs anything, and $\gamma = 0.95$. The stairs are closed. The shortest route has 27 moves, but the robot does not know the plan, so at first it wanders. In 20 repetitions it needed about 4600 moves on average to find the charger once, and one robot was stopped after 20 000 moves without having found it.
+
+What has Sarsa learned from such a trip? One number. All TD errors before the last move were $0 + 0.95 \times 0 - 0 = 0$. Only the last move had an error, and only the entry of the last room was changed. In the next run the robot wanders again, until it happens to come next to the charger. Then the entry before learns something.
+
+The left side of the film shows this. The right side shows a learner that you will have built by the end of the chapter. Both make the same moves in the first run.
+
+{{< video media/reach.mp4 title="What two learners know after 1 to 30 runs. A coloured room has a positive value, and the arrow is its best action. Left: Sarsa, where knowledge creeps back from the charger one room at a time. Right: Sarsa with traces, where the first success already marks a piece of the route" >}}
+
+Monte Carlo does not have this problem, since it changes all rooms of the run. But it has the noise of whole runs, and it has to wait for the end. There is a large space between one step and all steps.
+
+## Looking n steps ahead {#sec-n-step}
+
+The target of TD takes one real reward and then trusts the table. We can take two real rewards before we trust it, or $n$:
+
+$$
+G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n V(S_{t+n}) .
+$$ {#eq-n-step}
+
+If the run ends earlier, the target is the sum of all rewards that were left. So $n = 1$ is TD, and an $n$ longer than every run is Monte Carlo [@sutton2018reinforcement, pp. 142-143].
+
+An example. In a row of rooms the robot goes from 17 to 18, then to 19, then out through the right exit, which pays 1. The table says 0.2, 0.3 and 0.6 for the three rooms, and $\gamma = 1$. What should room 17 learn?
+
+| steps | target for room 17 | |
+|---|---|---|
+| 1 | $0 + V(18)$ | 0.3 |
+| 2 | $0 + 0 + V(19)$ | 0.6 |
+| 3 | $0 + 0 + 1$ | 1 |
+
+: Three answers from the same run {#tbl-lengths}
+
+In code the target is a short loop.
+
+```{.python filename="chapters/12-traces/scratch.py"}
+def n_step_target(v, run, t, n, gamma=1):
+    """The next n rewards, then the value of the place reached."""
+    target, factor = 0.0, 1.0
+    for _, reward, new, terminated in run[t:t + n]:
+        target += factor * reward
+        factor *= gamma
+    return target + (0 if terminated else factor * v[new])
+```
+
+Look at the last line. If the loop stops because the run was cut by a clock, `terminated` is false and the value of the last place is used. The same line is right for both cases.
+
+The price is a delay. The target of step $t$ is complete only $n$ steps later, so during the first $n - 1$ steps nothing is learned, and after the end the missing updates are made up for [@sutton2018reinforcement, p. 143]. Our function works on a recorded run, which hides the waiting but gives the same numbers.
+
+## Ten walks {#sec-ten-walks}
+
+Which $n$ is best? Here is a test track with 19 rooms in a row. A coin decides each move. The left exit pays −1 and the right one 1, so the exact values rise evenly from −0.9 to 0.9. The learner starts with 0 everywhere and gets only ten walks. Its typical error is measured after each walk, and the ten numbers are averaged. If it learned nothing, the error would stay at 0.55.
+
+Choose $n$ and the step size.
+
+```{ojs}
+//| echo: false
+import {tuning, traceViewer} from "./traces.js"
+page = FileAttachment("data/grid.json").json()
+tuning(page)
+```
+
+All tests of the game are in the left half of the next figure.
+
+![Typical error during the first ten walks, averages over 200 learners. Left: targets with n steps. Right: the mixture from the next section, computed with traces.](figures/sizes.svg){#fig-sizes}
+
+One step reaches 0.348 at best, four steps reach 0.272, and 64 steps 0.418. Sutton and Barto show the same picture for this task [@sutton2018reinforcement, p. 145]. Two effects pull against each other.
+
+- With small $n$ the news travels slowly. After the first walk only the room at the exit has changed. The rest of each target is a table that still says 0
+- With large $n$ the target contains many coin flips. It is noisy, so the step size has to be small, and then learning is slow again
+
+The best step size moves with $n$, from 0.8 for one step to 0.05 for 64. If you compare two values of $n$ with one common step size, you measure mostly whether the step size fits.
+
+The number 4 is a property of this track and of ten walks. There is one statement that holds everywhere. If the worst entry of the table is off by $e$, then no $n$-step target is off by more than $\gamma^n e$ on average [@sutton2018reinforcement, p. 144]. For $\gamma < 1$ longer targets are therefore safer. For $\gamma = 1$, as on this track, it only promises that they are not worse than the worst entry. And it says nothing about noise, which is the reason not to take $n$ as large as possible.
+
+## All lengths together {#sec-mixture}
+
+In @tbl-lengths room 17 got three answers. Why not take an average of them? Any weights that add up to 1 are allowed. One choice makes the computation very simple. Each further length gets the weight of the one before times a number $\lambda$ between 0 and 1:
+
+$$
+G_t^\lambda = (1 - \lambda) \sum_{n=1}^{T-t-1} \lambda^{n-1} G_{t:t+n} + \lambda^{T-t-1} G_t .
+$$ {#eq-lambda}
+
+The factor $1 - \lambda$ makes the weights add up to 1. All weight that would belong to lengths beyond the end $T$ goes to the full sum $G_t$ [@sutton2018reinforcement, p. 289].
+
+![The weight of each length for two values of λ, in a long run.](figures/mixture.svg){#fig-mixture}
+
+With $\lambda = 0.5$ the three answers for room 17 get the weights 0.5, 0.25 and 0.25. The mixture is $0.15 + 0.15 + 0.25 = 0.55$. With $\lambda = 0$ only the first answer counts, which is TD. With $\lambda = 1$ only the last one counts, which is Monte Carlo.
+
+Nobody has to add up all lengths. From the back, each target follows from the one after it:
+
+$$
+G_t^\lambda = R_{t+1} + \gamma \bigl[ (1 - \lambda) V(S_{t+1}) + \lambda G_{t+1}^\lambda \bigr] .
+$$ {#eq-backwards}
+
+Read it as a compromise. What is the next room worth? The table has an opinion, and the rest of this run has one. In the example, room 19 has the target 1. Room 18 gets $0.5 \times 0.6 + 0.5 \times 1 = 0.8$, and room 17 gets $0.5 \times 0.3 + 0.5 \times 0.8 = 0.55$, as before.
+
+```{.python filename="chapters/12-traces/scratch.py"}
+def lambda_targets(v, run, lam, gamma=1):
+    """From the back: a mixture of next value and next target."""
+    targets, later = [], None
+    for _, reward, new, terminated in reversed(run):
+        value = 0.0 if terminated else v[new]
+        later = reward + gamma * (value if later is None
+                                  else (1 - lam) * value + lam * later)
+        targets.append(later)
+    return targets[::-1]
+```
+
+You will meet this loop again in chapter 24, where it is the core of a method for large networks.
+
+## The same without waiting {#sec-backward}
+
+The loop runs from the back, so the run must be over. Can the same be done during the run? Look at the change of room 17 in small pieces. The TD errors of the three steps are
+
+$$
+0.3 - 0.2 = 0.1, \qquad 0.6 - 0.3 = 0.3, \qquad 1 - 0.6 = 0.4 .
+$$
+
+Multiply them by 1, $\lambda$ and $\lambda^2$ and add. With $\lambda = 0.5$ this is $0.1 + 0.15 + 0.1 = 0.35$. The target minus the old value is $0.55 - 0.2 = 0.35$, the same number. This is no accident. If the table does not change during the run, then
+
+$$
+G_t^\lambda - V(S_t) = \delta_t + \gamma\lambda\, \delta_{t+1} + (\gamma\lambda)^2 \delta_{t+2} + \dots
+$$ {#eq-errors}
+
+To see why, write $\delta_t = R_{t+1} + \gamma V(S_{t+1}) - V(S_t)$ and subtract $V(S_t)$ on both sides of @eq-backwards. What remains is $\delta_t + \gamma\lambda\,[G_{t+1}^\lambda - V(S_{t+1})]$. The bracket is the left side again, one step later.
+
+So a room that was visited $k$ steps ago needs the present error, multiplied by $(\gamma\lambda)^k$. The robot does not have to look ahead. When an error occurs, it is sent back to the rooms already visited. Each room keeps one number that says how strongly it takes part. This number is the **eligibility trace** of the room. A visit adds 1 to it, and each step multiplies it by $\gamma\lambda$ [@sutton2018reinforcement, p. 292].
+
+Go through a walk step by step. The first walks are often silent, because all values are 0 until the robot leaves through the right exit.
+
+```{ojs}
+//| echo: false
+traceViewer()
+```
+
+After the exit on the right, all rooms that still have a trace get a share of the error. With $\lambda = 0$ it is only the last one. The algorithm is called TD($\lambda$).
+
+```{.python filename="chapters/12-traces/scratch.py"}
+def td_lambda(v, run, alpha, lam, gamma=1):
+    """Every TD error goes to all rooms, weighted by their traces."""
+    trace = {}
+    for state, reward, new, terminated in run:
+        error = reward + (0 if terminated else gamma * v[new]) - v[state]
+        trace[state] = trace.get(state, 0) + 1
+        for room in trace:
+            v[room] += alpha * error * trace[room]
+            trace[room] *= gamma * lam
+```
+
+The view from the front, with targets, tells you what is computed. The view from the back, with traces, tells you how. They agree exactly if the table stays fixed during the run. Here the table changes at each step, so they agree only roughly. For small step sizes the difference is small, and for large ones the version with traces can be much worse [@sutton2018reinforcement, p. 294]. A longer algorithm, *true online TD($\lambda$)*, removes the difference for the tables of this chapter and for the linear functions of the next one [@sutton2018reinforcement, p. 299].
+
+In @fig-sizes the best mixture, $\lambda = 0.8$, reaches 0.270. The best single length had 0.272, so here they are equally good. The mixture brings no better targets on this track. Its advantage is that nothing has to wait and no list of old steps is needed. The curves with $\lambda$ near 1 rise steeply. A room that is visited ten times in a walk can then have a trace near 10, and a step size of 0.1 acts like a step size of 1.
+
+## Back to the floor {#sec-floor}
+
+For decisions, the traces belong to pairs of room and action. The rest is Sarsa.
+
+```{.python filename="chapters/12-traces/scratch.py"}
+        error = target - q[room][action]
+        # a fresh visit replaces what is left of an old one
+        for other in MOVES:
+            trace.pop((room, other), None)
+        trace[room, action] = 1.0
+        for (r, a), weight in list(trace.items()):
+            q[r][a] += alpha * error * weight
+            trace[r, a] = weight * gamma * lam
+```
+
+There is one change. A new visit sets the trace to 1 instead of adding 1, and the other actions of the room lose theirs. A wandering robot enters the same room many times. Only its last decision there led to the charger.
+
+Here are 20 learners per row, with $\alpha = 0.3$ and $\varepsilon = 0.05$.
+
+| λ | entries changed by the first success | moves in runs 2 to 30 | learners that know the shortest route after 30 runs |
+|---|---|---|---|
+| 0 | 1 | 49 400 | 4 |
+| 0.5 | 4.7 | 10 500 | 17 |
+| 0.8 | 7.9 | 5 500 | 16 |
+| 0.9 | 11.3 | 3 500 | 20 |
+| 0.95 | 16.2 | 2 900 | 19 |
+
+: Sarsa with traces on the floor with 99 rooms, averages over the learners. With the shortest route from the start, runs 2 to 30 would take 783 moves {#tbl-floor}
+
+One success now teaches a piece of the route, and the next run only has to find that piece. The traces do not make the first success come sooner. That run is the same in all rows, because nothing can be learned before the first reward.
+
+The task was chosen to show the effect clearly. One reward, far away, is the best case for traces. An earlier version of this experiment, in which the open stairs cost points, was thrown away. There the long traces led the robot quickly to the stairs, and the number of moves measured two things at once.
+
+What does it cost? Every step now touches all rooms with a trace instead of one. Traces that have become tiny can be dropped, and our function does this below 0.0001.
+
+## What goes wrong {#sec-trace-mistakes}
+
+The trace must be empty when a new run begins [@sutton2018reinforcement, p. 292]. Otherwise the first errors of the new run are sent to rooms of the old one, which have nothing to do with them. The author expected that forgetting this would raise the error on the test track by at least 10 %. With $\lambda = 0.9$ and $\alpha = 0.1$ it rose from 0.3435 to 0.3449, less than half a percent. The old traces have faded after some steps, and the first steps of a walk have small errors. You would never find this bug in a learning curve. Test it directly. After the first step of a run, exactly one trace may be different from 0.
+
+The clock from [chapter 09](../09-errors/index.qmd#sec-clock) appears again. A cut run has no more steps, but the value of its last place still belongs into the last error. Then the traces are emptied, although the run did not really end.
+
+Q-learning has a problem of its own with longer targets. The rewards of $n$ real steps belong to the policy that made them. If one of these steps was a stumble, the sum says something about a stumbling robot, and the maximum at the end does not repair it. Watkins's version of Q($\lambda$) therefore sets all traces to 0 after a move that was not the best one in the table [@sutton2018reinforcement, p. 312]. If the robot explores often, the traces are always short, and little is left of the advantage.
+
+## What to remember {#sec-traces-summary}
+
+| | one step | several steps | whole run |
+|---|---|---|---|
+| target | table after 1 reward | table after $n$ rewards, or a mixture with $\lambda$ | rewards only |
+| noise | little | medium | much |
+| news travels | one room per visit | many rooms | all rooms |
+| can learn during the run | yes | after $n$ steps, or at once with traces | no |
+
+The idea is as old as TD. Sutton's article of 1988 introduced the whole family with $\lambda$ and showed that the end at $\lambda = 1$ makes the same changes per run as learning from the final outcome [@sutton1988learning, p. 7]. It left open whether the methods between 0 and 1 always converge [@sutton1988learning, p. 21].
+
+Up to now each room has had its own entry. In [the next chapter](../13-features/index.qmd) there are too many states for that.
+
+## Exercises
+
+1. Use the walk from room 17 to the exit and $\lambda = 0.8$. Compute the target of room 17 twice, with the weights and from the back
+2. Give the target of room 18 for one step and for two steps
+3. Fill in the two functions in `exercise.py` and run it
+4. With $\gamma = 0.95$ and $\lambda = 0.9$, after how many steps is a trace below one half? And below 0.0001?
+5. In the viewer, set $\lambda = 1$ and finish a walk that ends on the right, starting from a table of 0. Which rooms get the largest change? Is that a good thing?
+6. Someone compares $n = 1$ and $n = 16$ with $\alpha = 0.4$ and finds that one step is better. What do you answer? Use @fig-sizes
+7. On the floor, all rows of @tbl-floor used $\alpha = 0.3$. What does this mean for the comparison, and what would you run to be sure?
+8. Research question. Give the test track 5 rooms, or 49. How does the best $n$ change? Write down your expectation before you run it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The weights are 0.2, 0.16 and 0.64. This gives $0.06 + 0.096 + 0.64 = 0.796$. From the back, room 18 has $0.2 \times 0.6 + 0.8 \times 1 = 0.92$ and room 17 has $0.2 \times 0.3 + 0.8 \times 0.92 = 0.796$
+2. One step gives $V(19) = 0.6$. Two steps reach the exit and give 1
+3. One way to write them is
+
+```{.python filename="chapters/12-traces/solutions.py"}
+def n_step(rewards, values, t, n, gamma):
+    end = min(t + n, len(rewards))
+    target = gamma ** (end - t) * values[end]
+    return target + sum(gamma ** (k - t) * rewards[k]
+                        for k in range(t, end))
+
+
+def decayed_traces(visits, lam, gamma):
+    trace = {}
+    for state in visits:
+        trace = {other: gamma * lam * x for other, x in trace.items()}
+        trace[state] = trace.get(state, 0) + 1
+    return trace
+```
+
+4. The factor per step is 0.855. After 5 steps the trace is 0.46, and after 59 steps it is below 0.0001
+5. The rooms that were visited most often, since each visit adds 1. These need not be the rooms next to the exit. All of them get the credit of a walk that was decided by coins, which is the noise of Monte Carlo
+6. At $\alpha = 0.4$ this is true. But 16 steps want a step size near 0.15, and there they reach 0.318, better than one step at any step size. Compare each method at its own best setting, and give all of them the same number of settings to try
+7. It can favour some rows. Each $\lambda$ should be run with several step sizes and be judged at its best one, on new random numbers. The difference between $\lambda = 0$ and the others is so large that it is unlikely to disappear. The order of 0.9 and 0.95 could well change
+8. There is no solution here. `errors` in `validate.py` runs many step sizes at once and has to be changed for another number of rooms
+:::

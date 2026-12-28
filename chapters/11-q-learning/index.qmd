@@ -1,0 +1,247 @@
+---
+description: "Learning the best behaviour while doing something else, and the trouble with the maximum of noisy numbers"
+---
+
+# Q-learning {#sec-q-learning .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write Q-learning from memory and check it against exact values
+- explain how it can learn from behaviour that is not its own
+- say under which conditions it converges, and what a constant step size changes
+- recognise values that are too high because of a maximum, and repair them with a second table
+:::
+
+You need the TD update of [chapter 09](../09-errors/index.qmd#sec-td), Sarsa from [chapter 10](../10-sarsa/index.qmd#sec-sarsa-update), and the best values of [chapter 07](../07-solving/index.qmd#sec-optimality).
+
+## Play first {#sec-stumble}
+
+The robot in the flat now moves at random, always. It makes no use of what it learns. From its moves a table is filled with the method of this chapter, and each room shows the action that looks best in the table. How many random moves does it take until all 8 arrows are the right ones? Set your guess first.
+
+```{ojs}
+//| echo: false
+import {stumbling, oneUpdate, tenMachines} from "./q.js"
+known = FileAttachment("data/q.json").json()
+stumbling(known)
+```
+
+The robot wanders for 27 moves in a run, ends on the stairs in one run of four, and still teaches the best route. The author had guessed 3000 moves. In 1000 repetitions the median was 3756.
+
+If you go on, single arrows turn wrong again from time to time. We will see why.
+
+## Which policy does the target belong to? {#sec-target}
+
+Sarsa builds its target with the action that will be taken next. If that action is a stumble, the target is a stumbler's target. Now replace it by the best action in the table, whatever the robot does next:
+
+$$
+Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \bigl[ R_{t+1} + \gamma \max_{a} Q(S_{t+1}, a) - Q(S_t, A_t) \bigr] .
+$$ {#eq-q-learning}
+
+This is **Q-learning** [@sutton2018reinforcement, p. 131]. It comes from the optimality equation of chapter 07, $q_*(s, a) = \mathbb{E}[R_{t+1} + \gamma \max_{a'} q_*(S_{t+1}, a')]$, in the same way as TD came from the equation for $v_\pi$. The average over the table of the environment becomes a single observed step, and $q_*$ becomes the present estimate.
+
+The policy that moves the robot appears nowhere in the target. It only decides which pairs get updated. So Q-learning is off-policy, and it does not need the weights of [chapter 08](../08-runs/index.qmd#sec-off-policy). The reason is that the target looks one step ahead only. The action $A_t$ is given, and what the environment answers to it does not depend on who chose it.
+
+Try an update. The first setting is worth doing by hand.
+
+```{ojs}
+//| echo: false
+oneUpdate()
+```
+
+With $Q(s,a) = 2$, reward 1, best next value 5, $\alpha = 0.3$ and $\gamma = 0.9$, the target is $1 + 0.9 \times 5 = 5.5$ and the error is $5.5 - 2 = 3.5$. The new value is $2 + 0.3 \times 3.5 = 3.05$. Apply it again and again. The value moves to 5.5 and the steps get smaller.
+
+## Build it {#sec-build}
+
+The table has a row per room and a column per action. In NumPy that is an array of shape $8 \times 4$, and `q[s, a]` is one number. First comes the update.
+
+```{.python filename="chapters/11-q-learning/scratch.py"}
+def q_learning_update(q, state, action, reward,
+                      next_state, terminated, alpha, gamma):
+    next_value = 0.0 if terminated else q[next_state].max()
+    target = reward + gamma * next_value
+
+    td_error = target - q[state, action]
+    q[state, action] += alpha * td_error
+```
+
+After an end there is no next state, and the next value is 0. `terminated` is the only flag it asks for. If a clock cut the run, there is a next state and its value counts.
+
+Then the choice. At the beginning all entries of a row are equal, and `argmax` would always take the first one. So ties are broken at random.
+
+```{.python filename="chapters/11-q-learning/scratch.py"}
+def choose(q, state, epsilon, rng):
+    """Mostly an action that looks best, sometimes any action."""
+    if rng.random() < epsilon:
+        return int(rng.integers(len(q[state])))
+    best = np.flatnonzero(q[state] == q[state].max())
+    return int(rng.choice(best))
+```
+
+What remains is the loop.
+
+```{.python filename="chapters/11-q-learning/scratch.py"}
+        while not over:
+            s = ROOMS.index(room)
+            a = choose(q, s, epsilon, rng)
+            room, reward, terminated, truncated, _ = env.step(ACTIONS[a])
+            visits[s, a] += 1
+            size = alpha(visits[s, a]) if callable(alpha) else alpha
+            new = None if terminated else ROOMS.index(room)
+            q_learning_update(q, s, a, reward,
+                              new, terminated, size, gamma)
+            total += reward
+            over = terminated or truncated
+```
+
+Compare it with Sarsa. The next action does not have to be known before the update, so the loop is a little simpler.
+
+{{< video media/table.mp4 title="All 32 values while a learner with ε = 0.1 and α = 0.1 acts by its own table, next to the exact ones. The best of each room is blue" >}}
+
+Watch where the numbers become right first. It is H, next to the charger, and from there they spread backwards, as in the sweeps of chapter 07. But look at A at the end of the film. After 2000 runs this learner still goes right, to the near socket. It follows its table in 9 of 10 moves, so it rarely sees the
+lower rooms, and their values stay too low.
+
+Who learns more from the same number of moves, the one who follows its table or the one who stumbles? After 10 000 moves with $\alpha = 0.1$, all 8 arrows were right for 65 % of the stumbling learners and for 35 % of those that follow their table with $\varepsilon = 0.1$. The behaviour that earns more is not always the one that teaches more.
+
+## Does it find the right numbers? {#sec-converge}
+
+A learned route that looks good proves little. In the flat we have the exact table, so the error can be measured.
+
+![Typical error of the 32 entries against the exact table, for a stumbling robot. Averages over 200 learners.](figures/error.svg){#fig-error}
+
+With a constant step size the error falls and then stops. Each new result moves the entry by the same share, for ever. This is why your arrows kept turning. A small $\alpha$ stops lower and gets there later.
+
+With step sizes that shrink with the number $n$ of updates of the entry, the error goes on falling. The original theorem says that Q-learning finds $q_*$ with probability 1 if
+
+- the table has its own entry for every pair of state and action
+- the rewards are bounded and $\gamma < 1$
+- each pair is tried again and again without end
+- the step sizes of each pair add up to infinity while their squares have a finite sum
+
+[@watkins1992q, pp. 3-4]. The third condition is about the behaviour, and the only one. The fourth allows $1/n$ and $n^{-0.7}$ alike, but in the figure they are far apart. With $1/n$ all early targets, computed from a table that was still wrong, keep their full weight in the average. After 100 000 moves its error is still 1.1 against 0.18. A theorem about the limit does not
+choose the step size for you.
+
+Our flat has $\gamma = 1$, which this version of the theorem does not cover. The figure shows what happened here and is no proof.
+
+## Three dials {#sec-dials}
+
+What do $\alpha$ and $\varepsilon$ do to the points a learner earns while it learns? The table gives the average total per run. With the best policy from the start it would be 4.1.
+
+| α | ε | runs 1 to 50 | runs 201 to 300 |
+|---|---|---|---|
+| 0.02 | 0.1 | −6.3 | 0.2 |
+| 0.1 | 0.1 | −2.7 | 0.3 |
+| 0.5 | 0.1 | −1.3 | 1.1 |
+| 1 | 0.1 | −3.1 | −3.4 |
+| 0.1 | 0 | −2.2 | 0.6 |
+| 0.1 | 0.01 | −2.0 | 0.7 |
+| 0.1 | 0.5 | −5.4 | −2.7 |
+
+: Average total of Q-learning in the flat, 60 learners per row {#tbl-dials}
+
+- At $\alpha = 1$ the entry forgets everything but the latest result. In a flat with a slippery floor that is mostly luck
+- At $\varepsilon = 0.5$ the learner pays for its many random moves. Its table can be good at the same time
+- Even $\varepsilon = 0$ works here. All entries start at 0, and in most rooms the first results are negative, so an action that was never tried looks best. These are the optimistic first values of [chapter 03](../03-bandits/index.qmd)
+
+The third dial, $\gamma$, is of another kind. It changes the problem and not the learning. [Chapter 06](../06-values/index.qmd#sec-patience) showed how the best route moves with it.
+
+After 300 runs none of them is near 4.1. If learning costs real points, as with a real robot, this gap is the price of not knowing the flat.
+
+## Back to the cliff {#sec-cliff-again}
+
+On the cliff of chapter 10, Q-learning and Sarsa get the same steering, with $\varepsilon = 0.1$ and $\alpha = 0.5$.
+
+![Average total per episode, 200 learners each.](figures/cliff.svg){#fig-cliff}
+
+All 100 tables of Q-learning that were checked after 500 episodes contain the shortest route, along the edge. Sarsa never found it. And yet Q-learning earns −50 per episode at the end and Sarsa −27. Q-learning has learned what is best for a driver who does not slip, while it is being driven by one who does. The comparison is a classic one [@sutton2018reinforcement, p. 132].
+
+Which one is right? Ask what will run after the training. If the exploration is switched off then, the table of Q-learning brings −13. If the shaky steering is part of the machine, it belongs to the environment. Then one should learn with it, and Sarsa's answer is the useful one.
+
+## The maximum of noisy numbers {#sec-maximum}
+
+Something was left open in @fig-error. At $\alpha = 0.5$ the error does not disappear if one averages the tables of many learners. The average table is still off, and the best value of a room is too high by 0.72. Noise alone would cancel. Where does this come from?
+
+Here are ten machines. The numbers are averages of five plays each. Choose one.
+
+```{ojs}
+//| echo: false
+tenMachines()
+```
+
+All machines pay 0 on average, with a standard deviation of 1. The highest of ten averages is 0.69 in the mean, because the maximum picks the machine that was luckiest. Nothing is wrong with any of the ten averages. The mistake is to use the same plays twice, once to choose the machine and once to say how good it is
+[@sutton2018reinforcement, p. 135].
+
+Q-learning does this in every target. The term $\max_a Q(S_{t+1}, a)$ is the highest of several noisy entries, so the target is too high on average. The error is then handed to the room before. This is called **maximisation bias**. Smaller steps make less noise and less bias. At $\alpha = 0.1$ the best values in the flat are too high by 0.15, and with $n^{-0.7}$ the bias has gone after 100 000 moves.
+
+### When it leads the wrong way {#sec-two-rooms}
+
+In the flat the arrows survive this. A small example shows that they need not [@sutton2018reinforcement, p. 134]. In room A the robot can leave with 0 points or go to room B. In B there are ten choices, and all of them pay −0.1 on average, with a standard deviation of 1. So B should be avoided. A learner with $\varepsilon = 0.1$ has to enter it in 5 % of the episodes.
+
+![Left: how many learners enter B. Right: what they believe it is worth. Dashed: the right answers. Averages over 20 000 learners.](figures/two-rooms.svg){#fig-two-rooms}
+
+At the worst point 94 % of the Q-learners walk into B. They have seen a few lucky results there, and the maximum believes them.
+
+### A second opinion {#sec-double}
+
+The cure is in the game, too. Let one set of plays choose the machine and another set judge it. **Double Q-learning** keeps two tables. For each update a coin decides which one learns. This table chooses the best next action, and the other one says what it is worth [@hasselt2010double, p. 4]:
+
+$$
+\begin{aligned}
+a^* &= \operatorname*{argmax}_a Q_1(S_{t+1}, a) \\
+Q_1(S_t, A_t) &\leftarrow Q_1(S_t, A_t) + \alpha \bigl[ R_{t+1} + \gamma\, Q_2(S_{t+1}, a^*) - Q_1(S_t, A_t) \bigr] .
+\end{aligned}
+$$ {#eq-double}
+
+It needs twice the memory and the same computation per step. In the example the learners now avoid B from the start.
+
+Is the second opinion correct on average? If all machines are equal, yes. If one of them is really better, no. Take one machine that pays 0.5 and nine that pay 0. The highest average is 0.80, too high. The second opinion is 0.19, too low, since the first five plays often choose one of the nine, and the second opinion is honest about them. So the double estimate can be too low
+[@hasselt2010double, p. 2]. It exchanges one bias for another, which is often harmless because a value that is too low does not attract the learner.
+
+## Three mistakes that the score does not show {#sec-silent}
+
+- The end is forgotten. A program that always adds the next value works as long as the entries of the ends stay at 0. If the table starts at 10, every end is worth 10 more. In the flat with $\gamma = 1$ all values are then too high by 10 and all arrows are right, so the route looks perfect. With $\gamma = 0.9$ the arrows in A and C are wrong
+- The clock is taken for an end. This is the opposite mistake, from [chapter 09](../09-errors/index.qmd#sec-clock)
+- The test has an error of 0. If your test example has a target equal to the old value, a function that does nothing passes the test. One published lesson has such a test. Use an example in which the value must change
+
+The best test for a tabular learner is a small world with exact values. Let it run with shrinking steps and compare all entries, not the route alone.
+
+## Exercises
+
+1. Cover the text and write the update and the loop from memory. Then compare
+2. Take the example with the values 2, 1, 5, 0.3 and 0.9, but the move reaches an end. What is the new value?
+3. The robot has been following a fixed policy that never goes left. Which entries of the table can Q-learning learn, and which ones not?
+4. Fill in the two functions in `exercise.py` and run it
+5. In @eq-q-learning, replace the maximum by the average over an $\varepsilon$-greedy policy. Which method do you get? For which $\varepsilon$ is it Q-learning again?
+6. In the game with ten machines, how does the effect change with 20 plays instead of 5? Compute it before you simulate it
+7. A colleague plots the largest entry of the table in the starting state during training and reports it as the performance of the policy. What is wrong with this, and what should be plotted?
+8. Research question. In the flat, is the bias at constant $\alpha$ larger in rooms far from the ends? Write down your expectation, then measure it with `q_learning` and `best_table`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The two things most often forgotten are the end and the ties
+2. The target is 1, so $2 + 0.3\,(1 - 2) = 1.7$
+3. It learns the entries of all pairs that are tried. Entries for "left" stay where they started. If the best action somewhere is "left", or if the start value is higher than the true one, the maximum gives wrong targets for other rooms as well
+4. One way to write them is
+
+```{.python filename="chapters/11-q-learning/solutions.py"}
+def update(q, state, action, reward,
+           next_state, terminated, alpha, gamma):
+    target = reward + (0 if terminated else gamma * max(q[next_state]))
+    q[state][action] += alpha * (target - q[state][action])
+
+
+def double_update(q, other, state, action, reward,
+                  next_state, terminated, alpha, gamma):
+    target = reward
+    if not terminated:
+        best = q[next_state].index(max(q[next_state]))
+        target += gamma * other[next_state][best]
+    q[state][action] += alpha * (target - q[state][action])
+```
+
+5. Expected Sarsa. For $\varepsilon = 0$ the average is the maximum
+6. The averages have a standard deviation of $1/\sqrt{20}$ instead of $1/\sqrt{5}$, which is half. The effect is half as large too, 0.34
+7. It is an estimate made by the learner itself, and it is too high because of the maximum. Let the policy run without exploration in separate test runs and plot their average total
+8. There is no solution here. Things that may matter are the number of maxima between a room and an end, the noise of the targets there, and how often a room is visited
+:::

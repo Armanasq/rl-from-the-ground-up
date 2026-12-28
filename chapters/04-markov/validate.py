@@ -169,7 +169,9 @@ real = {"hit rate": round(100 * np.mean(best)), "moves": [round(results["routes"
         "share of A": round(100 * float(share["west"][0]), 1), "per move": [round(float(share[k] @ r[k]), 2) for k in P], "C": [round(Nw_[0, 2], 3), round(solutions.ever(P["west"], 0, 2), 3)],
         "from E": [round(Nw_[4].sum(), 2), round(s.ends(P["west"])[4, 1], 3)], "same ends": float(np.abs(np.subtract(*w_["ends"])).max())}
 want = {"hit rate": 52, "moves": [6.31, 5.76], "wet visits": 62, "stairs": 20.5, "E": [3.39, 6.77, -0.06, 4.29], "A": [4.05, 4.05], "variance": [17.2, 20.9], "share of A": 17.6, "per move": [0.65, 0.45],
-        "C": [0.123, 0.111], "from E": [2.33, 0.123], "same ends": 0.0}
+        "C": [0.123, 0.111], "from E": [2.33, 0.123], "same ends": 0.0, "film": [0.62, 0.56, 0.96, 0.80, 0.10, 0.10]}
+w6, n6, w16, n16 = [s.after(s.transition_matrix(route), 0, n) for n in (6, 16) for route in (s.WEST, s.NORTH)]
+real["film"] = [round(float(x[s.PLACES.index(place)]), 2) for x, place in ((w6, "c"), (n6, "c"), (w16, "c"), (n16, "c"), (n16, "s"), (n16, "x"))]
 check("correctness", "text", all(np.allclose(real[k], want[k], atol=1e-9) for k in want), str({k: v for k, v in real.items() if not np.allclose(v, want[k], atol=1e-9)} or f"{len(want)} entries agree"))
 check("prediction", "P1", abs(room_only[1][0] / true[1][0] - 1) >= 0.1, f"variance {room_only[1][0]:.2f} instead of {true[1][0]:.2f}, mean {vf[0]:.3f} and {vw[0]:.3f}")
 check("prediction", "P2", push >= vw[12] + 1, f"{push:.2f} against {vw[12]:.2f}")

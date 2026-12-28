@@ -1,0 +1,218 @@
+---
+description: "Correcting a forecast at every step instead of waiting for the end, and what this gains and assumes"
+---
+
+# Learning at every step {#sec-errors .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- update a value after a single step, by hand and in code
+- say what a TD error measures and how it relates to the final result
+- choose between TD and Monte Carlo for a given problem, with reasons
+- handle a run that a clock has cut off
+:::
+
+You need [chapter 08](../08-runs/index.qmd#sec-predict) and the two flags *terminated* and *truncated* from [chapter 05](../05-decisions/index.qmd).
+
+## Play first {#sec-eight}
+
+A machine has two rooms, A and B. You have watched eight runs. Each line lists the rooms of a run in order and what they paid. What total do you expect from a new run that starts in B? And from one that starts in A?
+
+```{ojs}
+//| echo: false
+import {eightRuns, twoLearners} from "./errors.js"
+eightRuns()
+```
+
+The puzzle is an old one of the field [@sutton2018reinforcement, p. 127]. Nobody argues about B. For A there are two ways to reason.
+
+- The only run through A brought 0, so A is worth 0
+- The only run through A went on to B with a reward of 0. B is worth 0.75, so A is worth 0.75 too
+
+The first is what Monte Carlo does. The second uses the run through A only to learn where A leads, and takes the rest from what is known about B. It is better if B does not care where a run came from, which is the Markov property. This chapter turns the second way into an algorithm.
+
+## The way home {#sec-home}
+
+A robot has to go from the workshop to its charger and gives a forecast of the time. In the workshop it says 30 minutes. The lift is slow to come, and there it says 35 more. It revises its forecast at every place.
+
+| place | minutes used so far | forecast of the rest | reward plus next forecast, minus this forecast |
+|---|---|---|---|
+| workshop | 0 | 30 | 5 + 35 − 30 = +10 |
+| lift | 5 | 35 | 15 + 15 − 35 = −5 |
+| corridor | 20 | 15 | 10 + 10 − 15 = +5 |
+| door | 30 | 10 | 13 + 0 − 10 = +3 |
+| charger | 43 | 0 | |
+
+: A trip of 43 minutes. The "reward" of a step is the time it took {#tbl-home}
+
+Monte Carlo waits for the charger. Then it compares the 43 minutes with the first forecast and finds that the workshop was 13 too low. But already at the lift the robot knew that something was wrong, because 5 minutes had passed and 35 were still to come, which makes 40 and not 30.
+
+The last column is the mistake that shows after one step. Its entries add up to $10 - 5 + 5 + 3 = 13$, the mistake of the whole trip. So nothing is lost when the mistake is learned in parts.
+
+## The update {#sec-td}
+
+Written with values, the comparison after one step is the **TD error**, where TD stands for **temporal difference**, a difference between two moments in time:
+
+$$
+\delta_t = R_{t+1} + \gamma V(S_{t+1}) - V(S_t) .
+$$ {#eq-td-error}
+
+The first two terms are the **target**, what the value of $S_t$ looks like one step later. TD learning moves the old value a part of the way towards it,
+
+$$
+V(S_t) \leftarrow V(S_t) + \alpha\, \delta_t .
+$$ {#eq-td}
+
+If $V(\text{A}) = 0.5$, the step pays 0 and leads to B with $V(\text{B}) = 0.75$, then with $\gamma = 1$ and $\alpha = 0.1$ the error is $0.25$ and the new value $0.525$. After an end there is nothing more to come, so the next value counts as 0 there.
+
+```{.python filename="chapters/09-errors/scratch.py"}
+def td(v, run, alpha, gamma=1):
+    """After a step, move the value towards reward plus next value."""
+    for state, reward, new, terminated in run:
+        target = reward + (0 if terminated else gamma * v[new])
+        v[state] += alpha * (target - v[state])
+```
+
+Where does the rule come from? The Bellman equation of [chapter 07](../07-solving/index.qmd#sec-bellman) says that $v_\pi(s)$ is the average of $R_{t+1} + \gamma v_\pi(S_{t+1})$. The average needs the table. TD replaces it by the one next state that was seen, and $v_\pi$ by the present estimate $V$. Small steps
+then do the averaging over time. With the exact values in place of $V$, the errors are not 0 at each step, but they are 0 on average.
+
+Building an estimate on another estimate is called **bootstrapping**. The sweeps of chapter 07 do it too. Monte Carlo doesn't.
+
+| | uses the table | uses other estimates |
+|---|---|---|
+| sweeps of chapter 07 | yes | yes |
+| Monte Carlo | no | no |
+| TD | no | yes |
+
+### Why the errors add up {#sec-telescope}
+
+Suppose that $V$ stays fixed during a run that ends at time $T$, and add up the errors with $\gamma = 1$. Every forecast in between appears twice, once with a plus as the next value and once with a minus as the old one:
+
+$$
+\sum_{k=t}^{T-1} \bigl[R_{k+1} + V(S_{k+1}) - V(S_k)\bigr] = (R_{t+1} + \dots + R_T) + V(S_T) - V(S_t) = G_t - V(S_t) .
+$$
+
+Here $V(S_T) = 0$, since the run has ended. With a discount the later errors are multiplied by powers of $\gamma$, and $G_t - V(S_t) = \sum_{k} \gamma^{k-t} \delta_k$. If $V$ changes on the way, as it does in the algorithm, the two sides differ slightly [@sutton2018reinforcement, p. 121].
+
+## Two learners on the same walk {#sec-race}
+
+A corridor has five rooms. A coin moves the robot left or right, starting in the middle. Leaving on the right pays 1 and leaving on the left 0. The value of a room is therefore the chance to leave on the right, and it is $\tfrac{1}{6}, \tfrac{2}{6}, \dots, \tfrac{5}{6}$. Follow one walk step by step, then let many run.
+
+```{ojs}
+//| echo: false
+twoLearners()
+```
+
+In the first walk TD changes a single value. All rooms start with 0.5, so a step from one to the next has an error of 0, and only the last one is news. In the next walk, the news can move one room further. Monte Carlo changes every room it visited, and in the first walk it moves them all in the same direction.
+
+Which one learns faster? Nobody has proved a general answer [@sutton2018reinforcement, p. 124]. For this corridor it can be measured, and one has to be careful with the step size. A comparison at one $\alpha$ for both may favour either of them.
+
+![Average of 400 learners for three step sizes each.](figures/curves.svg){#fig-curves}
+
+After 100 walks and with the best of six step sizes for each, the typical error is 0.035 for TD ($\alpha = 0.05$) and 0.080 for Monte Carlo ($\alpha = 0.02$). At $\alpha = 0.1$ for both it is 0.055 against 0.162. No curve with a constant step size goes to 0, because the latest walks always move the values a little.
+
+### Noise and bias {#sec-noise}
+
+From the middle room the return is 0 or 1 with equal chances, so the Monte Carlo target has a standard deviation of 0.5. The TD target from there is $V(2)$ or $V(4)$. With exact values that is $\tfrac{2}{6}$ or $\tfrac{4}{6}$, with a standard deviation of only $\tfrac{1}{6}$. One target contains the luck of the whole walk, and the other the luck of
+one step.
+
+With $\alpha = 0.1$, after 300 walks, $V(3)$ scatters over many learners with a standard deviation of 0.23 for Monte Carlo and 0.07 for TD. In this task the calmer target gives a calmer estimate. This is not a law, because the TD target moves whenever its neighbours move. Measure it in your own task.
+
+TD pays for this with a **bias**. As long as $V$ of the next room is wrong, the target is wrong on average too. Monte Carlo returns are right on average from the first run. You can see the bias while testing the last section of this chapter. There the exact value of a room is −24.6 and the table starts at 0. With $\alpha = 0.005$ the expected estimate of TD is still −17.6 after 5000 runs. The author's first test stopped
+there, and reported an error in the program that was no error.
+
+## Everything there is in a few runs {#sec-batch}
+
+Now let both learners go through the same few recorded runs again and again, with small steps, until nothing changes. This removes the step size from the comparison. What remains is what each method believes, given these runs.
+
+For the eight runs of the game, Monte Carlo ends with 0 for A and TD with 0.75. In general the answers are these.
+
+- Monte Carlo finds the average of the observed returns of every state. No other values have a smaller squared distance to these returns
+- TD finds the values of the chain that is obtained by counting. Take the observed shares of the next states for the true probabilities, and solve the equations of [chapter 04](../04-markov/index.qmd#sec-reward-chain)
+
+```{.python filename="chapters/09-errors/scratch.py"}
+            n[i] += 1
+            r[i] += reward
+            if not terminated:
+                P[i, states.index(new)] += 1
+    v = np.linalg.solve(np.eye(len(states)) - P / n[:, None], r / n)
+```
+
+The second is called the **certainty-equivalence** estimate, because it treats the counted chain as if it were certain [@sutton2018reinforcement, p. 128]. TD arrives at the solution of a model that it never writes down.
+
+![The two answers in the corridor, compared with the exact values. Averages over 200 sets of walks and over the rooms that were visited.](figures/batch.svg){#fig-batch}
+
+Monte Carlo fits the past better, and TD predicts the future better, if the states have the Markov property.
+
+## When TD is wrong {#sec-alias}
+
+What if they don't? The second world of the game can be built with three rooms. A run starts in L or R with equal chances, and both lead to M. From M, runs that began in L get 1 and the others 0. The robot sees only "M", though what follows depends on the past.
+
+| | L | R | M |
+|---|---|---|---|
+| exact | 1 | 0 | 0.5 |
+| Monte Carlo | 1 | 0 | about 0.5 |
+| TD | about 0.5 | about 0.5 | about 0.5 |
+
+TD takes the value of L from M, and M has mixed both cases. More data does not help. Monte Carlo never looks at M when it learns about L. If your state may hide something important, compare both methods. A large and lasting difference between them is a sign of it.
+
+## A clock is not an end {#sec-clock}
+
+Chapter 08 ended with a problem. A run of the robot with the die was stopped after 10 moves, and its sum was far too good. TD has no difficulty with such a run. Each step is a complete lesson, and after the last step the value of the room where the clock struck stands for everything that would have followed.
+
+But the program has to know that it was the clock. Here is the same learner with the same runs, cut after 10 moves, with two ways to record the last step.
+
+| record of the last step | V(A) | exact |
+|---|---|---|
+| cut, the next value counts | −24.9 | −24.6 |
+| taken for an end, the next value counts as 0 | −8.7 | −24.6 |
+
+The second row is a frequent mistake, and nothing crashes when you make it [@pardo2018time]. It is the reason for the two flags of chapter 05. The target needs `terminated` alone.
+
+## Which one? {#sec-choice}
+
+| situation | better choice |
+|---|---|
+| runs never end or are cut by a clock | TD |
+| learning should happen during a run | TD |
+| states may hide something | Monte Carlo |
+| only a few states matter | Monte Carlo |
+| few runs, good states | TD in most tasks that have been measured |
+
+There is also something in between, with targets that look several steps ahead. That is chapter 12. First the errors have to be turned into decisions, in [chapter 10](../10-sarsa/index.qmd).
+
+## Exercises
+
+1. In @tbl-home the robot updates its forecasts after the trip with $\alpha = 0.5$. Give the new forecast for each place, with TD and with Monte Carlo
+2. After the first walk in the corridor, TD has changed only $V(1)$, from 0.5 to 0.45. What happened in the walk, and what was $\alpha$?
+3. Watch both learners at $\alpha = 0.5$ for 100 walks. Which one suffers more, and why?
+4. Fill in the two functions in `exercise.py` and run it
+5. The game's eight runs get a ninth: A pays 0, then B pays 1. Give both answers for A, and for B
+6. Use the `Corridor` you wrote in chapter 05 and estimate its three values with TD. What are the exact ones?
+7. A colleague trains with a limit of 200 steps per run and sets the next value to 0 at the limit, since "the episode is over". For which tasks is this right?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. TD adds half of the last column: 35, 32.5, 17.5 and 11.5. Monte Carlo compares with the time that was really left, 43, 38, 23 and 13, and gives 36.5, 36.5, 19 and 11.5
+2. The robot left on the left side from room 1. All steps before had an error of 0. The last one had the target 0, so $0.5 + \alpha(0 - 0.5) = 0.45$ and $\alpha = 0.1$
+3. Monte Carlo. Every walk drags all visited rooms half of the way to 0 or 1. The targets of TD are values between 0 and 1 most of the time
+4. One way to write them is
+
+```{.python filename="chapters/09-errors/solutions.py"}
+def learn(v, steps, alpha, gamma):
+    for state, reward, new, terminated, truncated in steps:
+        target = reward + (0 if terminated else gamma * v[new])
+        v[state] += alpha * (target - v[state])
+
+
+def errors(v, steps, gamma):
+    return [reward + (0 if terminated else gamma * v[new]) - v[state]
+            for state, reward, new, terminated, truncated in steps]
+```
+
+5. B has now paid in 7 of 9 runs, so both say $7/9 = 0.78$ for B. For A Monte Carlo says $1/2$ and TD says $7/9$
+6. They are $\tfrac{1}{4}$, $\tfrac{1}{2}$ and $\tfrac{3}{4}$, by the same argument as in the corridor with five rooms
+7. If the limit belongs to the task, for example because the battery is empty after 200 steps. Then the number of remaining steps has to be part of the state. If the limit only serves the training, it is wrong
+:::

@@ -177,8 +177,9 @@ print({k: (round(last[k], 4), round(peak[k], 1), medians[k]) for k in curves})
 steps_to = lambda keep: next(n for n in range(1, 3000) if all(np.linalg.norm(solutions.momentum(np.zeros(2), lambda w: s.line_gradient(w, five, exact_y), 0.1, keep, k) - best) <= 0.01
                                                               for k in (n, *range(n + 1, n + 40))))
 real = {"average of runs": round(1.9 / 0.1), "off by 2.1": round(abs(end[2.1]), 1), "jitter": round(want, 2), "ratio of conditions": round(high / low), "steps d": round(np.log(1000) / -np.log(1 - low * 2 / high), -1),
-        "keep 0": steps_to(0), "keep 0.5": steps_to(0.5), "keep 0.9": steps_to(0.9)}
-typed = {"average of runs": 19, "off by 2.1": 27.7, "jitter": 0.79, "ratio of conditions": 70, "steps d": 240, "keep 0": 409, "keep 0.5": 197, "keep 0.9": 133}
+        "XtX": float((five.T @ five)[1, 1]), "unit up": round(-(0.5 * 36 - 0.5 * 5.99 ** 2) / 0.01, 3), "variance": round(0.1 / 1.9 * 3.46 ** 2, 2),
+        "harmonic": round(sum(1 / n for n in range(1, 1001)), 1), "stretch": round(float((five.T @ five / 5 @ [1, 3.61])[1]), 1), "shifted": round(float(best[0] + 3 * best[1]), 2), "keep 0": steps_to(0), "keep 0.5": steps_to(0.5), "keep 0.9": steps_to(0.9)}
+typed = {"average of runs": 19, "off by 2.1": 27.7, "jitter": 0.79, "ratio of conditions": 70, "steps d": 240, "XtX": 55, "unit up": -5.995, "variance": 0.63, "harmonic": 7.5, "stretch": 42.7, "shifted": 6.75, "keep 0": 409, "keep 0.5": 197, "keep 0.9": 133}
 if not smoke:
     real |= {"P1 ratio": round(last["raw, 0.02"] / last["centred, 0.02"], 1), "1/n mean": round(last["raw, 1/n"], -3), "1/n median": round(medians["raw, 1/n"])}
     typed |= {"P1 ratio": 4.4, "1/n mean": 25000, "1/n median": 68}

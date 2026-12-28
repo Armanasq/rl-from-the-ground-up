@@ -83,7 +83,8 @@ def totals(route, start="A", moves=200):
     for _ in range(moves):
         after = {}
         for (room, so_far), p in running.items():
-            for (new, reward, ended), q in answers(room, route[room]).items():
+            found = answers(room, route[room])
+            for (new, reward, ended), q in found.items():
                 total = so_far + reward
                 if ended:
                     finished[total] = finished.get(total, 0) + p * q
@@ -124,7 +125,7 @@ def bet(n, rng):
 
 # ---------------------------------------------------------------- the same luck for both routes
 def pair(seed, shared):
-    """One run of each route, with the same random numbers or with others."""
+    """One run of each route, with shared random numbers or not."""
     west, _ = drive(WEST, random.Random(seed))
     north, _ = drive(NORTH, random.Random(seed if shared else -1 - seed))
     return west, north

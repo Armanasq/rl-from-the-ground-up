@@ -1,0 +1,179 @@
+---
+description: "Learning to act step by step, and why the best route depends on how often you slip"
+---
+
+# Sarsa {#sec-sarsa .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn TD errors into decisions with Sarsa and Expected Sarsa
+- say which policy such a learner evaluates, and compute the values it should find
+- tell the effect of exploration, of the step size and of a programming mistake apart
+- explain why fading exploration is harder than it sounds
+:::
+
+You need the TD update of [chapter 09](../09-errors/index.qmd#sec-td) and action values from [chapter 06](../06-values/index.qmd#sec-v-and-q).
+
+## Play first {#sec-shaky}
+
+Drive from the start to the goal in the lower right corner. A move costs 1. If you drive into the cliff, you pay 100 and stand at the start again. The steering is shaky, so in one move of ten it does something random. Drive a few times, then let the robot test the three simple routes.
+
+```{ojs}
+//| echo: false
+import {cliffGame, routes} from "./sarsa.js"
+drives = FileAttachment("data/cliff.json").json()
+cliffGame(drives)
+```
+
+The shortest route follows the edge and has 13 moves. With this steering it brings −51.8 on average. The middle row has 15 moves and brings −21.1, and the top row, with 17 moves, −22.3.
+
+So the best route is a matter of who drives. Keep this in mind, because an exploring learner is a driver with shaky steering. The task is a well-known test for learners [@sutton2018reinforcement, p. 132].
+
+## From values to actions {#sec-sarsa-update}
+
+TD learning estimates $v$. To choose an action without a table one needs $q$, as in [chapter 08](../08-runs/index.qmd#sec-control). The step from one to the other is short. Look at a move from $S_t$ to $S_{t+1}$, and take the next action $A_{t+1}$ into account as well:
+
+$$
+Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \bigl[ R_{t+1} + \gamma\, Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t) \bigr] .
+$$ {#eq-sarsa}
+
+One update uses $S_t, A_t, R_{t+1}, S_{t+1}, A_{t+1}$, and these five letters give the method its name, **Sarsa** [@sutton2018reinforcement, p. 129].
+
+An example with numbers. The robot is on the edge, $Q(S_t, \text{right}) = -10$, and the step costs 1. In the next field the values are −8 for right, −10 for up, −12 for left and −110 for down. Let $\alpha = 0.5$ and $\gamma = 1$.
+
+- If the next action is right, the target is $-1 - 8 = -9$ and the new value $-9.5$
+- If the next action is a slip down, the target is $-1 - 110 = -111$ and the new value $-60.5$
+
+The robot has not fallen yet in the second case, and still the value of the field before has dropped. The error belongs to the action that will be taken, slip or not.
+
+```{.python filename="chapters/10-sarsa/scratch.py"}
+    state, total, over = start or env.start, 0, False
+    action = choose(q, state, epsilon, rng)
+    while not over:
+        new, reward, over = env.move(state, action)
+        total += reward
+        target = reward
+        if not over:
+            next_action = choose(q, new, epsilon, rng)
+            target += gamma * q[new][next_action]
+        q[state][action] += alpha * (target - q[state][action])
+        if not over:
+            state, action = new, next_action
+```
+
+The function `choose` is $\varepsilon$-greedy and breaks ties at random. Note the order. The next action is chosen before the update and is then really taken.
+
+{{< video media/sarsa.mp4 title="Two Sarsa learners with ε = 0.1. The arrows show the action that looks best in each field, the blue line the route" >}}
+
+In the film both learners first find out that the cliff is bad, and most arrows near it point away. After some hundred episodes they have a route. The learner with $\alpha = 0.5$ uses the top row and the other one the middle row. Which one is right?
+
+## What should come out? {#sec-soft}
+
+Sarsa evaluates the policy it follows, slips included. This is called **on-policy** learning. The best it can find is therefore the best policy among those that act at random with probability $\varepsilon$. Its values can be computed with the sweeps of [chapter 07](../07-solving/index.qmd#sec-sweeps), if the maximum is replaced by the average of such a player.
+
+$$
+q(s, a) = r + \gamma \Bigl[ (1 - \varepsilon) \max_{a'} q(s', a') + \varepsilon\, \tfrac{1}{4} \sum_{a'} q(s', a') \Bigr] .
+$$ {#eq-soft}
+
+Move the slider.
+
+```{ojs}
+//| echo: false
+routes(drives)
+```
+
+The edge is best only for $\varepsilon$ below 0.0076, the middle row up to 0.157, and the top row above that. (The author had guessed 0.008 for the first.) At $\varepsilon = 0.1$ the best policy brings −20.7 on average, and it uses the middle row.
+
+So the learner with $\alpha = 0.1$ in the film was right. The other one was not unlucky. Of 100 learners with $\alpha = 0.5$, 85 ended on the top row after 500 episodes, and of 100 with $\alpha = 0.1$ it was one, while 93 used the middle row. Textbooks and lessons show the top row and explain it by the caution of an exploring learner. Caution explains why Sarsa leaves the edge.
+It does not explain the last row up, which comes from the large step size.
+
+Does Sarsa find the exact values, too? With steps that shrink as $n^{-0.7}$, where $n$ counts the visits of a pair, and with starts in all fields, the learned values along the route were at most 0.06 from @eq-soft after three million steps.
+
+## Expected Sarsa {#sec-expected}
+
+Why does a large step hurt so much? From the field in the middle of the edge the target of Sarsa has a standard deviation of 17, although the cliff itself involves no chance. All the noise comes from the learner's own next action. But the learner knows its own probabilities, so it can take the average instead of a sample:
+
+$$
+Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \Bigl[ R_{t+1} + \gamma \sum_{a} \pi(a \mid S_{t+1})\, Q(S_{t+1}, a) - Q(S_t, A_t) \Bigr] .
+$$ {#eq-expected}
+
+This is **Expected Sarsa**. In the example above, with $\varepsilon = 0.1$, the average is $0.9 \times (-8) + 0.025 \times (-8 - 10 - 12 - 110) = -10.7$. The target is −11.7 and the new value −10.85, whatever the next action will be.
+
+```{.python filename="chapters/10-sarsa/scratch.py"}
+def expected_value(q, state, epsilon):
+    """What the policy's next action is worth on average."""
+    values = q[state].values()
+    average = sum(values) / len(values)
+    return (1 - epsilon) * max(values) + epsilon * average
+```
+
+It moves in the direction in which Sarsa moves on average [@sutton2018reinforcement, p. 133]. The price is a sum over all actions at each step.
+
+![Average total per episode for 40 learners at each step size, ε = 0.1.](figures/sizes.svg){#fig-sizes}
+
+On the cliff the target of Expected Sarsa contains no noise at all, so even $\alpha = 1$ works, and it learns faster at every step size. With $\alpha = 0.5$ all 100 learners found the middle row. If the environment itself is random, a part of the noise remains, and a step size of 1 is too large for Expected Sarsa as well.
+
+## A mistake that improves the score {#sec-twice}
+
+A frequent error in Sarsa programs is to choose the next action for the target and then to choose again for the move. The target then uses an action that is not taken.
+
+The author expected that this changes the average total of episodes 401 to 500 by less than 2 points. It was 2.0, and in the wrong direction for a bug. With $\alpha = 0.5$ correct Sarsa got −27.3 with a standard error of 0.7, and the wrong program −25.3 with 0.5.
+
+It is easy to see why it does not break. The second draw comes from the same policy, so the targets still have the right average, and they are targets for the same values. But the program is not the algorithm it claims to be, and its curve would never tell you. To find such errors, compare single updates with a calculation by hand, as `exercise.py` does.
+
+## Let the exploration fade {#sec-fade}
+
+If the steering became less shaky over time, the learner should move to the middle row, then to the edge. There is a theorem behind this. Sarsa converges to the best policy if every pair of state and action is visited infinitely often, if the policy becomes greedy in the limit, and if the step sizes shrink in the right way
+[@sutton2018reinforcement, p. 129]. A schedule like $\varepsilon = 1/k$ in episode $k$ is the usual example.
+
+So let us try. Here $\varepsilon$ falls from a first value to a thirtieth of it during 4000 episodes. The learners use Expected Sarsa with $\alpha = 1$, which has no noise here, and start in random fields.
+
+| first ε | last ε | best route at the last ε | route of all 10 learners |
+|---|---|---|---|
+| 1 | 0.034 | middle row, 15 moves | top row, 17 moves |
+| 0.1 | 0.0034 | edge, 13 moves | middle row, 15 moves |
+| 0.005 | 0.0002 | edge, 13 moves | edge, 13 moves |
+
+: Routes after 4000 episodes with fading exploration {#tbl-fade}
+
+In the first two rows the learners are where their early exploration had put them. The author gave three wrong explanations for this before looking into the table itself. There it was plain to see. One learner that began with $\varepsilon = 1$ had −562 for moving right along the edge, last tried in episode 137, from the time when it fell again and again. Later the value
+would have been about −12. But the action looked terrible, so only a random move could try it, and random moves had become rare.
+
+The theorem is not violated. "Infinitely often" is a statement about the limit, and 4000 episodes are not the limit. In practice, begin with an exploration that is no wilder than necessary, and when a learned route looks odd, ask when its alternatives were last tried.
+
+## Exercises
+
+1. In the example with the values −8, −10, −12 and −110, compute the target of Expected Sarsa for $\varepsilon = 0$ and for $\varepsilon = 1$
+2. In the robot's flat of chapter 05 the floor is slippery, so slips come from the environment. Does Sarsa with $\varepsilon = 0$ learn to avoid the stairs there?
+3. Show that @eq-soft with $\varepsilon = 1$ gives the action values of a random walk
+4. Fill in the two functions in `exercise.py` and run it. The second one is the average for a policy that prefers better actions gradually, called softmax
+5. Run Expected Sarsa on the cliff with the softmax policy. A fall is much worse than the other actions. Which route do you expect, and why?
+6. Estimate by hand at which $\varepsilon$ the edge stops being the best route. The edge has 10 fields above the cliff, and a random move goes down in one of four cases
+7. Change the penalty to −10. Which route is best at $\varepsilon = 0.1$ now? Use `best_soft`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. For $\varepsilon = 0$ it is $-1 - 8 = -9$, and for $\varepsilon = 1$ it is $-1 - 35 = -36$
+2. Yes, if it tries everything often enough. The slips of the floor are in the rewards and next states, whatever the learner's own policy is
+3. The term with the maximum has the factor 0. What is left is $q(s,a) = r + \gamma \tfrac14 \sum_{a'} q(s', a')$, the Bellman equation for the policy that takes each action with probability $\tfrac14$
+4. One way to write them is
+
+```{.python filename="chapters/10-sarsa/solutions.py"}
+def sarsa_update(q, step, alpha, gamma):
+    state, action, reward, new, next_action, terminated = step
+    target = reward + (0 if terminated else gamma * q[new][next_action])
+    q[state][action] += alpha * (target - q[state][action])
+
+
+def softmax_value(values, temperature):
+    top = max(values)
+    weights = [exp((x - top) / temperature) for x in values]
+    return sum(w * x for w, x in zip(weights, values)) / sum(weights)
+```
+
+5. The edge, if the temperature is about 1. An action that is worse by 100 is then practically never taken, so the player is on-policy and still does not slip into the cliff. The detour of Sarsa comes from slips that don't care about the damage
+6. A trip along the edge falls with a probability of about $10 \cdot \varepsilon/4$ and loses a little more than 100 each time, so about $250\,\varepsilon$ to $300\,\varepsilon$. The middle row costs 2 moves more. They are equal near $\varepsilon = 2/270 \approx 0.007$. The exact value is 0.0076
+7. Still the middle row. The three simple routes bring −20.2, −17.7 and −19.6. A fall costs only 10, but the robot also has to begin again
+:::
