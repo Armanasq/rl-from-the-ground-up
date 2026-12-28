@@ -17,12 +17,16 @@ You need Python lists, dictionaries and functions. No mathematics beyond adding 
 
 ## Play first {#sec-play}
 
-Below are four buttons. You are somewhere, each button does something, and after each press you get a number. An attempt
-ends when the game says so, and the next one starts from the same place with the same rules. Your aim is the highest
-total in one attempt.
+You are a robot in a dark flat, and your battery is nearly empty. Four buttons drive you, but their labels have worn
+off. Somewhere in the flat is a charger.
 
-Nobody will tell you the rules. Play at least five attempts before you open the map, and stay on this part of the page,
-because the next section gives the answer away.
+Every press costs 1 point, and so does hitting a wall. An answer of −1 therefore means only that you have not arrived
+anywhere yet. An attempt ends when you reach one of three special places. The press that takes you there brings that
+place's own number of points instead of −1, and the number can be good or bad. You are looking for the attempt with the highest total.
+
+Each button does the same thing in every room, and the map fills in as you move. You can start again whenever you like.
+Reaching the first special place is the easy part. The question is whether another attempt could do better, so play
+several before you ask for the answer.
 
 ```{ojs}
 //| echo: false
@@ -31,8 +35,8 @@ world = FileAttachment("data/world.json").json()
 blindGame(world)
 ```
 
-Before you read on, answer two questions for yourself. What was your best total, and what makes you believe there is no
-better one?
+Before you press "Show me the answer" or read on, answer two questions for yourself. What was your best total, and what
+makes you believe there is no better one?
 
 ## What you just did {#sec-words}
 
@@ -42,16 +46,18 @@ these three ends the attempt. Walking into a wall costs 1 and leaves the robot w
 
 ![The robot's world and three ways through it. The dark cell is a wall.](figures/map.svg){#fig-map}
 
-You were given none of this, and you still found out part of it. The rest of this book is about programs that do the
-same. Their parts have names, and you have already met what each one refers to.
+You were not told what the buttons do or where anything is, and you found out by trying. The rest of this book is about
+programs that do the same. They have it harder than you had, because nobody draws them a map. All they receive is the
+name of the room and the number. The parts of such a problem have names, and you have already met what each one refers
+to.
 
 | Word | In the game | Written |
 |:--|:--|:--|
 | **agent** | you, whatever chooses | |
 | **environment** | everything that answers the choice, here the rooms and the rules | |
-| **state** | the place you were in | $S_t$ |
+| **state** | the room you were in | $S_t$ |
 | **action** | the button you pressed | $A_t$ |
-| **reward** | the number you got back | $R_{t+1}$ |
+| **reward** | the number that came back, such as −1 or +10 | $R_{t+1}$ |
 | **episode** | one attempt, from the start to an end | |
 
 : The vocabulary of the game. The small $t$ counts moves, starting at 0. {#tbl-words}

@@ -47,15 +47,33 @@ def test_blind_game(page):
     game = part(page, "Game")
     sign = {v: k for k, v in game.evaluate("e => e.meaning").items()}
     assert sorted(sign) == ["down", "left", "right", "up"]
+    press = lambda route: [game.get_by_text(sign[move], exact=True).first.click() for move in route.split()]
+    said = game.locator(".big[aria-live]")
+    unknown = game.locator(".unknown:visible")
+    assert unknown.count() == 11                                  # everything but room A
+    press("up")
+    assert "still in room A" in said.inner_text() and unknown.count() == 11
+    press("right")
+    assert "from room A to room B" in said.inner_text() and unknown.count() == 10
+    press("down")                                                 # the dark cell shows itself when it is hit
+    assert "still in room B" in said.inner_text() and unknown.count() == 9
+    game.get_by_text("Start again").click()                       # an attempt can be left, and does not count
+    assert "Finished attempts: none" in game.inner_text()
     for route, total in (("right right right", "+1"), ("down down right right right", "+6"), ("right right down right", "−13"), ("up right right right", "0")):
-        for move in route.split():
-            game.get_by_text(sign[move], exact=True).first.click()
-        assert f"total of {total}." in game.locator(".big[aria-live]").inner_text()
+        press(route)
+        assert f"total of {total}." in said.inner_text()
         assert game.get_by_text(sign["up"], exact=True).first.is_disabled()
-        game.get_by_text("Start the next attempt").click()
+        page.wait_for_timeout(450)                                # the robot glides for 0.35 s
+        assert not game.evaluate("""e => { const r = e.querySelector('.robot').getBoundingClientRect();
+            return [...e.querySelectorAll('svg text')].filter(t => t.checkVisibility({visibilityProperty: true})).some(t => { const b = t.getBoundingClientRect();
+                return b.left < r.right && b.right > r.left && b.top + 3 < r.bottom && b.bottom - 3 > r.top; }); }"""), "the robot covers a label"
+        game.get_by_text("Start again").click()
     assert "Finished attempts: +1, +6, −13, 0" in game.inner_text()
-    game.get_by_text("Show me the map").click()
-    assert f"{sign['up']} was up" in game.inner_text()
+    assert unknown.count() == 0
+    game.get_by_text("Show me the answer").click()
+    assert f"{sign['up']} is up" in game.inner_text() and "5 moves and brings +6" in game.inner_text()
+    press("right")                                                # the game goes on with the answer in view
+    assert "from room A to room B" in said.inner_text()
 
 
 def test_loop(page):

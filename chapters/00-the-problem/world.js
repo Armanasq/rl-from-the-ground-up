@@ -3,6 +3,7 @@ const NS = "http://www.w3.org/2000/svg";
 const ARROW = {up: "↑", down: "↓", left: "←", right: "→"};
 const TURN = {up: 0, right: 90, down: 180, left: 270};
 const END = {s: ["socket", "+3"], x: ["stairs", "−10"], c: ["charger", "+10"]};
+const BEST = ["down", "down", "right", "right", "right"];        // validate.py searches every route: none brings more
 const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
 
 function el(tag, attributes = {}, ...children) {
@@ -22,10 +23,11 @@ function svg(tag, attributes = {}, text) {
 // The frame, the buttons and the panels are styled by Coursebook (.cb-interactive, .cb-controls, .cb-panels).
 const STYLE = `
 .gridworld .big { font-size: 1.6rem; }
-.gridworld .log { font-variant-numeric: tabular-nums; max-height: 11.5rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .gridworld svg { width: 100%; height: auto; max-width: 30rem; display: block; }
 .gridworld svg text { fill: currentColor; font-family: inherit; }
 .gridworld .cell { fill: transparent; stroke: currentColor; }
+.gridworld .unknown rect { fill: none; stroke: currentColor; stroke-opacity: .45; stroke-dasharray: 5 6; }
+.gridworld .unknown text { opacity: .6; }
 .gridworld .wall { fill: currentColor; opacity: .35; }
 .gridworld .good { fill: #2f8f5b; fill-opacity: .28; stroke: currentColor; }
 .gridworld .bad { fill: #c0392b; fill-opacity: .28; stroke: currentColor; }
@@ -41,20 +43,22 @@ const frame = (label, ...children) => el("div", {class: "cb-interactive gridworl
 // The map. Cells are 100 units wide; `centre` gives the middle of a room or of an end.
 function drawMap(world, label) {
   const root = svg("svg", {viewBox: "0 0 408 308", role: "img", "aria-label": label});
-  const centre = {};
+  const centre = {}, cells = {};
   const ground = svg("g"), top = svg("g");
   world.map.forEach((row, r) => [...row].forEach((name, c) => {
     const [x, y] = [4 + 100 * c, 4 + 100 * r];
     centre[name] = [x + 50, y + 50];
     const kind = name === "#" ? "wall" : name === "x" ? "bad" : END[name] ? "good" : "cell";
-    ground.append(svg("rect", {x, y, width: 100, height: 100, class: kind}));
+    const cell = cells[name] = svg("g");
+    ground.append(cell);
+    cell.append(svg("rect", {x, y, width: 100, height: 100, class: kind}));
     if (END[name]) {
-      ground.append(svg("text", {x: x + 50, y: y + 46, "text-anchor": "middle", "font-size": 19}, END[name][0]));
-      ground.append(svg("text", {x: x + 50, y: y + 72, "text-anchor": "middle", "font-size": 22}, END[name][1]));
-    } else if (name !== "#") ground.append(svg("text", {x: x + 9, y: y + 24, "font-size": 20}, name));
+      cell.append(svg("text", {x: x + 50, y: y + 32, "text-anchor": "middle", "font-size": 19}, END[name][0]));
+      cell.append(svg("text", {x: x + 50, y: y + 56, "text-anchor": "middle", "font-size": 22}, END[name][1]));
+    } else if (name !== "#") cell.append(svg("text", {x: x + 9, y: y + 24, "font-size": 20}, name));
   }));
   root.append(ground, top);
-  return {root, centre, top};
+  return {root, centre, cells, top};
 }
 
 // Points of a route; it stops short of an end so that the end's label stays readable.
@@ -62,66 +66,79 @@ const route = (centre, rooms) => rooms.map(n => `${centre[n][0] - (END[n] ? 42 :
 
 function robot(centre, room) {
   const node = svg("circle", {r: 15, cx: 0, cy: 0, class: "robot"});
-  node.moveTo = name => node.style.transform = `translate(${centre[name][0]}px, ${centre[name][1]}px)`;
+  node.moveTo = name => node.style.transform = `translate(${centre[name][0]}px, ${centre[name][1] + (END[name] ? 30 : 0)}px)`;   // below the label of an end
   node.moveTo(room);
   return node;
 }
 
 // ------------------------------------------------------------------ 1. the reader is the agent
 export function blindGame(world, random = Math.random) {
-  const shuffle = list => list.map(v => [random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
   const signs = ["●", "▲", "■", "◆"];
-  const pair = (keys, values) => Object.fromEntries(keys.map((k, i) => [k, values[i]]));
-  const meaning = pair(signs, shuffle(world.moves)), alias = pair(Object.keys(world.step), shuffle([..."KLMNPQRT"]));
+  const shuffled = world.moves.map(v => [random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+  const meaning = Object.fromEntries(signs.map((s, i) => [s, shuffled[i]]));
 
-  let room = "A", sum = 0, attempt = 1, over = false, moves = 0;
+  let room = "A", sum = 0, attempt = 1, over = false;
   const totals = [];
-  const place = el("p", {class: "big", "aria-live": "polite"});
-  const score = el("p"), history = el("p"), log = el("ol", {class: "log", tabindex: "0", "aria-label": "What happened so far"});
-  const reveal = el("div");
-  const buttons = signs.map(sign => el("button", {class: "big", "aria-label": `action ${signs.indexOf(sign) + 1}`, onclick: () => press(sign)}, sign));
-  const again = el("button", {onclick: restart}, "Start the next attempt");
-  const show = el("button", {onclick: showMap}, "Show me the map");
+  const said = el("p", {class: "big", "aria-live": "polite"}), score = el("p"), history = el("p"), answer = el("p", {"aria-live": "polite"});
+  const map = drawMap(world, "The part of the map you have seen; the messages say the same in words"), path = svg("polyline", {class: "path"}), bot = robot(map.centre, room);
+  const unknown = {};
+  for (const [name, cell] of Object.entries(map.cells)) {
+    const [x, y] = map.centre[name];
+    cell.style.visibility = "hidden";
+    unknown[name] = svg("g", {class: "unknown"});
+    unknown[name].append(svg("rect", {x: x - 50, y: y - 50, width: 100, height: 100}), svg("text", {x, y: y + 10, "text-anchor": "middle", "font-size": 28}, "?"));
+    map.top.append(unknown[name]);
+  }
+  map.top.append(path, bot);
+  const see = name => { map.cells[name].style.visibility = ""; unknown[name].style.display = "none"; };
+  const buttons = signs.map((sign, i) => el("button", {class: "big", "aria-label": `button ${i + 1}`, onclick: () => press(sign)}, sign));
+  const again = el("button", {onclick: restart}, "Start again");
+  const show = el("button", {onclick: showAnswer}, "Show me the answer");
 
   function render(message) {
-    place.textContent = message ?? `You are in place ${alias[room]}.`;
+    said.textContent = message;
     score.textContent = `Attempt ${attempt}, total so far ${signed(sum)}`;
-    history.textContent = totals.length ? `Finished attempts: ${totals.map(signed).join(", ")}` : "No attempt finished yet";
+    history.textContent = `Finished attempts: ${totals.map(signed).join(", ") || "none"}`;
     buttons.forEach(b => b.disabled = over);
-    again.disabled = !over;
+    bot.moveTo(room);
   }
   function press(sign) {
-    const [next, reward, ended] = world.step[room][meaning[sign]];
-    log.prepend(el("li", {}, `${alias[room]}  ${sign}  gives ${signed(reward)}${ended ? ", the end" : `, now in ${alias[next]}`}`));
-    room = next; sum += reward; moves += 1; over = ended;
+    const from = room, [next, reward, ended] = world.step[room][meaning[sign]];
+    room = next; sum += reward; over = ended;
+    see(room);
+    if (room === from) {                                         // the dark cell shows itself when it is hit
+      const r = world.map.findIndex(row => row.includes(room)), c = world.map[r].indexOf(room);
+      const [dr, dc] = {up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1]}[meaning[sign]];
+      if (world.map[r + dr]?.[c + dc] === "#") see("#");
+    }
     if (ended) totals.push(sum);
-    render(ended ? `${signed(reward)}. The attempt is over with a total of ${signed(sum)}.` : `${signed(reward)}. You are in place ${alias[room]}.`);
+    render(ended ? `${signed(reward)}. You reached the ${END[room][0]}. The attempt is over with a total of ${signed(sum)}.`
+      : room === from ? `${signed(reward)}. You hit a wall and are still in room ${room}.` : `${signed(reward)}. You moved from room ${from} to room ${room}.`);
     if (ended) again.focus();
   }
   function restart() {
     room = "A"; sum = 0; over = false; attempt += 1;
-    log.prepend(el("li", {}, `attempt ${attempt}`));
-    render(); buttons[0].focus();
+    render("You are back in room A. The map keeps what you have seen."); buttons[0].focus();
   }
-  function showMap() {
-    const map = drawMap(world, "The map of the game: three rows of four cells");
-    for (const [name, code] of Object.entries(alias)) {
-      const [x, y] = map.centre[name];
-      map.top.append(svg("text", {x, y: y + 14, "text-anchor": "middle", "font-size": 30}, code));
-    }
-    reveal.replaceChildren(el("p", {}, "Your place names are large, the book's names are in the corners. " + signs.map(s => `${s} was ${meaning[s]}`).join(", ") + "."), map.root);
+  function showAnswer() {
+    Object.keys(map.cells).forEach(see);
+    const seen = ["A"]; let best = 0;
+    for (const move of BEST) { const [n, r] = world.step[seen.at(-1)][move]; seen.push(n); best += r; }
+    path.setAttribute("points", route(map.centre, seen));
+    answer.textContent = signs.map(s => `${s} is ${meaning[s]}`).join(", ") + `. The best route is drawn on the map. It takes ${BEST.length} moves and brings ${signed(best)}. You can go on playing.`;
     show.disabled = true;
   }
-  render();
+  see("A");
+  render("You are in room A.");
   const node = frame("Game: find the best total without knowing the rules",
-    el("div", {class: "cb-panels"}, el("div", {}, place, el("div", {class: "cb-controls"}, ...buttons), score, history), log),
-    el("div", {class: "cb-controls"}, again, show), reveal);
-  node.meaning = meaning; node.alias = alias;                   // read by the browser test
+    el("div", {class: "cb-panels"}, el("div", {}, said, el("div", {class: "cb-controls"}, ...buttons), score, history), map.root),
+    el("div", {class: "cb-controls"}, again, show), answer);
+  node.meaning = meaning;                                       // read by the browser test
   return node;
 }
 
 // ------------------------------------------------------------------ 2. one episode, one step at a time
-export function loopStepper(world, actions = ["down", "down", "right", "right", "right"]) {
+export function loopStepper(world, actions = BEST) {
   let t = 0, half = false;
   const map = drawMap(world, "The robot's position on the map");
   const bot = robot(map.centre, "A");
