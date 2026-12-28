@@ -10,6 +10,10 @@ dependencies = ["numpy", "matplotlib"]
 [project.optional-dependencies]
 dev = ["pytest", "pillow", "pyyaml"]       # tests, images and the citation check
 kb = ["pymupdf", "pyyaml"]                 # tools/kb.py, the search over kb/ and refs/
+deep = [
+    "gymnasium[mujoco]>=1.4.0",
+    "torch>=2.14.1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -38,7 +38,7 @@ This game is an algorithm. The rest of the chapter says why it works and when to
 
 ## An equation for a policy {#sec-bellman}
 
-In chapter 06 the value of a state was written with $q$, and $q$ with the value of the next state. Put one into the other:
+In [chapter 06](../06-values/index.qmd) the value of a state was written with $q$, and $q$ with the value of the next state. Put one into the other:
 
 $$
 v_\pi(s) = \sum_a \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a) \bigl[ r + \gamma\, v_\pi(s') \bigr] .
@@ -51,7 +51,7 @@ v_\pi(\text{H}) = \tfrac14\,(-9.41 - 6.91 - 16.34 + 6.16) = -6.62 .
 $$
 
 The value of a state must agree with the values of its neighbours. You have solved it several times, for the
-rooms E and H by hand in chapter 01 and as $\mathbf{v} = \mathbf{r} + Q\mathbf{v}$ in chapter 04. It has one equation per state and is linear in the values.
+rooms E and H by hand in [chapter 01](../01-probability/index.qmd) and as $\mathbf{v} = \mathbf{r} + Q\mathbf{v}$ in [chapter 04](../04-markov/index.qmd). It has one equation per state and is linear in the values.
 
 ### An equation for the best {#sec-optimality}
 
@@ -122,7 +122,7 @@ versions arrive at the same values, and the second is usually faster and needs l
 ![Largest error after each sweep of value iteration in the flat.](figures/orders.svg){#fig-orders}
 
 Down to a change of $10^{-6}$ it takes 26 sweeps with two arrays, 21 with one array from A to H, and 17 from H to A. The updates need not come in sweeps at all. Any order leads to the solution, as long as no room is left out for ever
-[@sutton2018reinforcement, p. 85]. This is good to know, because from chapter 08 on the robot updates the rooms it happens to visit.
+[@sutton2018reinforcement, p. 85]. This is good to know, because from [chapter 08](../08-runs/index.qmd) on the robot updates the rooms it happens to visit.
 
 ## Why it settles {#sec-contraction}
 
@@ -170,7 +170,7 @@ The error is a thousand times the tolerance in the last row, and the bound is al
 
 There is a second way, and it is closer to how people work. Take a policy, find out how good it is, and repair it where you can.
 
-The first half is called **policy evaluation**. Sweep as before, but with the average over the policy from @eq-bellman in place of the maximum. For the robot with the die it gives the table of chapter 06, with −6.62 in H. The second half you have seen in the inspector there. In H the action
+The first half is called **policy evaluation**. Sweep as before, but with the average over the policy from @eq-bellman in place of the maximum. For the robot with the die it gives the table of [chapter 06](../06-values/index.qmd), with −6.62 in H. The second half you have seen in the inspector there. In H the action
 right is worth 6.16. Replace the die by the best action according to $q_\pi$, in every room at once.
 
 ```{.python filename="chapters/07-solving/scratch.py"}
@@ -218,7 +218,7 @@ v_\pi(s) \le v_{\pi'}(s) \quad \text{in every state.}
 $$ {#eq-improvement}
 
 This is the **policy improvement theorem** [@sutton2018reinforcement, p. 78]. If no room can be improved, then no action has a $q$ above $v_\pi(s)$, and the policy's own action reaches it. So $v_\pi(s) = \max_a q_\pi(s, a)$, which is @eq-optimality, and the policy is a best one. There are only finitely many deterministic policies and each round is better than the last, so policy iteration ends
-[@sutton2018reinforcement, p. 80]. This also settles the question from the end of chapter 06. A policy that is best in all states at once exists, because this procedure finds it.
+[@sutton2018reinforcement, p. 80]. This also settles the question from the end of [chapter 06](../06-values/index.qmd). A policy that is best in all states at once exists, because this procedure finds it.
 
 ## Which one is faster? {#sec-which}
 
@@ -260,7 +260,7 @@ rounds in a row gave the same policy. The remedy is in `improve`. Keep the old a
 ### Too many states {#sec-curse}
 
 Let the robot clean as well, and each of the 8 rooms is clean or dirty. The state is now the position together with the condition of every room, which makes $8 \times 2^8 = 2048$ states. With 30 rooms it is $30 \times 2^{30}$, about 32 billion. The number grows exponentially with the number of things that matter, which is called the
-**curse of dimensionality** [@sutton2018reinforcement, p. 87]. A table with a row per state is out of the question then, and chapter 13 replaces it by a function with a few weights.
+**curse of dimensionality** [@sutton2018reinforcement, p. 87]. A table with a row per state is out of the question then, and [chapter 13](../13-features/index.qmd) replaces it by a function with a few weights.
 
 ## Your own floor {#sec-editor}
 
@@ -285,7 +285,7 @@ Part II is about what remains when the averages in @eq-bellman have to come from
 ::: {.callout-note appearance="simple"}
 ## Milestone
 
-Exercise 5 asks for a solver that takes any finite decision process as a table. Together with your bandit from chapter 03 and the environment from chapter 05 it completes part I. You can then state a small problem, build it, test it, solve it exactly, and use the solution to
+Exercise 5 asks for a solver that takes any finite decision process as a table. Together with your bandit from [chapter 03](../03-bandits/index.qmd) and the environment from [chapter 05](../05-decisions/index.qmd) it completes part I. You can then state a small problem, build it, test it, solve it exactly, and use the solution to
 judge every learning method of part II.
 :::
 
@@ -295,7 +295,7 @@ judge every learning method of part II.
 2. In the game, play the sequence A, B, H, G, E. Explain why the arrow in C is right although C was never updated
 3. A room that is walled off has $\gamma = 0.99$ and pays −1 per move. What is its value? What would value iteration do with $\gamma = 1$?
 4. A program starts from the uniform policy. After every evaluation it compares, state by state, the most likely action of the old policy with the greedy action, and stops if they agree. `argmax` returns the action with the largest number, and the first one if there is a tie. Find the smallest problem for which it returns wrong values
-5. Write `solve` in `exercise.py` and run it. It gets the corridor of chapter 05, a task without an end, and two rooms of the flat
+5. Write `solve` in `exercise.py` and run it. It gets the corridor of [chapter 05](../05-decisions/index.qmd), a task without an end, and two rooms of the flat
 6. In @tbl-stop the error is almost equal to the bound. Why? Think about the change per sweep when nearly all values still have to grow by the same amount
 7. Prove that with $\gamma < 1$ policy evaluation is a contraction too. Which step of the proof in @sec-contraction becomes shorter?
 

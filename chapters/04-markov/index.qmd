@@ -100,7 +100,7 @@ def after(P, start, moves):
     return where
 ```
 
-Chapter 01 needed a list of every combination of room and total. This needs eleven numbers, whatever the number of moves.
+[Chapter 01](../01-probability/index.qmd) needed a list of every combination of room and total. This needs eleven numbers, whatever the number of moves.
 
 Move the probability along yourself. The darker a place, the more likely the robot is there.
 
@@ -188,7 +188,7 @@ $$
 v_H = 0.137 \times (-1.9) + 1.233 \times 7.8 = 9.36 .
 $$
 
-This is the 683/73 from chapter 01, found by a different way. In general $\mathbf v = N \mathbf r$, and multiplying
+This is the 683/73 from [chapter 01](../01-probability/index.qmd), found by a different way. In general $\mathbf v = N \mathbf r$, and multiplying
 both sides by $I - Q$ gives
 
 $$
@@ -196,7 +196,7 @@ $$
 $$ {#eq-reward-chain}
 
 Read a single row of it: what a room is worth is what the next move earns, plus what the next room is worth on average.
-Chapter 01 wrote this down for two rooms and solved it on paper. Now it is one line for any number of rooms.
+[Chapter 01](../01-probability/index.qmd) wrote this down for two rooms and solved it on paper. Now it is one line for any number of rooms.
 
 ```{.python filename="chapters/04-markov/scratch.py"}
 def values(P, r):
@@ -204,7 +204,7 @@ def values(P, r):
     return np.linalg.solve(np.eye(8) - P[:8, :8], r)
 ```
 
-For the west route it returns 4.12 in A and 9.36 in H, the same as the full distributions of chapter 01. The method
+For the west route it returns 4.12 in A and 9.36 in H, the same as the full distributions of [chapter 01](../01-probability/index.qmd). The method
 is exact, and it is limited by size. A chain with $n$ states needs a table with $n^2$ entries, and solving
 the equations takes time that grows like $n^3$.
 
@@ -290,8 +290,8 @@ that starts in the first is there after every even number of moves with certaint
 ## Where this goes {#sec-markov-next}
 
 In a Markov chain nobody decides anything. The route was fixed first, and then the table followed from it. The wet wheels have
-already shown a room where the better action depends on the state. Chapter 05 puts the actions back in, and the chain becomes
-a decision process. @eq-reward-chain stays with us, and in chapter 07 it is called the Bellman equation.
+already shown a room where the better action depends on the state. [Chapter 05](../05-decisions/index.qmd) puts the actions back in, and the chain becomes
+a decision process. @eq-reward-chain stays with us, and in [chapter 07](../07-solving/index.qmd) it is called the Bellman equation.
 
 ## Exercises
 

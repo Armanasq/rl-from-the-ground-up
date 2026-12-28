@@ -14,10 +14,44 @@ algorithm yourself and compare its parts with exact or hand-computed values befo
 ::: {.cb-actions}
 [Start by playing the learner](chapters/00-the-problem/index.qmd){.cb-start}
 [Road map](roadmap.qmd)
+[Run the code](run.qmd)
+[Symbols and terms](symbols.qmd)
 :::
+
+::: {.light-content}
+![](figures/landing-light.svg){.nolightbox fig-alt="Three floor plans of the same small flat with one arrow per room. After 10 runs one of the eight arrows is the best move, after 100 runs two, after 2000 runs six."}
+:::
+
+::: {.dark-content}
+![](figures/landing-dark.svg){.nolightbox fig-alt="Three floor plans of the same small flat with one arrow per room. After 10 runs one of the eight arrows is the best move, after 100 runs two, after 2000 runs six."}
+:::
+
+One robot learns the way to its charger (+10) by trying. Solid arrows are the best move of a room, calculated exactly, and
+dashed ones are not. The robot is still wrong in two rooms after 2000 runs.
+[Chapter 11](chapters/11-q-learning/index.qmd#sec-converge) measures how far such a learner stays from the exact answer.
 :::
 :::
 
-The chapters 00 to 13 are written. They cover the mathematical foundations and classical reinforcement learning, and follow the notation of Sutton and Barto [@sutton2018reinforcement].
+## What you need and what you get {.unnumbered}
 
-You need basic Python. Probability, linear algebra and gradients are taught when they are first used.
+|  |  |
+|:-----|:-------------|
+| You need | Basic Python. Probability, linear algebra and gradients are taught when they are first used |
+| You write | Every algorithm of the 14 chapters in plain Python and NumPy, and an environment, a bandit and a solver of your own |
+| You check | Each part against a hand calculation, an exact solution or a published value |
+| You end with | Q-learning, Sarsa($\lambda$) and tile coding on tasks from Sutton and Barto [@sutton2018reinforcement], and an idea of when each of them fails |
+
+: {tbl-colwidths="[22,78]"}
+
+## The parts {.unnumbered}
+
+{{< roadmap >}}
+
+## How a chapter works {.unnumbered}
+
+Most chapters open with a game or a decision to make before anything is explained. The method follows from what happened there,
+first in numbers, then as an equation, then as code of a few lines. You change its settings in the page and see what
+happens. Exercises have solutions, and a script says whether your own program is right.
+
+Predictions were written down before the experiments ran. Of 33 predictions 10 were wrong. They stay in the text, and
+[one page](run.qmd#sec-failed) lists them.

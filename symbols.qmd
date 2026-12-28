@@ -1,0 +1,247 @@
+# Symbols and terms {.unnumbered}
+
+Each entry names the chapter that explains it. The notation is that of Sutton and Barto [@sutton2018reinforcement] unless the entry says otherwise.
+
+## The world {.unnumbered}
+
+| Symbol | Meaning | Chapter |
+|:----|:----------------|:--|
+| $s$, $a$, $r$, $s'$ | a state, an action, a reward, the next state | [00](chapters/00-the-problem/index.qmd#sec-words) |
+| $S_t$, $A_t$, $R_{t+1}$ | state and action at time $t$, and the reward that follows. Capitals are random variables | [00](chapters/00-the-problem/index.qmd#sec-words) |
+| $p(s', r \mid s, a)$ | the probability that action $a$ in state $s$ leads to $s'$ with reward $r$ | [05](chapters/05-decisions/index.qmd#sec-parts) |
+| $P$ | the transition matrix, one row per state | [04](chapters/04-markov/index.qmd#sec-matrix) |
+| $\gamma$ | the discount, between 0 and 1 | [06](chapters/06-values/index.qmd#sec-discount) |
+| $G_t$ | the return, everything earned after time $t$, discounted if $\gamma < 1$ | [00](chapters/00-the-problem/index.qmd#sec-return) |
+
+## Behaviour and its worth {.unnumbered}
+
+| Symbol | Meaning | Chapter |
+|:----|:----------------|:--|
+| $\pi(a \mid s)$ | the policy, the probability of action $a$ in state $s$ | [06](chapters/06-values/index.qmd#sec-policy) |
+| $b(a \mid s)$ | the behaviour policy, the one that made the data | [08](chapters/08-runs/index.qmd#sec-off-policy) |
+| $v_\pi(s)$, $q_\pi(s, a)$ | the exact value of a state, and of an action in a state, under $\pi$ | [06](chapters/06-values/index.qmd#sec-v-and-q) |
+| $v_*$, $q_*$, $\pi_*$ | the values of the best policy, and a best policy | [07](chapters/07-solving/index.qmd#sec-optimality) |
+| $V(s)$, $Q(s, a)$ | learned estimates of the values, kept in a table | [09](chapters/09-errors/index.qmd#sec-td) |
+| $\varepsilon$ | the share of moves drawn at random | [00](chapters/00-the-problem/index.qmd#sec-explore) |
+
+## Learning {.unnumbered}
+
+| Symbol | Meaning | Chapter |
+|:----|:----------------|:--|
+| $\alpha$ | the step size | [02](chapters/02-descent/index.qmd#sec-steps) |
+| $\delta_t$ | the TD error, target minus estimate after one step | [09](chapters/09-errors/index.qmd#sec-td) |
+| $\rho$ | the importance weight, how much likelier the target policy makes the data | [08](chapters/08-runs/index.qmd#sec-off-policy) |
+| $n$ | the number of samples or visits, and in chapter 12 the number of steps before the estimate is used | [12](chapters/12-traces/index.qmd#sec-n-step) |
+| $\lambda$ | the trace parameter, 0 for one step and 1 for whole runs. In chapter 02 $\lambda$ is an eigenvalue | [12](chapters/12-traces/index.qmd#sec-mixture) |
+| $\mathbf{x}(s)$, $\mathbf{w}$ | the features of a state and the weights that turn them into a value | [13](chapters/13-features/index.qmd#sec-shared) |
+
+## Mathematics {.unnumbered}
+
+| Symbol | Meaning | Chapter |
+|:----|:----------------|:--|
+| $\mathbb{E}[X]$, $\operatorname{Var}(X)$, $\sigma$ | expectation, variance and standard deviation | [01](chapters/01-probability/index.qmd#sec-expectation) |
+| $\nabla L$ | the gradient, the slopes of $L$ for all weights | [02](chapters/02-descent/index.qmd#sec-gradient) |
+| $X^\top$, $M^{-1}$, $I$ | a transposed matrix, an inverse, and the matrix that changes nothing | [04](chapters/04-markov/index.qmd#sec-visits) |
+
+## Terms {.unnumbered}
+
+absorbing state
+:   a state that is never left. The ends of a run are treated this way. Chapter [04](chapters/04-markov/index.qmd#sec-matrix)
+
+action
+:   what the agent chooses. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+agent
+:   whatever chooses the actions. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+bandit
+:   a problem with a single state and several actions of unknown worth. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
+
+behaviour policy
+:   the policy that made the data, as opposed to the one to be learned about. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+Bellman equation
+:   the value of a state written as the next reward plus the value of the next state, averaged over the policy. Chapter [07](chapters/07-solving/index.qmd#sec-bellman)
+
+Bellman optimality equation
+:   the same with the best action in place of the average. Chapter [07](chapters/07-solving/index.qmd#sec-optimality)
+
+bias
+:   the part of an error that does not disappear when many repetitions are averaged. Chapter [09](chapters/09-errors/index.qmd#sec-noise)
+
+bootstrapping
+:   building an estimate on another estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
+
+certainty-equivalence estimate
+:   the exact values of the table counted from the data. Chapter [09](chapters/09-errors/index.qmd#sec-batch)
+
+condition number
+:   the largest eigenvalue divided by the smallest. Large numbers make gradient descent slow. Chapter [02](chapters/02-descent/index.qmd#sec-valley)
+
+continuing task
+:   a task without an end, as opposed to an episodic one. Chapter [05](chapters/05-decisions/index.qmd#sec-continuing)
+
+contraction
+:   an instruction that brings any two inputs closer by at least a fixed factor below 1. It is the reason why sweeping settles. Chapter [07](chapters/07-solving/index.qmd#sec-contraction)
+
+covariance
+:   a measure of whether two random variables tend to be large together. Chapter [01](chapters/01-probability/index.qmd#sec-luck)
+
+curse of dimensionality
+:   the number of states grows exponentially with the number of quantities that describe them. Chapter [07](chapters/07-solving/index.qmd#sec-curse)
+
+deadly triad
+:   function approximation, bootstrapping and off-policy data together. The weights can then grow without limit. Chapter [13](chapters/13-features/index.qmd#sec-triad)
+
+discount
+:   the factor $\gamma$ by which a reward loses weight with every step of delay. Chapter [06](chapters/06-values/index.qmd#sec-discount)
+
+distribution
+:   the list of outcomes with their probabilities. Chapter [01](chapters/01-probability/index.qmd#sec-move)
+
+Double Q-learning
+:   Q-learning with two tables, where one picks the action and the other gives its value. Chapter [11](chapters/11-q-learning/index.qmd#sec-double)
+
+dynamic programming
+:   computing values and policies from a known table of the world. Chapter [07](chapters/07-solving/index.qmd#sec-part-end)
+
+ε-greedy
+:   taking a random action with probability $\varepsilon$ and the best-looking one otherwise. Chapter [03](chapters/03-bandits/index.qmd#sec-epsilon)
+
+eligibility trace
+:   a number per state that says how much of the present error it receives. It fades with time. Chapter [12](chapters/12-traces/index.qmd#sec-backward)
+
+environment
+:   everything that answers the agent's choice. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+episode
+:   one attempt from the start to an end, also called a run. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+expectation
+:   the average of the outcomes weighted by their probabilities. Chapter [01](chapters/01-probability/index.qmd#sec-expectation)
+
+Expected Sarsa
+:   Sarsa with the average over the policy's next actions in place of the one drawn. Chapter [10](chapters/10-sarsa/index.qmd#sec-expected)
+
+exploitation
+:   choosing what looks best so far. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
+
+exploration
+:   choosing something else to learn about it. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
+
+features
+:   the numbers that describe a state to a function. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+generalisation
+:   an update in one state changes the values of similar states. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+generalised policy iteration
+:   judging and improving a policy in turns, neither of them completely. Chapter [07](chapters/07-solving/index.qmd#sec-which)
+
+gradient descent
+:   repeated small steps against the slope of a loss. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
+
+greedy
+:   choosing the action with the highest estimated value. Chapter [03](chapters/03-bandits/index.qmd#sec-greedy)
+
+importance sampling
+:   reweighting data from one policy so that it speaks about another. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+loss
+:   a number for how wrong a prediction is, to be made small. Chapter [02](chapters/02-descent/index.qmd#sec-loss)
+
+Markov decision process
+:   states, actions, rewards and the table of probabilities that connects them. Short: MDP. Chapter [05](chapters/05-decisions/index.qmd#sec-parts)
+
+Markov property
+:   the present state tells as much about the future as the whole past does. Chapter [04](chapters/04-markov/index.qmd#sec-memory)
+
+maximisation bias
+:   the largest of several noisy estimates is on average too high. Chapter [11](chapters/11-q-learning/index.qmd#sec-maximum)
+
+Monte Carlo method
+:   learning values as averages of complete returns. Chapter [08](chapters/08-runs/index.qmd#sec-predict)
+
+n-step method
+:   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
+
+off-policy, on-policy
+:   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+policy
+:   a rule that gives the action, or its probabilities, for each state. Chapter [06](chapters/06-values/index.qmd#sec-policy)
+
+policy evaluation
+:   computing the values of a given policy. Chapter [07](chapters/07-solving/index.qmd#sec-policy-iteration)
+
+policy iteration
+:   evaluating a policy, making it greedy, and repeating until nothing changes. Chapter [07](chapters/07-solving/index.qmd#sec-policy-iteration)
+
+potential-based shaping
+:   an extra reward from the difference of two potentials, which leaves the best policy as it was. Chapter [05](chapters/05-decisions/index.qmd#sec-shaping)
+
+Q-learning
+:   a TD method whose target uses the best next action, whatever the agent does next. Chapter [11](chapters/11-q-learning/index.qmd#sec-target)
+
+regret
+:   the reward given away by not always choosing the best action. Chapter [03](chapters/03-bandits/index.qmd#sec-regret)
+
+return
+:   the sum of the rewards after a moment, discounted if there is a discount. Chapter [00](chapters/00-the-problem/index.qmd#sec-return)
+
+reward
+:   the number that follows an action. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+reward hacking
+:   a policy that earns much of the reward without doing what was wanted. Chapter [05](chapters/05-decisions/index.qmd#sec-reward)
+
+Sarsa
+:   a TD method for action values whose target uses the action that is really taken next. Chapter [10](chapters/10-sarsa/index.qmd#sec-sarsa-update)
+
+semi-gradient
+:   a gradient that treats the target as fixed, although it depends on the weights too. Chapter [13](chapters/13-features/index.qmd#sec-half)
+
+standard error
+:   the standard deviation of an average, which shrinks with the square root of the number of samples. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
+
+state
+:   what the agent's decision may depend on. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+step size
+:   the fraction of an error that is corrected in one update, also called learning rate. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
+
+sweep
+:   one update of every state. Chapter [07](chapters/07-solving/index.qmd#sec-sweeps)
+
+target
+:   the number towards which an estimate is moved. Chapter [09](chapters/09-errors/index.qmd#sec-td)
+
+TD error
+:   the target after one step minus the present estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
+
+TD fixed point
+:   the weights at which the average TD update is zero. Chapter [13](chapters/13-features/index.qmd#sec-settle)
+
+temporal-difference learning
+:   learning a value from the next reward and the next value, without waiting for the end. Short: TD. Chapter [09](chapters/09-errors/index.qmd#sec-td)
+
+terminated, truncated
+:   a run that ended by itself, and a run that was cut off from outside. Only after the first is the rest worth 0. Chapter [05](chapters/05-decisions/index.qmd#sec-truncation)
+
+Thompson sampling
+:   drawing a value for each action from what is believed about it, and taking the highest. Chapter [03](chapters/03-bandits/index.qmd#sec-thompson)
+
+tile coding
+:   describing a position by the cells it falls into in several shifted grids. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+UCB
+:   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)
+
+value
+:   the expected return from a state, or from an action in a state. Chapter [06](chapters/06-values/index.qmd#sec-price)
+
+value iteration
+:   sweeping with the Bellman optimality equation until nothing changes. Chapter [07](chapters/07-solving/index.qmd#sec-sweeps)
+
+variance
+:   the expected squared distance from the expectation. Chapter [01](chapters/01-probability/index.qmd#sec-spread)

@@ -44,7 +44,7 @@ questions can be computed, and then returns to the rewards.
 
 ![Agent and environment. Everything the agent cannot change at will belongs to the right side.](figures/loop.svg){#fig-loop}
 
-A **Markov decision process**, or MDP, is what the robot has been living in since chapter 00. It consists of a set of
+A **Markov decision process**, or MDP, is what the robot has been living in since [chapter 00](../00-the-problem/index.qmd). It consists of a set of
 **states**, a set of **actions**, a set of **rewards**, and the function
 
 $$
@@ -71,7 +71,7 @@ r(s, a) = \sum_{s', r} r \; p(s', r \mid s, a), \qquad r(\text{E}, \text{down}) 
 $$ {#eq-expected-reward}
 
 Fix one action per room, as the routes did, and each state has one distribution of the next state left. That is a Markov chain with
-rewards, and all of chapter 04 applies. An MDP is a bundle of such chains, one for each way to behave. The flat has $4^8 = 65\,536$ of
+rewards, and all of [chapter 04](../04-markov/index.qmd) applies. An MDP is a bundle of such chains, one for each way to behave. The flat has $4^8 = 65\,536$ of
 them.
 
 ### What belongs in the state {#sec-state-choice}
@@ -90,7 +90,7 @@ the limit of control and says nothing about knowledge.
 
 ## Building the flat {#sec-environment}
 
-A program that learns should not see the table. It should only be able to act and look, as you did in chapter 00. The table stays inside, and
+A program that learns should not see the table. It should only be able to act and look, as you did in [chapter 00](../00-the-problem/index.qmd). The table stays inside, and
 two functions form the door. `reset` starts an episode and returns the first state. `step` takes an action, draws from the table and returns what
 happened.
 
@@ -137,7 +137,7 @@ def run(env, route, seed=None):
 An environment with an error is worse than a learner with one, because every learner will look wrong in it. Two tests are cheap. Call `step` 4000
 times for each room and action and compare the frequencies with the table. The largest of the deviations is 2.2 standard errors, which is
 nothing unusual among 32 rows. Then let a route run whose value is known. The west route brings 4.12 on average in 6000 episodes, and the linear
-equations of chapter 04 say 4.12.
+equations of [chapter 04](../04-markov/index.qmd) say 4.12.
 
 ## Ended or stopped {#sec-truncation}
 
@@ -190,13 +190,13 @@ So with a real time limit the room alone is no longer a sufficient state. The pa
 : Two clocks. {#tbl-clocks}
 
 The arrows were computed by counting backwards. With one move left, the best action is the one with the highest expected reward. With two left, it is the one with the
-highest reward plus what the next room is worth with one left, and so on. This idea carries chapter 07, and `plan` in `scratch.py` is a preview.
+highest reward plus what the next room is worth with one left, and so on. This idea carries [chapter 07](../07-solving/index.qmd), and `plan` in `scratch.py` is a preview.
 
 ### Tasks without an end {#sec-continuing}
 
 A task that breaks into episodes is called **episodic**, and one that goes on without limit, like the patrol of
 [chapter 04](../04-markov/index.qmd#sec-patrol), is **continuing** [@sutton2018reinforcement, p. 54]. For a continuing task the total reward can be infinite. In the third
-round of the game a move earned 1, and the robot could collect as much as it liked. Chapter 06 deals with this by discounting.
+round of the game a move earned 1, and the robot could collect as much as it liked. [Chapter 06](../06-values/index.qmd) deals with this by discounting.
 
 One notation covers both kinds. Treat the end as a state that leads to itself for ever and pays 0 [@sutton2018reinforcement, p. 57]. Books differ here. In Zhao's, the target is a state like
 any other and can be left again and pay again [@zhao2025mathematical, p. 10], so the same grid has other values there.
@@ -259,8 +259,8 @@ designer(decisions)
 
 ## Where this goes {#sec-mdp-next}
 
-The problem is now stated completely. What is missing is a way to judge a behaviour that does not follow a fixed route, and a way to compare a point now with a point later. Chapter
-06 provides both, and chapter 07 finds the best behaviour. From chapter 08 on, the robot has to manage with `reset` and `step` alone.
+The problem is now stated completely. What is missing is a way to judge a behaviour that does not follow a fixed route, and a way to compare a point now with a point later. [Chapter
+06](../06-values/index.qmd) provides both, and [chapter 07](../07-solving/index.qmd) finds the best behaviour. From [chapter 08](../08-runs/index.qmd) on, the robot has to manage with `reset` and `step` alone.
 
 ## Exercises
 
@@ -268,7 +268,7 @@ The problem is now stated completely. What is missing is a way to judge a behavi
 2. A learner plays chess against a fixed opponent. What are the states, the actions and the reward? In which state does the environment move? What happens if the state is only the
    present position and the rules forbid repeating a position three times?
 3. A vacuum robot gets 1 point for each gram of dust it picks up. Describe the best behaviour of a robot that is able to empty its bag. How would you change the reward?
-4. Fill in the function and the class in `exercise.py` and run it. You will need the corridor again in chapter 09
+4. Fill in the function and the class in `exercise.py` and run it. You will need the corridor again in [chapter 09](../09-errors/index.qmd)
 5. In a task without an end, add 5 to every reward. Does the best behaviour change? What about a task with episodes?
 6. Use $\Phi$ = minus the distance, but give the stairs $\Phi = -1$, because they lie right next to the charger. By how much does falling now change the total? Is the hint still harmless?
 7. The robot gets 100 for the charger and 0 for everything else, also for moves. A learner that tries actions at random has just found the charger for the first time after 300 moves. What has it been told

@@ -38,7 +38,7 @@ $$
 Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha \bigl[ R_{t+1} + \gamma \max_{a} Q(S_{t+1}, a) - Q(S_t, A_t) \bigr] .
 $$ {#eq-q-learning}
 
-This is **Q-learning** [@sutton2018reinforcement, p. 131]. It comes from the optimality equation of chapter 07, $q_*(s, a) = \mathbb{E}[R_{t+1} + \gamma \max_{a'} q_*(S_{t+1}, a')]$, in the same way as TD came from the equation for $v_\pi$. The average over the table of the environment becomes a single observed step, and $q_*$ becomes the present estimate.
+This is **Q-learning** [@sutton2018reinforcement, p. 131]. It comes from the optimality equation of [chapter 07](../07-solving/index.qmd), $q_*(s, a) = \mathbb{E}[R_{t+1} + \gamma \max_{a'} q_*(S_{t+1}, a')]$, in the same way as TD came from the equation for $v_\pi$. The average over the table of the environment becomes a single observed step, and $q_*$ becomes the present estimate.
 
 The policy that moves the robot appears nowhere in the target. It only decides which pairs get updated. So Q-learning is off-policy, and it does not need the weights of [chapter 08](../08-runs/index.qmd#sec-off-policy). The reason is that the target looks one step ahead only. The action $A_t$ is given, and what the environment answers to it does not depend on who chose it.
 
@@ -98,7 +98,7 @@ Compare it with Sarsa. The next action does not have to be known before the upda
 
 {{< video media/table.mp4 title="All 32 values while a learner with ε = 0.1 and α = 0.1 acts by its own table, next to the exact ones. The best of each room is blue" >}}
 
-Watch where the numbers become right first. It is H, next to the charger, and from there they spread backwards, as in the sweeps of chapter 07. But look at A at the end of the film. After 2000 runs this learner still goes right, to the near socket. It follows its table in 9 of 10 moves, so it rarely sees the
+Watch where the numbers become right first. It is H, next to the charger, and from there they spread backwards, as in the sweeps of [chapter 07](../07-solving/index.qmd). But look at A at the end of the film. After 2000 runs this learner still goes right, to the near socket. It follows its table in 9 of 10 moves, so it rarely sees the
 lower rooms, and their values stay too low.
 
 Who learns more from the same number of moves, the one who follows its table or the one who stumbles? After 10 000 moves with $\alpha = 0.1$, all 8 arrows were right for 65 % of the stumbling learners and for 35 % of those that follow their table with $\varepsilon = 0.1$. The behaviour that earns more is not always the one that teaches more.
@@ -149,7 +149,7 @@ After 300 runs none of them is near 4.1. If learning costs real points, as with 
 
 ## Back to the cliff {#sec-cliff-again}
 
-On the cliff of chapter 10, Q-learning and Sarsa get the same steering, with $\varepsilon = 0.1$ and $\alpha = 0.5$.
+On the cliff of [chapter 10](../10-sarsa/index.qmd), Q-learning and Sarsa get the same steering, with $\varepsilon = 0.1$ and $\alpha = 0.5$.
 
 ![Average total per episode, 200 learners each.](figures/cliff.svg){#fig-cliff}
 

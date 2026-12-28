@@ -44,10 +44,15 @@ uv run python chapters/00-the-problem/exercise.py     # your solutions to Exerci
 uv run pytest
 ```
 
+[run.qmd](run.qmd) lists what each chapter's checks give and how long they take, and the predictions that failed.
+
 ## Repository layout
 
 ```text
-index.qmd, references.qmd   the preface and the reference list
+index.qmd, roadmap.qmd      the landing page and the road map
+run.qmd, symbols.qmd        one command and result per chapter, and the symbols and terms
+references.qmd              the reference list
+figures/                    the picture of the landing page, drawn by tools/landing.py
 references.bib              the bibliography
 _quarto.yml                 the book's settings
 _extensions/coursebook/     the theme

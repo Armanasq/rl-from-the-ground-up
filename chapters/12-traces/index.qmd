@@ -124,7 +124,7 @@ def lambda_targets(v, run, lam, gamma=1):
     return targets[::-1]
 ```
 
-You will meet this loop again in chapter 24, where it is the core of a method for large networks.
+The same loop returns in the planned part on policies made of neural networks.
 
 ## The same without waiting {#sec-backward}
 
@@ -199,6 +199,8 @@ Here are 20 learners per row, with $\alpha = 0.3$ and $\varepsilon = 0.05$.
 : Sarsa with traces on the floor with 99 rooms, averages over the learners. With the shortest route from the start, runs 2 to 30 would take 783 moves {#tbl-floor}
 
 One success now teaches a piece of the route, and the next run only has to find that piece. The traces do not make the first success come sooner. That run is the same in all rows, because nothing can be learned before the first reward.
+
+Does a method without traces only need another step size? No. With any $\alpha$ from 0.1 to 0.9 the moves in both the first row and the row of $\lambda = 0.9$ stay within 3 % of the table. The robot looks only at which value of a room is the largest, and here the step size hardly changes that order. At $\alpha = 1$ both get worse, 69 300 moves without traces and 8200 with them.
 
 The task was chosen to show the effect clearly. One reward, far away, is the best case for traces. An earlier version of this experiment, in which the open stairs cost points, was thrown away. There the long traces led the robot quickly to the stairs, and the number of moves measured two things at once.
 

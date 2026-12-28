@@ -4,6 +4,8 @@ Pass criteria: the linter reports exactly the two planted faults; the snippet ch
 and rejects a changed one; the citation check accepts a quote on its page and rejects a wrong quote, a wrong page and an
 unknown key. The last test reads Sutton & Barto itself, where the text layer prints "different" as "di↵erent"; it is
 skipped where refs/ is absent, as in CI."""
+import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -63,3 +65,26 @@ def test_printed_page_of_the_real_book():
     assert check_citations.check(row, f"[@{row[0]}, p. 47]", keys) == ""
     row[2] = "46"
     assert "quote not on page" in check_citations.check(row, f"[@{row[0]}, p. 46]", keys)
+
+
+def test_reference_pages_agree_with_the_chapters():
+    """run.qmd, symbols.qmd and index.qmd are written by hand. Their links, counts and list of failures must be those of the chapters."""
+    book = re.findall(r"^ +- chapters/([\w-]+)/index\.qmd", (ROOT / "_quarto.yml").read_text(encoding="utf-8"), re.M)      # a folder that is not listed is work in progress
+    names = {name: (ROOT / f"chapters/{name}/index.qmd").read_text(encoding="utf-8") for name in book}
+    pages = {n: (ROOT / n).read_text(encoding="utf-8") for n in ("index.qmd", "run.qmd", "symbols.qmd")}
+    links = [m for t in pages.values() for m in re.findall(r"\[(?:[Cc]hapter )?(\d\d)\]\(chapters/([\w-]+)/index\.qmd(?:#([\w-]+))?\)", t)]
+    assert len(links) > 100
+    for label, folder, anchor in links:
+        assert folder.startswith(label) and (not anchor or f"{{#{anchor}" in names[folder]), (label, folder, anchor)
+    failed = []
+    guesses = 0
+    for folder in names:
+        checks = json.loads((ROOT / f"chapters/{folder}/results.json").read_text(encoding="utf-8"))["checks"]
+        exact, guess = ([c["pass"] for c in checks if c["kind"] == kind] for kind in ("correctness", "prediction"))
+        row = next(line for line in pages["run.qmd"].splitlines() if line.startswith(f"| [{folder[:2]}]")).replace("&nbsp;", " ")
+        assert f"| {sum(exact)} of {len(exact)} | {f'{sum(guess)} of {len(guess)}' if guess else 'none'} |" in row, row
+        failed += [folder[:2]] * guess.count(False)
+        guesses += len(guess)
+    listed = re.findall(r"^\| \[(\d\d)\]", pages["run.qmd"].split("{#sec-failed")[1], re.M)
+    assert sorted(listed) == sorted(failed)
+    assert f"Of {guesses} predictions {len(failed)} were wrong" in pages["index.qmd"] and f"of {guesses} were wrong" in pages["run.qmd"]

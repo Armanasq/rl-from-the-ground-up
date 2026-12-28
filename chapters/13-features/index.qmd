@@ -70,7 +70,7 @@ One grid with pieces of 1/5 never gets there. Within a piece the value cannot ch
 
 ## The update {#sec-weights-update}
 
-Nobody tells the robot the right values. It has only a target. Suppose the target $U$ is a fixed number. Then we know from chapter 02 what to do. The loss is $\tfrac{1}{2}\bigl[U - \hat v(s, \mathbf{w})\bigr]^2$, and its gradient is $-\bigl[U - \hat v(s, \mathbf{w})\bigr]\, \mathbf{x}(s)$, because the derivative of @eq-linear with respect to $w_i$ is $x_i(s)$. A step downhill is
+Nobody tells the robot the right values. It has only a target. Suppose the target $U$ is a fixed number. Then we know from [chapter 02](../02-descent/index.qmd) what to do. The loss is $\tfrac{1}{2}\bigl[U - \hat v(s, \mathbf{w})\bigr]^2$, and its gradient is $-\bigl[U - \hat v(s, \mathbf{w})\bigr]\, \mathbf{x}(s)$, because the derivative of @eq-linear with respect to $w_i$ is $x_i(s)$. A step downhill is
 
 $$
 \mathbf{w} \leftarrow \mathbf{w} + \alpha \bigl[ U - \hat v(s, \mathbf{w}) \bigr]\, \mathbf{x}(s) .
@@ -87,7 +87,7 @@ def td_step(w, x, reward, x_new, alpha, gamma=1):
     return error
 ```
 
-Tables are a special case. Give each room a feature of its own that is 1 in this room and 0 elsewhere. Then $\mathbf{w}^\top \mathbf{x}(s)$ is the entry of the room, and @eq-step changes only this entry. With such features the function above gives the same numbers as the table of chapter 09.
+Tables are a special case. Give each room a feature of its own that is 1 in this room and 0 elsewhere. Then $\mathbf{w}^\top \mathbf{x}(s)$ is the entry of the room, and @eq-step changes only this entry. With such features the function above gives the same numbers as the table of [chapter 09](../09-errors/index.qmd).
 
 If 8 features are active, all 8 weights move, and the value changes 8 times as much as with one. So the step size is divided by the number of grids.
 
@@ -97,7 +97,7 @@ There was a small trick in the last section. The target was called a fixed numbe
 
 You can check this numerically. Shift each weight by a very small amount and see how the squared error changes. If the target is held fixed, the measured slope agrees with the TD step to 9 digits. If the target moves along, it does not agree at all.
 
-Is that a mistake to be repaired? Let us repair it and look. In the corridor of chapter 09 with 5 rooms, these are the values for which the mean squared TD error is really the smallest:
+Is that a mistake to be repaired? Let us repair it and look. In the corridor of [chapter 09](../09-errors/index.qmd) with 5 rooms, these are the values for which the mean squared TD error is really the smallest:
 
 | room | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -155,7 +155,7 @@ Monte Carlo has a target without $\mathbf{w}$, so it is a true gradient method a
 
 Now decisions. A car stands in a valley and should reach the top of the right hill. Its motor is too weak for the slope. It has to drive backwards first, up the other side, and then use the swing [@sutton2018reinforcement, p. 245]. The state has two numbers, position and velocity, and there are three actions, push left, push right and do nothing. Each move costs 1.
 
-We use 8 shifted grids over the plane of position and velocity, each with 8 × 8 tiles, and one set of weights for each action. The method is Sarsa from chapter 10, with @eq-step in place of the change of an entry.
+We use 8 shifted grids over the plane of position and velocity, each with 8 × 8 tiles, and one set of weights for each action. The method is Sarsa from [chapter 10](../10-sarsa/index.qmd), with @eq-step in place of the change of an entry.
 
 ```{.python filename="chapters/13-features/scratch.py"}
             a, new_active, new_value = choose(state)
@@ -168,7 +168,7 @@ We use 8 shifted grids over the plane of position and velocity, each with 8 × 8
 
 There is no random exploration here at all. The weights start at 0, and since every move costs 1, all right values are below 0. So every place that has not been tried looks better than those that have [@sutton2018reinforcement, p. 246]. In the film this is the reason for the growing circles.
 
-In 8 repetitions the first episode took between 902 and 2420 moves. In episodes 401 to 500 the average was 116. A planner that knows the physics, computed with the value iteration of chapter 07 on a fine grid, needs 98.
+In 8 repetitions the first episode took between 902 and 2420 moves. In episodes 401 to 500 the average was 116. A planner that knows the physics, computed with the value iteration of [chapter 07](../07-solving/index.qmd) on a fine grid, needs 98.
 
 The learner has 1944 weights. It has never seen most of the states it drives through, and it works.
 
@@ -252,7 +252,7 @@ def update(w, x, reward, x_new, terminated, alpha, gamma):
 
 3. All places have the same value $w$. Steps inside the corridor have an error of 0. Only the last steps count, and they pull $w$ to the average result, which is 0
 4. No. The factor of the first room is $1 + \alpha(2 \times 0.4 - 1) = 1 - 0.2\alpha$, which is below 1
-5. The second room now has the factor $1 - 4 \times 0.6 = -1.4$. The step jumps over the goal and lands further away on the other side, so the sign changes in every round. This is the ordinary effect of a step size that is too large, from chapter 02, and a smaller $\alpha$ removes it. The explosion of @sec-explode stays for every $\alpha$
+5. The second room now has the factor $1 - 4 \times 0.6 = -1.4$. The step jumps over the goal and lands further away on the other side, so the sign changes in every round. This is the ordinary effect of a step size that is too large, from [chapter 02](../02-descent/index.qmd), and a smaller $\alpha$ removes it. The explosion of @sec-explode stays for every $\alpha$
 6. The two are different goals, as @tbl-wrong-goal shows. The errors can become small because the values are pushed together. Compare the values with the results of whole runs instead
 7. When there are very many runs. Each box has to be learned separately. In @tbl-features 50 boxes were worse than 10 even after 100 runs, although they settle at a much smaller error
 8. There is no solution here. Look at the errors after 10 runs and after 100 runs separately

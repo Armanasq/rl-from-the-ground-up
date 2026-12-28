@@ -1,51 +1,12 @@
-"""The interactive parts of the rendered pages. Needs `quarto render` first and playwright; skipped without them.
+"""The interactive parts of chapters 00 to 13, and the tests that every page has to pass. Later chapters have a file of their own.
 
-The expected numbers are the ones done by hand in the text, not read from the page's own code.
-The browser is Chrome; ENGINE=webkit or ENGINE=firefox takes another one, after `playwright install` has fetched it.
+The expected numbers are the ones done by hand in the text, not read from the page's own code. conftest.py opens the pages.
 """
-import functools
-import http.server
-import os
 import re
-import threading
-from pathlib import Path
 
 import pytest
 
-sync = pytest.importorskip("playwright.sync_api")
-BOOK = Path(__file__).resolve().parents[1] / "_book"
-PARTS = {"00-the-problem": 4, "01-probability": 3, "02-descent": 3, "03-bandits": 2, "04-markov": 2, "05-decisions": 3, "06-values": 3, "07-solving": 2,
-         "08-runs": 3, "09-errors": 2, "10-sarsa": 2, "11-q-learning": 3, "12-traces": 2, "13-features": 2}       # interactive parts per chapter
-if not all((BOOK / f"chapters/{name}/index.html").exists() for name in PARTS):
-    pytest.skip("run `quarto render` first", allow_module_level=True)
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *_):
-        pass
-
-
-@pytest.fixture(scope="module")
-def browser():
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(BOOK)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    with sync.sync_playwright() as p:
-        engine = os.environ.get("ENGINE")
-        browser = getattr(p, engine).launch() if engine else p.chromium.launch(channel="chrome")
-
-        def visit(name):
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
-            page.problems = []
-            page.on("pageerror", lambda e: page.problems.append(str(e)))
-            page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
-            page.goto(f"http://127.0.0.1:{server.server_port}/chapters/{name}/index.html")
-            page.wait_for_function(f"document.querySelectorAll('.gridworld').length === {PARTS[name]}", timeout=30000)
-            return page
-
-        yield functools.lru_cache(None)(visit)
-        browser.close()
-    server.shutdown()
-    server.server_close()
+from conftest import PARTS
 
 
 @pytest.fixture(scope="module")
@@ -455,4 +416,5 @@ def test_page_is_clean(browser, name):
     assert page.problems == []
     for width in (1440, 768, 390):
         page.set_viewport_size({"width": width, "height": 800})
+        page.wait_for_timeout(200)                                 # the head bar is rearranged by a script one frame after the resize
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"scrolls sideways at {width} px"

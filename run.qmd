@@ -1,0 +1,81 @@
+# Run it and compare {.unnumbered}
+
+Every number in the chapters comes from a program in the same folder. This page has the command for each chapter, what comes
+out, and which predictions were wrong.
+
+## Set up {#sec-setup .unnumbered}
+
+You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/). In the folder of the course, type
+
+```bash
+uv sync
+uv run python chapters/00-the-problem/validate.py
+```
+
+The first line installs NumPy and Matplotlib in the folder `.venv` and changes nothing else on your computer. The
+second runs the checks of chapter 00. It ends like this:
+
+```text
+PASS  prediction  P1: +25.3 points
+PASS  prediction  P2: 50.5 %
+FAIL  prediction  P3: charger 0.338 against 0.501, earned -1.58 against 1.68
+```
+
+A line with `FAIL  prediction` is a wrong guess of the author and belongs there. A line with `FAIL  correctness` means that
+something is broken.
+
+| File in the folder of a chapter | What it does |
+|:-----|:----------|
+| `scratch.py` | the code of the text in the same order. It runs every example |
+| `exercise.py` | gaps for you to fill. Run it, and it tells you what is right |
+| `solutions.py` | one way to fill them |
+| `validate.py` | the checks and the experiments. With `--smoke` it takes less data |
+| `figures.py` | the figures and films |
+
+## Every chapter {#sec-every .unnumbered}
+
+Replace the folder in the command above. The times are for the full run with
+one thread on an Intel i9-13980HX, while two other chapters ran beside it.
+
+::: {.cb-rows}
+| Chapter | Main result | Checks | Guesses | Time |
+|:---|:--------------------|--:|--:|--:|
+| [00](chapters/00-the-problem/index.qmd) | With 10 % random moves, 50 % of the learners find the charger after 200 episodes. With none, 25 % do | 7&nbsp;of&nbsp;7 | 2&nbsp;of&nbsp;3 | 20 s |
+| [01](chapters/01-probability/index.qmd) | After 5 runs per route, the average of the winner is 0.48 too high | 12&nbsp;of&nbsp;12 | 3&nbsp;of&nbsp;3 | 5 s |
+| [02](chapters/02-descent/index.qmd) | Subtracting 3 from the input cuts the excess loss from 0.60 to 0.14 at the same step size | 13&nbsp;of&nbsp;13 | 2&nbsp;of&nbsp;2 | 3 s |
+| [03](chapters/03-bandits/index.qmd) | Regret after 2000 visits is 147 for greedy, 74 for ε-greedy, 15 for Thompson sampling and 13 for UCB with 0.5 | 10&nbsp;of&nbsp;10 | 3&nbsp;of&nbsp;4 | 53 s |
+| [04](chapters/04-markov/index.qmd) | A chain that forgets the wet wheels has the right mean, 4.05, and the wrong variance, 17.2 instead of 20.9 | 11&nbsp;of&nbsp;11 | 2&nbsp;of&nbsp;2 | 1 s |
+| [05](chapters/05-decisions/index.qmd) | The simulated flat pays 4.12 per run on the west route, as the equations say | 11&nbsp;of&nbsp;11 | none | 3 s |
+| [06](chapters/06-values/index.qmd) | The best action in A changes at a discount of 0.79 | 10&nbsp;of&nbsp;10 | 0&nbsp;of&nbsp;2 | 9 s |
+| [07](chapters/07-solving/index.qmd) | On the larger floor policy iteration takes 9 improvements and 7847 sweeps, value iteration 73 sweeps | 13&nbsp;of&nbsp;13 | 2&nbsp;of&nbsp;2 | 11 s |
+| [08](chapters/08-runs/index.qmd) | The careless rule loses 0.354 per hand, the best one 0.047 | 12&nbsp;of&nbsp;12 | 0&nbsp;of&nbsp;2 | 2.5 min |
+| [09](chapters/09-errors/index.qmd) | The learned value of the middle room scatters by 0.07 with TD and by 0.23 with Monte Carlo | 12&nbsp;of&nbsp;12 | 2&nbsp;of&nbsp;2 | 73 s |
+| [10](chapters/10-sarsa/index.qmd) | The edge of the cliff is the best route only below 0.8 % random moves | 8&nbsp;of&nbsp;8 | 2&nbsp;of&nbsp;3 | 42 s |
+| [11](chapters/11-q-learning/index.qmd) | A robot that moves at random has all 8 arrows right after 3756 moves, the median of 1000 | 12&nbsp;of&nbsp;12 | 3&nbsp;of&nbsp;3 | 2 min |
+| [12](chapters/12-traces/index.qmd) | The best TD(λ) and the best n-step method have almost the same error, 0.270 and 0.272 | 12&nbsp;of&nbsp;12 | 1&nbsp;of&nbsp;2 | 50 s |
+| [13](chapters/13-features/index.qmd) | The car reaches the hill in 116 moves on average after 400 episodes | 11&nbsp;of&nbsp;11 | 1&nbsp;of&nbsp;3 | 35 s |
+
+: What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
+:::
+
+## Predictions that failed {#sec-failed .unnumbered}
+
+The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
+03 and 04 some smaller results were already known, which is noted there. Ten of 33 were wrong.
+
+::: {.cb-rows}
+| Chapter | Predicted | Came out |
+|:---|:----------------|:-----------|
+| [00](chapters/00-the-problem/index.qmd#sec-explore) | A learner with 50 % random moves finds the charger as often as one with 10 % | 34 % against 50 % after 200 episodes |
+| [03](chapters/03-bandits/index.qmd#sec-bandit-experiment) | Thompson sampling has the lowest regret of five methods | 15.2, and UCB with 0.5 has 13.1 |
+| [06](chapters/06-values/index.qmd#sec-price) | The robot with the die is worth between −14 and −10 | −24.6 |
+| [06](chapters/06-values/index.qmd#sec-patience) | The best action in A changes at a discount between 0.69 and 0.75 | 0.79 |
+| [08](chapters/08-runs/index.qmd#sec-visits) | After 10 runs the average over every visit has the smaller error | 9.0 against 7.6 for first visits |
+| [08](chapters/08-runs/index.qmd#sec-off-policy) | Between 25 % and 45 % of the coin's hands say something about the careless rule | 14 % |
+| [10](chapters/10-sarsa/index.qmd#sec-twice) | Drawing the next action twice changes the total by less than 2 points | 2.0 points, and the wrong program scores higher |
+| [12](chapters/12-traces/index.qmd#sec-trace-mistakes) | Forgetting to reset the traces raises the error by at least 10 % | 0.4 % |
+| [13](chapters/13-features/index.qmd#sec-settle) | Shifted grids have an error at least 20 % below that of 10 boxes after 100 runs | 5 % below |
+| [13](chapters/13-features/index.qmd#sec-settle) | TD with 5 boxes settles at most 5 % above the smallest possible error | 30 % above |
+
+: The ten predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
+:::

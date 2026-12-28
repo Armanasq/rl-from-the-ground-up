@@ -77,7 +77,7 @@ the robot where it is. Two different accidents have the same result, and their p
 
 : The distribution of one move. The last two rows are what the agent can see. {#tbl-move}
 
-`step` is the function from chapter 00, unchanged. `answers` runs it for each direction and adds up what lands on the
+`step` is the function from [chapter 00](../00-the-problem/index.qmd), unchanged. `answers` runs it for each direction and adds up what lands on the
 same answer.
 
 ```{.python filename="chapters/01-probability/scratch.py"}
@@ -285,7 +285,7 @@ $$
 = \sum_x x \Pr\{X = x\} .
 $$
 
-The first equality uses @eq-given. The second adds up a column, as in the last row of @tbl-joint. Chapter 07 applies
+The first equality uses @eq-given. The second adds up a column, as in the last row of @tbl-joint. [Chapter 07](../07-solving/index.qmd) applies
 @eq-total-expectation to every room at once, and the result is the Bellman equation.
 
 ## When nobody gives you the table {#sec-average}
@@ -386,7 +386,7 @@ been 0.506. Grinstead and Snell estimate that it takes about 27 000 tries to see
 lies, and ask whether a gambler could have noticed it at the table [@grinstead1997introduction, pp. 4-5].
 
 It is also a present problem. Two learning algorithms are compared by training each of them several times with different
-random numbers, and each training is one dot in the game you played. Chapter 00 trained 1000 learners per bar for this
+random numbers, and each training is one dot in the game you played. [Chapter 00](../00-the-problem/index.qmd) trained 1000 learners per bar for this
 reason.
 
 ## The shape of an average {#sec-normal}
@@ -468,7 +468,7 @@ safe, and their average is too high. An average only knows what has occurred.
 **The winner looks better than it is.** Run each route 5 times and note the higher of the two averages. Over many
 repetitions this number is 4.60 on average, although the better route brings only 4.12. The higher average is more often
 the one that was lucky. Each average on its own is right in the long run, but picking the maximum is no longer an
-average. Q-learning picks a maximum in every single update, and chapter 11 deals with the consequences
+average. Q-learning picks a maximum in every single update, and [chapter 11](../11-q-learning/index.qmd) deals with the consequences
 [@sutton2018reinforcement, pp. 134-135].
 
 ::: {.callout-note appearance="simple"}
@@ -481,8 +481,8 @@ average is at least 0.3 too high. All three held, with 37 %, 1.3 points and 0.4
 
 ## Where this goes {#sec-probability-next}
 
-The running average moves an estimate towards a target by a chosen fraction of the distance. Chapter 02 looks at the
-same move from the side of optimisation, where it is a step downhill. Chapter 03 returns to the bet with one change. The
+The running average moves an estimate towards a target by a chosen fraction of the distance. [Chapter 02](../02-descent/index.qmd) looks at the
+same move from the side of optimisation, where it is a step downhill. [Chapter 03](../03-bandits/index.qmd) returns to the bet with one change. The
 runs you spend on the worse route now cost you their points, so the number of runs itself becomes a decision.
 
 ## Exercises

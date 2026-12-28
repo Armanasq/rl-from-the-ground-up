@@ -44,6 +44,7 @@ A chapter is complete when it has
 - verification of the code and experiments that can be run again
 - limitations, trade-offs and failure cases
 - exercises and references
+- its row in `run.qmd`, its failed predictions there, and its terms in `symbols.qmd`
 
 ## Checks
 

@@ -35,7 +35,7 @@ needs nothing else.
 The game is a decision process with three facts in its state, which are your sum, the dealer's open card, and whether you hold an ace that counts 11. Below 12 no card can hurt, so decisions start at 12. That leaves
 $10 \times 10 \times 2 = 200$ states [@sutton2018reinforcement, p. 93]. The cards are drawn as if from an endless deck, so past cards do not matter.
 
-Chapter 07 would now ask for a table with the probability of every next state and reward. What is the chance to win if you stop at 14 against a 6? It can be computed, but the computation has to follow everything the dealer may draw. Playing the game takes a few lines.
+[Chapter 07](../07-solving/index.qmd) would now ask for a table with the probability of every next state and reward. What is the chance to win if you stop at 14 against a 6? It can be computed, but the computation has to follow everything the dealer may draw. Playing the game takes a few lines.
 
 ## The value of a careless rule {#sec-predict}
 
@@ -69,7 +69,7 @@ Methods that learn from the averages of complete returns are called **Monte Carl
 
 Only 20 and 21 are good states for this player. With 19 most hands are won by stopping, and the rule throws them away. It loses 0.354 per hand.
 
-The estimates know nothing of each other. The value of 13 is not built from the value of 17. In the language of chapter 07 there is no sweep, and you can estimate one state you care about and leave out the rest. The price is that each average
+The estimates know nothing of each other. The value of 13 is not built from the value of 17. In the language of [chapter 07](../07-solving/index.qmd) there is no sweep, and you can estimate one state you care about and leave out the rest. The price is that each average
 has to become precise on its own, and its standard error falls only with the square root of its number of visits [@sutton2018reinforcement, p. 93].
 
 How good can a rule with a single number be? Move the slider.
@@ -85,7 +85,7 @@ Stopping from 16 on is the best of them, at −0.075 per hand. The best rule of 
 
 In the card game no state can occur twice in a hand. In the flat, the robot with the die passes room A again and again. Should the return after each visit count, or only the one after the first?
 
-- With first visits, each run gives one return per room. The runs are independent, so this is a plain average like the ones in chapter 01, and its expected value is right
+- With first visits, each run gives one return per room. The runs are independent, so this is a plain average like the ones in [chapter 01](../01-probability/index.qmd), and its expected value is right
 - With every visit, each run gives several returns. They overlap, since the return after the first visit contains the one after the second, and the average is no longer right on average for a small number of runs
 
 Both approach the exact value as the runs increase [@sutton2018reinforcement, p. 93]. The author expected that using every visit has the smaller error after 10 runs, because it uses more data. This is what 3000 repetitions gave for room A, whose value is −24.62.
@@ -109,7 +109,7 @@ Some lessons ask the reader to compare first and every visit on the card game. B
 
 ## Finding a better rule {#sec-control}
 
-Policy improvement in chapter 07 looked one step ahead with the table. Without the table, $v$ is not enough, because it does not say which action leads to a good state. So average the results for each pair of a state and an action, which estimates $q$. Then the better action can be
+Policy improvement in [chapter 07](../07-solving/index.qmd) looked one step ahead with the table. Without the table, $v$ is not enough, because it does not say which action leads to a good state. So average the results for each pair of a state and an action, which estimates $q$. Then the better action can be
 read off.
 
 If the player always takes the action that looks best, the other one is never tried again, and its average never gets corrected. This is the problem of the [bandits](../03-bandits/index.qmd#sec-epsilon), now in 200 places. The remedy is also the same. With probability $\varepsilon$ the player chooses at random.
@@ -202,7 +202,7 @@ $$
 \sum_k 0.5^k \cdot 0.9^{k-1} \cdot 0.1 \cdot (2^k)^2 = 0.2 \sum_k 1.8^{\,k-1} = \infty .
 $$
 
-The standard error from chapter 01 does not exist here. Most averages lie below 1 for a long time, until a rare run with a huge weight throws them up.
+The standard error from [chapter 01](../01-probability/index.qmd) does not exist here. Most averages lie below 1 for a long time, until a rare run with a huge weight throws them up.
 
 ![Eight series of three million runs each.](figures/loop.svg){#fig-loop}
 

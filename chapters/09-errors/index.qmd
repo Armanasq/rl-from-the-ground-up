@@ -77,11 +77,11 @@ def td(v, run, alpha, gamma=1):
 Where does the rule come from? The Bellman equation of [chapter 07](../07-solving/index.qmd#sec-bellman) says that $v_\pi(s)$ is the average of $R_{t+1} + \gamma v_\pi(S_{t+1})$. The average needs the table. TD replaces it by the one next state that was seen, and $v_\pi$ by the present estimate $V$. Small steps
 then do the averaging over time. With the exact values in place of $V$, the errors are not 0 at each step, but they are 0 on average.
 
-Building an estimate on another estimate is called **bootstrapping**. The sweeps of chapter 07 do it too. Monte Carlo doesn't.
+Building an estimate on another estimate is called **bootstrapping**. The sweeps of [chapter 07](../07-solving/index.qmd) do it too. Monte Carlo doesn't.
 
 | | uses the table | uses other estimates |
 |---|---|---|
-| sweeps of chapter 07 | yes | yes |
+| sweeps of [chapter 07](../07-solving/index.qmd) | yes | yes |
 | Monte Carlo | no | no |
 | TD | no | yes |
 
@@ -159,7 +159,7 @@ TD takes the value of L from M, and M has mixed both cases. More data does not h
 
 ## A clock is not an end {#sec-clock}
 
-Chapter 08 ended with a problem. A run of the robot with the die was stopped after 10 moves, and its sum was far too good. TD has no difficulty with such a run. Each step is a complete lesson, and after the last step the value of the room where the clock struck stands for everything that would have followed.
+[Chapter 08](../08-runs/index.qmd) ended with a problem. A run of the robot with the die was stopped after 10 moves, and its sum was far too good. TD has no difficulty with such a run. Each step is a complete lesson, and after the last step the value of the room where the clock struck stands for everything that would have followed.
 
 But the program has to know that it was the clock. Here is the same learner with the same runs, cut after 10 moves, with two ways to record the last step.
 
@@ -168,7 +168,7 @@ But the program has to know that it was the clock. Here is the same learner with
 | cut, the next value counts | −24.9 | −24.6 |
 | taken for an end, the next value counts as 0 | −8.7 | −24.6 |
 
-The second row is a frequent mistake, and nothing crashes when you make it [@pardo2018time]. It is the reason for the two flags of chapter 05. The target needs `terminated` alone.
+The second row is a frequent mistake, and nothing crashes when you make it [@pardo2018time]. It is the reason for the two flags of [chapter 05](../05-decisions/index.qmd). The target needs `terminated` alone.
 
 ## Which one? {#sec-choice}
 
@@ -180,7 +180,7 @@ The second row is a frequent mistake, and nothing crashes when you make it [@par
 | only a few states matter | Monte Carlo |
 | few runs, good states | TD in most tasks that have been measured |
 
-There is also something in between, with targets that look several steps ahead. That is chapter 12. First the errors have to be turned into decisions, in [chapter 10](../10-sarsa/index.qmd).
+There is also something in between, with targets that look several steps ahead. That is [chapter 12](../12-traces/index.qmd). First the errors have to be turned into decisions, in [chapter 10](../10-sarsa/index.qmd).
 
 ## Exercises
 
@@ -189,7 +189,7 @@ There is also something in between, with targets that look several steps ahead. 
 3. Watch both learners at $\alpha = 0.5$ for 100 walks. Which one suffers more, and why?
 4. Fill in the two functions in `exercise.py` and run it
 5. The game's eight runs get a ninth: A pays 0, then B pays 1. Give both answers for A, and for B
-6. Use the `Corridor` you wrote in chapter 05 and estimate its three values with TD. What are the exact ones?
+6. Use the `Corridor` you wrote in [chapter 05](../05-decisions/index.qmd) and estimate its three values with TD. What are the exact ones?
 7. A colleague trains with a limit of 200 steps per run and sets the next value to 0 at the limit, since "the episode is over". For which tasks is this right?
 
 ::: {.callout-tip collapse="true"}

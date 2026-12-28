@@ -9,6 +9,7 @@ correctness  must pass; compared with answers that scratch.py did not produce
   shrink     the average n-step target is closer to the truth by a factor gamma^n in the worst room, computed with the exact chain
   grid       learners in the grid against scratch.py, same walks; an intermediate n is best (Sutton and Barto, p. 145)
   floor      99 rooms, 27 moves by a search written here; Sarsa with traces finds them
+  any step   between step sizes 0.1 and 0.9 the moves on the floor stay within 3 standard errors
   one run    a first run that reaches the charger changes one value without traces and more with them; one that does not changes none
   solutions  the printed solutions pass exercise.py, whose expected numbers are typed by hand
   text       numbers typed in the text against the values here
@@ -199,12 +200,21 @@ for lam in (0, 0.5, 0.8, 0.9, 0.95):
             k += 1
         routes[lam].append(k)
 check("correctness", "floor", len(env.rooms) == 99 and length == 27 and np.median(routes[0.9]) == 27 and min(min(x) for x in routes.values()) == 27, f"{len(env.rooms)} rooms, {length} moves, routes at 0.9 {sorted(routes[0.9])}")
+sizes = {}
+for lam, alpha in ((lam, alpha) for lam in (0, 0.9) for alpha in (0.1, 0.9, 1.0)):
+    total = []
+    for seed in range(4 if smoke else 20):
+        q, r = s.table(env), random.Random(seed)
+        total.append(sum(s.sarsa_lambda(env, q, alpha, lam, 0.05, r, 0.95) for _ in range(30)) - moves[lam][seed][0])
+    sizes[f"{lam} {alpha}"] = [float(np.mean(total)), float(np.std(total, ddof=1) / np.sqrt(len(total)))]
+apart = max(abs(sizes[f"{lam} {alpha}"][0] - np.mean(moves[lam], 0)[1]) / sizes[f"{lam} {alpha}"][1] for lam in (0, 0.9) for alpha in (0.1, 0.9))
+check("correctness", "any step", apart < 3, f"at most {apart:.2f} standard errors from the moves at 0.3; {sizes}")
 success = [m[0] < 20_000 for m in moves[0]]                       # the first run is the same for every lambda: nothing is learned before a success
 ok = all(c == (1 if s_ else 0) for c, s_ in zip(changed[0], success)) and all((c > 1) == s_ for c, s_ in zip(changed[0.9], success))
 reached = [c for c, s_ in zip(changed[0.9], success) if s_]
 check("correctness", "one run", ok, f"{sum(success)} of {len(success)} first runs reach the charger; values changed at 0.9 between {min(reached)} and {max(reached)}, median {np.median(reached)}")
 check("correctness", "solutions", exercise.grade(solutions) == [], f"problems found: {exercise.grade(solutions)}")
-results.update(best=best, top=top, kept=kept.tolist(), kept_error=kept_error, reached=reached, moves={str(k): np.mean(v, 0).tolist() for k, v in moves.items()}, changed={str(k): float(np.mean(v)) for k, v in changed.items()})
+results.update(sizes=sizes, best=best, top=top, kept=kept.tolist(), kept_error=kept_error, reached=reached, moves={str(k): np.mean(v, 0).tolist() for k, v in moves.items()}, changed={str(k): float(np.mean(v)) for k, v in changed.items()})
 print(json.dumps({k: v for k, v in results.items() if k != "checks"}))
 v, trip = {17: .2, 18: .3, 19: .6}, [(17, 0, 18, False), (18, 0, 19, False), (19, 1, 20, True)]
 fade = lambda level: next(k for k in range(1, 200) if (0.95 * 0.9) ** k < level)
@@ -212,10 +222,11 @@ want = {"length": 27, "perfect": 783, "lengths": [0.3, 0.6, 1.0], "mixed": [0.55
 real = {"length": length, "perfect": 29 * length, "lengths": [round(s.n_step_target(v, trip, 0, n), 9) for n in (1, 2, 3)], "mixed": [round(x, 9) for x in s.lambda_targets(v, trip, 0.5)], "exercise 1": [round(x, 9) for x in s.lambda_targets(v, trip, 0.8)[:2]],
         "idle": round(float(np.sqrt(np.mean(exact ** 2))), 2), "fade": [fade(0.5), fade(1e-4), round(0.855 ** 5, 2)]}
 if not smoke:                                                    # simulated numbers of the text, with the digits it gives
-    want |= {"best n": [[0.348, 0.8], [0.272, 0.35], [0.418, 0.05]], "best lambda": 0.270, "n 16": [0.318, 0.15], "reset": [0.3435, 0.3449], "first run": 4600, "found": 19,
+    want |= {"best n": [[0.348, 0.8], [0.272, 0.35], [0.418, 0.05]], "best lambda": 0.270, "n 16": [0.318, 0.15], "reset": [0.3435, 0.3449], "first run": 4600, "found": 19, "size 1": [69300, 8200], "within 3 %": True,
              "floor": [[1, 49400, 4], [4.7, 10500, 17], [7.9, 5500, 16], [11.3, 3500, 20], [16.2, 2900, 19]]}
     real |= {"best n": [[round(best[k][0], 3), best[k][1]] for k in ("n 1", "n 4", "n 64")], "best lambda": round(best["lam 0.8"][0], 3), "n 16": [round(best["n 16"][0], 3), best["n 16"][1]], "reset": [round(float(x), 4) for x in kept],
-             "first run": round(np.mean(moves[0], 0)[0], -2), "found": sum(success),
+             "first run": round(np.mean(moves[0], 0)[0], -2), "found": sum(success), "size 1": [round(sizes[k][0], -2) for k in ("0 1.0", "0.9 1.0")],
+             "within 3 %": all(abs(sizes[f"{lam} {alpha}"][0] / np.mean(moves[lam], 0)[1] - 1) < 0.03 for lam in (0, 0.9) for alpha in (0.1, 0.9)),
              "floor": [[round(float(np.mean([c for c, s_ in zip(changed[lam], success) if s_])), 1), round(np.mean(moves[lam], 0)[1], -2), routes[lam].count(27)] for lam in moves]}
 off = {k: (real[k], want[k]) for k in want if real[k] != want[k]}
 check("correctness", "text", not off, str(off or f"{len(want)} entries agree"))
