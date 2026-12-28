@@ -4,16 +4,16 @@ const ARROW = {up: "↑", down: "↓", left: "←", right: "→"};
 const TURN = {up: 0, right: 90, down: 180, left: 270};
 const END = {s: ["socket", "+3"], x: ["stairs", "−10"], c: ["charger", "+10"]};
 const BEST = ["down", "down", "right", "right", "right"];        // validate.py searches every route: none brings more
-const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
+export const signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v);
 
-function el(tag, attributes = {}, ...children) {
+export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attributes)) k.startsWith("on") ? node.addEventListener(k.slice(2), v) : node.setAttribute(k, v);
   node.append(...children);
   return node;
 }
 
-function svg(tag, attributes = {}, text) {
+export function svg(tag, attributes = {}, text) {
   const node = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
   if (text !== undefined) node.textContent = text;
@@ -38,10 +38,10 @@ const STYLE = `
 .gridworld p { margin: .4rem 0; }
 @media (prefers-reduced-motion: no-preference) { .gridworld .robot { transition: transform .35s; } }`;
 
-const frame = (label, ...children) => el("div", {class: "cb-interactive gridworld", role: "group", "aria-label": label}, el("style", {}, STYLE), ...children);
+export const frame = (label, ...children) => el("div", {class: "cb-interactive gridworld", role: "group", "aria-label": label}, el("style", {}, STYLE), ...children);
 
 // The map. Cells are 100 units wide; `centre` gives the middle of a room or of an end.
-function drawMap(world, label) {
+export function drawMap(world, label) {
   const root = svg("svg", {viewBox: "0 0 408 308", role: "img", "aria-label": label});
   const centre = {}, cells = {};
   const ground = svg("g"), top = svg("g");
@@ -62,7 +62,7 @@ function drawMap(world, label) {
 }
 
 // Points of a route; it stops short of an end so that the end's label stays readable.
-const route = (centre, rooms) => rooms.map(n => `${centre[n][0] - (END[n] ? 42 : 0)},${centre[n][1]}`).join(" ");
+export const route = (centre, rooms) => rooms.map(n => `${centre[n][0] - (END[n] ? 42 : 0)},${centre[n][1]}`).join(" ");
 
 function robot(centre, room) {
   const node = svg("circle", {r: 15, cx: 0, cy: 0, class: "robot"});

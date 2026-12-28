@@ -4,6 +4,7 @@ The expected numbers are the ones done by hand in the text, not read from the pa
 """
 import functools
 import http.server
+import re
 import threading
 from pathlib import Path
 
@@ -11,8 +12,8 @@ import pytest
 
 sync = pytest.importorskip("playwright.sync_api")
 BOOK = Path(__file__).resolve().parents[1] / "_book"
-PAGE = "chapters/00-the-problem/index.html"
-if not (BOOK / PAGE).exists():
+PAGE, LUCK = "chapters/00-the-problem/index.html", "chapters/01-probability/index.html"
+if not (BOOK / PAGE).exists() or not (BOOK / LUCK).exists():
     pytest.skip("run `quarto render` first", allow_module_level=True)
 
 
@@ -22,21 +23,35 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 @pytest.fixture(scope="module")
-def page():
+def browser():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(BOOK)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync.sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        page.problems = []
-        page.on("pageerror", lambda e: page.problems.append(str(e)))
-        page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
-        page.goto(f"http://127.0.0.1:{server.server_port}/{PAGE}")
-        page.wait_for_function("document.querySelectorAll('.gridworld').length === 4", timeout=30000)
-        yield page
+
+        def visit(path, figures):
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.problems = []
+            page.on("pageerror", lambda e: page.problems.append(str(e)))
+            page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
+            page.goto(f"http://127.0.0.1:{server.server_port}/{path}")
+            page.wait_for_function(f"document.querySelectorAll('.gridworld').length === {figures}", timeout=30000)
+            return page
+
+        yield visit
         browser.close()
     server.shutdown()
     server.server_close()
+
+
+@pytest.fixture(scope="module")
+def page(browser):
+    return browser(PAGE, 4)
+
+
+@pytest.fixture(scope="module")
+def luck(browser):
+    return browser(LUCK, 3)
 
 
 def part(page, label):
@@ -119,7 +134,57 @@ def test_learner(page):
     assert 1 <= int(slider.input_value()) < 60
 
 
-def test_page_is_clean(page):
+def test_bet(luck):
+    game = part(luck, "Game")
+    click = lambda text: game.get_by_text(text, exact=True).click()
+    bet = game.get_by_text("Bet on blue", exact=True)
+    assert bet.is_disabled()                                      # nothing seen yet
+    click("Run blue once")
+    assert "The blue robot brought" in game.inner_text() and "Blue: 1 run, average" in game.inner_text()
+    assert game.locator("circle").count() == 1 and bet.is_disabled()
+    for _ in range(20):
+        click("Run both 10 times")
+    west = next(c for c, route in game.evaluate("e => e.hides").items() if route == "west")
+    averages = {c: float(v.replace("−", "-").replace("+", "")) for c, v in re.findall(r"(blue|orange): \d+ runs, average ([+−]?[\d.]+\d)", game.inner_text().lower())}
+    assert averages[west] > max(v for c, v in averages.items() if c != west)          # wrong once in 2000 at 200 runs each
+    click(f"Bet on {west}")
+    text = game.inner_text()
+    assert f"Right, {west} is the better route" in text and "4.12 on average" in text and "2.57" in text and "Bets that were right: 1 of 1" in text
+    assert game.locator("polyline.path").count() == 2 and bet.is_disabled()
+    click("New round")
+    assert "no runs yet" in game.inner_text() and game.locator("circle").count() == 0
+    click("Show me the answer")
+    assert "Bets that were right: 1 of 1" in game.inner_text()    # looking is not a bet
+
+
+def test_sampler(luck):
+    part_ = part(luck, "From a random number")
+    part_.get_by_text("E, down", exact=True).click()
+    part_.get_by_text("Move once", exact=True).click()
+    text = part_.inner_text()
+    u = float(re.search(r"random number is (\d\.\d+)", text)[1])
+    assert ("in room H" if u < 0.8 else "in room E" if u < 0.9 else "on the stairs") in text
+    part_.get_by_text("Move 1000 times", exact=True).click()
+    seen = [float(v) for v in re.findall(r"([\d.]+) %, expected", part_.inner_text())]
+    assert len(seen) == 3 and abs(seen[0] - 80) < 6.4 and abs(seen[2] - 10) < 4.8     # 5 standard errors
+
+
+def test_running_averages(luck):
+    part_ = part(luck, "Running averages")
+    for name, mean, error in (("West route", 4.12, 3.46 / 2000 ** 0.5), ("North route", 2.57, 5.82 / 2000 ** 0.5)):
+        part_.get_by_text(name, exact=True).click()
+        part_.get_by_text("Draw a series", exact=True).click()
+        last = float(re.search(r"\+([\d.]+) after 2000 runs", part_.inner_text())[1])
+        assert abs(last - mean) < 5 * error + 0.01
+
+
+def test_film(luck):
+    assert luck.evaluate("fetch(document.querySelector('video source, video').getAttribute('src')).then(r => r.ok)")
+
+
+@pytest.mark.parametrize("name", ["page", "luck"])
+def test_page_is_clean(name, request):
+    page = request.getfixturevalue(name)
     assert page.problems == []
     for width in (1440, 768, 390):
         page.set_viewport_size({"width": width, "height": 800})

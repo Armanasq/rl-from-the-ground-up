@@ -277,30 +277,30 @@ then lets each follow its memory once without exploring.
 ## Predict before you look
 
 Of 1000 learners that never explore, how many end at the charger after 200 episodes? And do learners that press a random
-button half of the time do better or worse than those that do it 10 % of the time?
+button half of the time do better or worse than those that do it 10 % of the time?
 :::
 
 ![Where the learners go after training. Left, 1000 learners per bar. The grey part never reaches an end. Right, the share
 that reaches the charger when training goes on, 200 learners per point at 1000 and 5000 episodes.](figures/explore.svg){#fig-explore}
 
 Without exploration, a quarter of the learners reach the charger, half settle for the socket, and another quarter walk in
-circles until the limit stops them. With 10 % random moves, half reach the charger.
+circles until the limit stops them. With 10 % random moves, half reach the charger.
 
 ::: {.callout-warning appearance="simple"}
 ## A prediction that failed
 
-The prediction written down before the first run was that 50 % exploration would find the charger as often as 10 %, and
-only earn less on the way. After 200 episodes it found it in 34 % of the runs against 50 %.
+The prediction written down before the first run was that 50 % exploration would find the charger as often as 10 %, and
+only earn less on the way. After 200 episodes it found it in 34 % of the runs against 50 %.
 
 The first explanation was that a robot that moves at random half of the time is better off with the nearby socket. The
 exact averages say otherwise. With half of the moves random, aiming for the charger is worth 0.60 and aiming for the
-socket −0.59. The two goals have come closer, though. With 10 % random moves they are worth 5.45 and 0.99.
+socket −0.59. The two goals have come closer, though. With 10 % random moves they are worth 5.45 and 0.99.
 
-A smaller difference takes more episodes to see, and that can be tested. After 5000 episodes the learners with 50 %
-random moves reach the charger in 89 % of the runs and those with 10 % in 80 %.
+A smaller difference takes more episodes to see, and that can be tested. After 5000 episodes the learners with 50 %
+random moves reach the charger in 89 % of the runs and those with 10 % in 80 %.
 :::
 
-Even then one learner in five still goes to the socket at 10 % exploration. Its averages include every early, clumsy
+Even then one learner in five still goes to the socket at 10 % exploration. Its averages include every early, clumsy
 episode with the same weight as the latest one. Whether that is the reason is Exercise 6.
 
 ## A reward that asks for the wrong thing {#sec-wrong-reward}
@@ -355,7 +355,7 @@ The learner itself comes back in chapter 08 under the name Monte Carlo control.
 4. Fill in the two functions in `exercise.py` and run it. It compares them with answers worked out by hand
 5. Describe the timing of a traffic light as states, actions and rewards. Then find a way to collect a high return under
    your rewards while the drivers are worse off
-6. At 10 % exploration, one learner in five still prefers the socket after 5000 episodes. One possible reason is that
+6. At 10 % exploration, one learner in five still prefers the socket after 5000 episodes. One possible reason is that
    the average never forgets its early episodes. Change `remember` so that recent episodes count more, write down what you
    expect, and test it on at least 200 seeds
 
@@ -363,7 +363,7 @@ The learner itself comes back in chapter 08 under the name Monte Carlo control.
 ## Solutions
 
 1. The return is 6, the same as through D. Two of its rooms lie next to trouble, since a slip to the right in E ends on
-   the stairs. With 10 % random moves the route through D is worth 5.45 and this one 4.92
+   the stairs. With 10 % random moves the route through D is worth 5.45 and this one 4.92
 2. Four arrows in each of eight rooms give $4^8 = 65\,536$
 3. The socket costs two moves and the charger four, so $3 - 2k = 10 - 4k$, which gives $k = 3.5$. Above that the robot
    should hurry to the socket
@@ -386,5 +386,5 @@ def totals_to_come(rewards):
 ```
 
 Exercises 5 and 6 have no single answer. For 6, a change that helps should raise the share at the charger by more than
-about 11 points, which is the smallest difference that 200 seeds per variant can show reliably near 80 %.
+about 11 points, which is the smallest difference that 200 seeds per variant can show reliably near 80 %.
 :::

@@ -3,7 +3,7 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-The course is in preparation. Chapter 00 is written.
+The course is in preparation. Chapters 00 and 01 are written.
 
 ## Who it is for
 
@@ -54,7 +54,7 @@ _extensions/coursebook/     the theme
 kb/                         notes on concepts, sources and design decisions
 tools/                      the search over sources, and checks of notes, prose, code blocks and citations
 tests/                      tests of the text checks
-chapters/00-the-problem/    chapter 00: text, code, checks, exercises
+chapters/NN-name/           a chapter: text, code, checks, exercises
 .github/                    tests, publishing, theme updates and templates
 ```
 

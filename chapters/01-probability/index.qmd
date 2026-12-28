@@ -1,0 +1,532 @@
+---
+description: "Decide between two routes on a slippery floor, and find out how many runs a fair decision takes"
+---
+
+# Probability {#sec-probability .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write down the distribution of an uncertain result and draw samples from it with a few lines of code
+- compute an expectation by hand, also when it depends on what happens next
+- say how far an average of $n$ runs is likely to be from the truth
+- decide how many runs a comparison of two methods needs
+:::
+
+You need [chapter 00](../00-the-problem/index.qmd) and the Python used there. The mathematics is sums, products and one
+square root.
+
+## Play first {#sec-bet}
+
+The robot of the last chapter is back in its flat, and now the floor is slippery. One move in five goes wrong and takes
+the robot sideways, so the same route brings a different total each time.
+
+Two robots stand in room A. Blue always drives one route and orange always drives another. Both are on their way to the
+charger, and you are not told who takes which route. As before, each move costs 1 point and the charger pays 10, so
+a perfect run brings 6. A run that slips costs more moves or ends in the wrong place. Below −10 means that the robot
+fell down the stairs.
+
+Run them as often as you like. Each run adds a dot, and the upright line marks the average. When you believe you know
+which robot has the better route, place your bet. Then play a few more rounds, because one bet may be luck.
+
+```{ojs}
+//| echo: false
+import {betGame, sampler, runningAverages} from "./luck.js"
+routes = FileAttachment("data/routes.json").json()
+betGame(routes)
+```
+
+::: {.callout-tip appearance="simple"}
+## Before you read on
+
+How many runs did you want to see before you bet? Write the number down. At the end of @sec-spread you can compare it
+with the number that a fair decision needs.
+:::
+
+## One slippery move {#sec-move}
+
+When the wheels are told to go right, they go right in 8 of 10 cases, up in 1 and down in 1. Before the move nobody can
+say which it will be, but the list of possible results with a number for each is known. Such a list is a
+**distribution**, and its numbers are **probabilities**. None of them is negative, and together they are 1
+[@grinstead1997introduction, p. 19].
+
+```{.python filename="chapters/01-probability/scratch.py"}
+SIDES = {"up": ("left", "right"), "down": ("left", "right"),
+         "left": ("up", "down"), "right": ("up", "down")}
+
+
+def wheels(action, slip=0.2):
+    """Where the robot really goes: {direction: probability}."""
+    one, other = SIDES[action]
+    return {action: 1 - slip, one: slip / 2, other: slip / 2}
+```
+
+A probability of 0.8 is a statement about many tries. If the move is repeated a large number of times, about 80 % of the
+tries should go right [@grinstead1997introduction, p. 2]. It says nothing certain about the next one.
+
+What the agent notices is the room it lands in. In room B there are walls above and below, so both ways of slipping leave
+the robot where it is. Two different accidents have the same result, and their probabilities are added.
+
+| Told to go right in B | Direction | Result | Probability |
+|:--|:--|:--|--:|
+| wheels hold | right | room C | 0.8 |
+| slip | up, a wall | room B | 0.1 |
+| slip | down, a wall | room B | 0.1 |
+| | | **room C** | **0.8** |
+| | | **room B** | **0.2** |
+
+: The distribution of one move. The last two rows are what the agent can see. {#tbl-move}
+
+`step` is the function from chapter 00, unchanged. `answers` runs it for each direction and adds up what lands on the
+same answer.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def answers(room, action):
+    """All answers of the world to one action: {answer: probability}."""
+    result = {}
+    for direction, p in wheels(action).items():
+        answer = step(room, direction)
+        result[answer] = result.get(answer, 0) + p
+    return result
+```
+
+These probabilities hold for one room and one action, and another room has others. The usual notation puts what is known
+behind a bar. $p(\text{C} \mid \text{B}, \text{right}) = 0.8$ is read as "the probability of C, given that the robot is in
+B and the action is right". A table of $p(s', r \mid s, a)$, the next state $s'$ and the reward $r$ for each state $s$ and
+action $a$, describes an environment completely [@sutton2018reinforcement, pp. 48-49], and `answers` computes one row
+of it.
+
+### Drawing a sample {#sec-sample}
+
+A computer offers one kind of chance, a random number $u$ that is equally likely to fall anywhere between 0 and 1. To
+turn it into an outcome, cut the interval from 0 to 1 into pieces as long as the probabilities and see which piece $u$
+falls into.
+
+Take the row for E and down. Room H gets the piece from 0 to 0.8, room E the piece from 0.8 to 0.9 and the stairs the
+rest. If $u$ is 0.42 the robot reaches H, and if it is 0.93 it falls.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def sample(distribution, rng):
+    """Draw one outcome from {outcome: probability}."""
+    u = rng.random()                 # anywhere between 0 and 1
+    for outcome, p in distribution.items():
+        if u < p:
+            return outcome
+        u -= p
+    return outcome                   # rounding left a crumb of u
+```
+
+Instead of adding up the borders, the loop takes the length of each piece off $u$ as it passes. The last line is there
+because 0.8 + 0.1 + 0.1 is not exactly 1 in floating-point numbers, and once in a very long while $u$ could slip through.
+
+Move the robot once and watch where the arrow lands. Then move it 10 and 1000 times. The bars are the shares seen so far
+and the dashed lines are the probabilities.
+
+```{ojs}
+//| echo: false
+sampler(routes)
+```
+
+After 10 moves the bars can be far off, and after 1000 they are close. How close is the subject of @sec-spread.
+
+## A whole run {#sec-run}
+
+A route is one action per room. The two robots differ in what they do in A. One goes right and passes C and E on its way
+down, right beside the stairs. The other goes down first and then along the bottom. If a slip carries a robot off its
+route, it continues with the action of the room it is in.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+NORTH = {"A": "right", "B": "right", "C": "down", "D": "down",
+         "E": "down", "F": "right", "G": "right", "H": "right"}
+WEST = {**NORTH, "A": "down"}
+
+
+def drive(route, rng, start="A"):
+    """One run with slipping wheels. Returns the total and the end."""
+    room, total, ended = start, 0, False
+    while not ended:
+        room, reward, ended = sample(answers(room, route[room]), rng)
+        total += reward
+    return total, room
+```
+
+The total of a run is a number that depends on chance. Such a quantity is called a **random variable**. This book writes
+it with a capital letter, as in $G$, and uses a small letter for a value it can take, as in "the probability that
+$G = 6$".
+
+What is that probability on the west route? The wheels have to hold in A, D, F, G and H. A slip in one room has no
+influence on the next, which is called **independence**, and probabilities of independent events are multiplied
+[@grinstead1997introduction, p. 140].
+
+$$
+0.8 \times 0.8 \times 0.8 \times 0.8 \times 0.8 = 0.8^5 \approx 0.328
+$$
+
+There is a second way to get 6. If the robot slips to the right in A, it stands in B and follows the other route from
+there, which also takes five moves in all. That has probability $0.1 \times 0.8^4 \approx 0.041$. The two ways exclude
+each other, so they are added, and $\Pr\{G = 6\} \approx 0.369$. The same sum with the roles exchanged holds for the
+north route. Both robots have a perfect run in 37 % of the cases, and for both it is the most frequent result.
+
+Multiply along a way, add over the ways. With this rule a program can follow all possible runs at once. It keeps the
+probability of every pair of room and total so far, and moves all of them one step at a time.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def totals(route, start="A", moves=200):
+    """{total: probability}, by following every possible run at once."""
+    running, finished = {(start, 0): 1.0}, {}
+    for _ in range(moves):
+        after = {}
+        for (room, so_far), p in running.items():
+            for (new, reward, ended), q in answers(room, route[room]).items():
+                total = so_far + reward
+                if ended:
+                    finished[total] = finished.get(total, 0) + p * q
+                else:
+                    after[new, total] = after.get((new, total), 0) + p * q
+        running = after
+    return finished
+```
+
+![The exact distribution of the total for both routes. The highest bar is the same. The difference lies in the runs that
+go wrong.](figures/totals.svg){#fig-totals}
+
+## What a dot tells you {#sec-given}
+
+You watch a new round. The first run of the blue robot falls down the stairs. How sure are you now that blue drives the
+north route?
+
+Before the run it was one half, because the routes were handed out by a coin toss. To see what the fall changes, write
+down every combination of route and end with its probability. For the west route and the charger that is one half times
+the chance that a west run ends at the charger, and so on for the other five.
+
+| | charger | socket | stairs | sum |
+|:--|--:|--:|--:|--:|
+| blue drives west | 48.2 % | 0.6 % | 1.2 % | 50 % |
+| blue drives north | 40.1 % | 4.9 % | 4.9 % | 50 % |
+| sum | 88.3 % | 5.6 % | 6.2 % | 100 % |
+
+: Route and end together, rounded to one decimal. {#tbl-joint}
+
+You know that the run ended on the stairs, so the other two columns are ruled out. Of the 6.2 % that remain, 4.9 belong
+to the north route, which is 80 %. In general the **conditional probability** of $A$ given $B$ is the part of $B$ in which
+$A$ holds as well [@grinstead1997introduction, pp. 134-135]:
+
+$$
+\Pr\{A \mid B\} = \frac{\Pr\{A \text{ and } B\}}{\Pr\{B\}} .
+$$ {#eq-given}
+
+The order matters. A north run ends on the stairs in 10 % of the cases, and a run that ended on the stairs was a north
+run in 80 %. Taking one for the other is a frequent mistake in everyday life as well.
+
+The same table shows why the game is hard. If the first run ends at the charger, the probability that blue drives west
+moves from 50 % to $48.2 / 88.3$, which is 55 %. Nearly nine of ten runs end there, and each of them tells you almost
+nothing about the route.
+
+## The long-run average {#sec-expectation}
+
+The two distributions have the same best total and the same most frequent total. What separates them is the average
+over many runs. For one move it can be done in the head. Told to go down in E, the robot gets −1 for reaching H with
+probability 0.8, −1 for staying in E with 0.1, and −10 on the stairs with 0.1. Out of ten moves, about nine bring −1 and
+one brings −10, which makes $-19$ in ten moves and −1.9 per move. This weighted average is the **expectation**
+[@grinstead1997introduction, p. 226]:
+
+$$
+\mathbb{E}[X] = \sum_x x \, \Pr\{X = x\} .
+$$ {#eq-expectation}
+
+No single move ever brings −1.9. The word "expectation" is misleading here, since the expected value need not be a value
+that can occur.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def expectation(distribution, f=lambda x: x):
+    """The average of f(x), each x weighted by its probability."""
+    return sum(p * f(x) for x, p in distribution.items())
+```
+
+Applied to the two distributions, it gives 4.12 for the west route and 2.57 for the north route. So the west route is
+the better one, by 1.55 points per run.
+
+One rule about expectations is used on nearly every page of this book. The expectation of a sum is the sum of the
+expectations, $\mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]$, whether or not $X$ and $Y$ influence each other
+[@zhao2025mathematical, p. 240].
+
+### Splitting by what happens next {#sec-total}
+
+`totals` followed hundreds of combinations. For the average alone there is a much shorter way, and it is the idea on
+which reinforcement learning rests. Write $v_H$ for the expected total from room H on, and look at one move. With
+probability 0.8 the robot reaches the charger, which pays 10. With 0.1 it slips up into E, which costs 1, and from there
+it can expect $v_E$. With 0.1 it bumps into the wall below, pays 1 and is still in H.
+
+$$
+\begin{aligned}
+v_H &= 0.8 \times 10 + 0.1\,(-1 + v_E) + 0.1\,(-1 + v_H) \\
+v_E &= 0.8\,(-1 + v_H) + 0.1\,(-1 + v_E) + 0.1 \times (-10)
+\end{aligned}
+$$ {#eq-two-rooms}
+
+Two equations with two unknowns can be solved on paper. Collecting terms gives $0.9\,v_H = 7.8 + 0.1\,v_E$ and
+$0.9\,v_E = -1.9 + 0.8\,v_H$. Putting the second into the first leads to $v_H = 683/73 \approx 9.36$ and
+$v_E = 453/73 \approx 6.21$. The program gives the same two numbers when `totals` starts in H and in E.
+
+The step from the whole future to "one move, and then what can be expected from there" has a name, the
+**law of total expectation** [@zhao2025mathematical, p. 240]:
+
+$$
+\mathbb{E}[X] = \sum_y \Pr\{Y = y\}\; \mathbb{E}[X \mid Y = y] .
+$$ {#eq-total-expectation}
+
+Average within each case first, then average over the cases. To see that it holds, write out the inner expectation and
+exchange the two sums:
+
+$$
+\sum_y \Pr\{Y = y\} \sum_x x \Pr\{X = x \mid Y = y\}
+= \sum_x x \sum_y \Pr\{X = x \text{ and } Y = y\}
+= \sum_x x \Pr\{X = x\} .
+$$
+
+The first equality uses @eq-given. The second adds up a column, as in the last row of @tbl-joint. Chapter 07 applies
+@eq-total-expectation to every room at once, and the result is the Bellman equation.
+
+## When nobody gives you the table {#sec-average}
+
+All this needed the probabilities. A learner does not have them. It has runs, and it uses their average in place of the
+expectation, as you did in the game. The **law of large numbers** justifies this. The more independent runs are averaged,
+the less likely it is that the average misses the expectation by more than any margin you name
+[@grinstead1997introduction, p. 307].
+
+Averages have to be updated after every run, and storing all runs for that would be wasteful. Let $\bar X_n$ be the
+average of the first $n$ samples. Splitting off the newest one gives
+
+$$
+\bar X_n = \frac{1}{n}\bigl((n-1)\,\bar X_{n-1} + X_n\bigr)
+         = \bar X_{n-1} + \frac{1}{n}\,\bigl(X_n - \bar X_{n-1}\bigr) .
+$$ {#eq-running}
+
+Move the old average towards the new sample, by a fraction $1/n$ of the distance. Totals of 6, 6, 5 and −13 give the
+averages 6, then $6 + 0/2 = 6$, then $6 - 1/3 \approx 5.67$, then $5.67 - 18.67/4 = 1$.
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def running_average(samples):
+    """The average after each sample, without storing the samples."""
+    average, history = 0.0, []
+    for n, x in enumerate(samples, start=1):
+        average += (x - average) / n
+        history.append(average)
+    return history
+```
+
+The shape "old estimate plus a step towards a target" will come back in almost every algorithm of this book
+[@sutton2018reinforcement, p. 31].
+
+Draw a few series and look at two things. Each line settles near the dashed one, and at 10 runs the lines are still far
+apart. The horizontal axis is stretched so that each tenfold increase takes the same space.
+
+```{ojs}
+//| echo: false
+runningAverages(routes)
+```
+
+## How far off is an average? {#sec-spread}
+
+The grey band in the last figure was computed without any series. To get it, the spread of the single runs is needed
+first. The **variance** is the expected squared distance from the expectation, and its square root is the
+**standard deviation** $\sigma$ [@grinstead1997introduction, p. 257]:
+
+$$
+\operatorname{Var}[X] = \mathbb{E}\bigl[(X - \mathbb{E}[X])^2\bigr] = \sigma^2 .
+$$ {#eq-variance}
+
+For the slippery move in E the expectation is −1.9. The distance is 0.9 with probability 0.9 and −8.1 with probability
+0.1, so the variance is $0.9 \times 0.81 + 0.1 \times 65.61 = 7.29$ and the standard deviation 2.7. For whole runs the
+standard deviation is 3.46 on the west route and 5.82 on the north route.
+
+Now average $n$ independent runs. Multiplying a quantity by $c$ multiplies its variance by $c^2$, and variances of
+independent quantities are added [@grinstead1997introduction, p. 259]. Therefore
+
+$$
+\operatorname{Var}[\bar X_n]
+= \operatorname{Var}\Bigl[\frac{1}{n}\sum_{i=1}^{n} X_i\Bigr]
+= \frac{1}{n^2}\, n\,\sigma^2
+= \frac{\sigma^2}{n} ,
+$$ {#eq-mean-variance}
+
+and the standard deviation of the average, called the **standard error**, is $\sigma / \sqrt{n}$
+[@grinstead1997introduction, p. 260]. The square root is expensive. To halve the error you need four times as many
+runs, and for a tenth of the error a hundred times as many.
+
+### Back to the bet {#sec-back}
+
+You compared two averages, and both are uncertain. For independent runs the variances add, also for a difference. With
+$n$ runs of each route the difference of the averages has the standard error
+
+$$
+\sqrt{\frac{3.46^2 + 5.82^2}{n}} \approx \frac{6.77}{\sqrt n} .
+$$
+
+With 10 runs each this is 2.14, more than the 1.55 that separates the routes. The luck of the draw is larger than what
+you are looking for. For the difference to be twice as large as its standard error, $n$ has to be at least
+$(2 \times 6.77 / 1.55)^2$, which is 77 runs of each route.
+
+::: {.callout-tip appearance="simple"}
+## Predict before you look
+
+Somebody runs each robot once and bets on the higher total. How often is the bet wrong? And after 10 runs of each?
+:::
+
+![How often the better average belongs to the worse route. A tie counts as half a mistake. The points are exact, and the
+dashed line uses the normal curve of @sec-normal.](figures/bet.svg){#fig-bet}
+
+After one run each the bet is wrong in 46 % of the cases, which is hardly better than tossing a coin. After 10 it is
+24 %, after 50 still 5 %. With the 77 of the rule it is about 2 %.
+
+The question is as old as the subject. In the seventeenth century the Chevalier de Méré is said to have bet that a pair
+of sixes would turn up in 24 rolls of two dice, and to have lost. The chance is 0.491, and with 25 rolls it would have
+been 0.506. Grinstead and Snell estimate that it takes about 27 000 tries to see on which side of one half such a number
+lies, and ask whether a gambler could have noticed it at the table [@grinstead1997introduction, pp. 4-5].
+
+It is also a present problem. Two learning algorithms are compared by training each of them several times with different
+random numbers, and each training is one dot in the game you played. Chapter 00 trained 1000 learners per bar for this
+reason.
+
+## The shape of an average {#sec-normal}
+
+The film shows the exact distribution of the average as the number of runs goes from 1 to 100. At first it has the bumps
+of @fig-totals. Then they melt into one hill, the hill gets narrower, and the two routes come apart.
+
+{{< video media/averages.mp4 title="Distribution of the average of n runs for both routes, n from 1 to 100" >}}
+
+The hill has a known form. The average of many independent samples follows approximately the **normal distribution**,
+whatever the samples themselves look like, as long as their variance is finite. This is the central limit theorem
+[@grinstead1997introduction, pp. 325, 340].
+
+A normal random variable can take any real value, and this needs a new kind of description. The probability of hitting
+one value exactly is 0. What can be given is a curve, the **density** $f$, and the probability of landing between $a$ and
+$b$ is the area under the curve between them [@grinstead1997introduction, p. 59]. You have used one already. The random
+number $u$ has the constant density 1 between 0 and 1, so it falls into a piece with a probability equal to the length of
+the piece. The normal density with mean $\mu$ and standard deviation $\sigma$ is
+
+$$
+f(x) = \frac{1}{\sigma\sqrt{2\pi}} \, e^{-(x-\mu)^2 / (2\sigma^2)} ,
+$$ {#eq-normal}
+
+and about 95 % of its area lies within two standard deviations of the mean. That is where the grey band and the
+factor 2 in the last section come from.
+
+The word "approximately" needs a check. The dashed line in @fig-bet uses the normal curve, and the points use the exact
+distributions. With one run the normal curve says 41 % where the truth is 46 %. From 5 runs on it is within
+1.3 points.
+
+## Sharing the luck {#sec-luck}
+
+There is a way to need fewer runs. Give both robots the same random numbers, so that if one slips on its third move the
+other slips on its third move too. Bad luck then hits both, and the difference between them is left.
+
+To say how much this helps, one more quantity is needed. The **covariance** measures whether two random variables tend to
+lie on the same side of their expectations [@deisenroth2020mathematics, p. 190]:
+
+$$
+\operatorname{Cov}[X, Y] = \mathbb{E}\bigl[(X - \mathbb{E}[X])(Y - \mathbb{E}[Y])\bigr] .
+$$ {#eq-covariance}
+
+Take four equally likely pairs, $(1, 2)$, $(3, 6)$, $(5, 4)$ and $(7, 8)$. The means are 4 and 5. The products of the
+distances are 9, −1, −1 and 9, and their average is 4. Expanding the square in the variance of a difference shows where
+the covariance enters [@deisenroth2020mathematics, p. 193]:
+
+$$
+\operatorname{Var}[X - Y] = \operatorname{Var}[X] + \operatorname{Var}[Y] - 2 \operatorname{Cov}[X, Y] .
+$$ {#eq-difference}
+
+In the example both variances are 5, so the difference should have variance $5 + 5 - 8 = 2$. The four differences are
+−1, −3, 1 and −1, with mean −1 and squared distances 0, 4, 4 and 0, and the average of those is indeed 2.
+
+For independent variables the covariance is 0 and the variances simply add. The reverse does not hold. Two variables can
+depend on each other and still have covariance 0 [@deisenroth2020mathematics, p. 194].
+
+```{.python filename="chapters/01-probability/scratch.py"}
+def pair(seed, shared):
+    """One run of each route, with the same random numbers or with others."""
+    west, _ = drive(WEST, random.Random(seed))
+    north, _ = drive(NORTH, random.Random(seed if shared else -1 - seed))
+    return west, north
+```
+
+![600 pairs of runs. With shared luck, perfect runs come together and lie in the top right corner. The dots are shifted a
+little so that they do not cover each other.](figures/luck.svg){#fig-luck}
+
+With shared random numbers the covariance of the two totals is 8.5, and the variance of the difference falls from 45.9 to
+28.9. The rule of @sec-back then asks for 49 pairs instead of 77. This costs nothing but one argument in the code, and it
+is a reason to use the same seeds for all methods in an experiment. The gain depends on how alike the two runs are. If
+shared luck made one robot win whenever the other loses, the covariance would be negative and the comparison worse.
+
+## Two ways to be fooled by an average {#sec-fooled}
+
+**The rare event that has not happened yet.** On the west route 2.4 % of the runs end on the stairs. In ten runs you see
+none of them with probability $0.976^{10} \approx 0.78$. Most people who try the route ten times will report that it is
+safe, and their average is too high. An average only knows what has occurred.
+
+**The winner looks better than it is.** Run each route 5 times and note the higher of the two averages. Over many
+repetitions this number is 4.60 on average, although the better route brings only 4.12. The higher average is more often
+the one that was lucky. Each average on its own is right in the long run, but picking the maximum is no longer an
+average. Q-learning picks a maximum in every single update, and chapter 11 deals with the consequences
+[@sutton2018reinforcement, pp. 134-135].
+
+::: {.callout-note appearance="simple"}
+## What was predicted
+
+Three predictions were written into `validate.py` before the first run. Shared luck lowers the variance of the
+difference by at least 10 %. From 5 runs on, the normal curve is within 2 points of the truth. With 5 runs the winner's
+average is at least 0.3 too high. All three held, with 37 %, 1.3 points and 0.48.
+:::
+
+## Where this goes {#sec-probability-next}
+
+The running average moves an estimate towards a target by a chosen fraction of the distance. Chapter 02 looks at the
+same move from the side of optimisation, where it is a step downhill. Chapter 03 returns to the bet with one change. The
+runs you spend on the worse route now cost you their points, so the number of runs itself becomes a decision.
+
+## Exercises
+
+1. Write down the distribution of the next room for the action right in room A
+2. In a new round the first run of the blue robot ends at the socket. How likely is it that blue drives north? Use the
+   unrounded numbers 0.0988 for north and 0.0123 for west
+3. Show that $\operatorname{Var}[X] = \mathbb{E}[X^2] - \mathbb{E}[X]^2$, and check it with the four values 1, 3, 5
+   and 7
+4. Fill in the two functions in `exercise.py` and run it. The first one is @eq-given in code, and the second computes a
+   standard error from samples alone
+5. The standard error from samples divides the sum of squares by $n - 1$. Toss a fair coin twice, with the values 0 and
+   1, and list the four cases. In each, compute the variance around the average of the two tosses, once with $n$ and once
+   with $n - 1$ below the line. Compare the averages over the four cases with the true variance of one toss
+6. A third route is better than the north route by half as much as the west route is, with the same spread. How many runs
+   does the rule of @sec-back ask for?
+7. Change the chance of slipping to 0.1. Write down first whether you expect to need more or fewer runs than 77, then
+   compute it with `totals`, `expectation` and `variance`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Room B with 0.8, room D with 0.1, and room A with 0.1, since up is a wall
+2. $0.0988 / (0.0988 + 0.0123) \approx 0.89$. The one half for the coin toss cancels
+3. With $\mu = \mathbb{E}[X]$, expanding gives $\mathbb{E}[X^2 - 2\mu X + \mu^2] = \mathbb{E}[X^2] - 2\mu^2 + \mu^2$. For
+   the four values, $\mathbb{E}[X^2] = 84/4 = 21$ and $\mu = 4$, so the variance is 5
+4. One way to write them is
+
+```{.python filename="chapters/01-probability/solutions.py"}
+def given(distribution, event):
+    kept = {x: p for x, p in distribution.items() if event(x)}
+    whole = sum(kept.values())
+    return {x: p / whole for x, p in kept.items()}
+
+
+def standard_error(samples):
+    n = len(samples)
+    mean = sum(samples) / n
+    variance = sum((x - mean) ** 2 for x in samples) / (n - 1)
+    return (variance / n) ** 0.5
+```
+
+5. For 00 and 11 the sum of squares is 0, for 01 and 10 it is $1/2$. Dividing by $n = 2$ gives 0, ¼, ¼, 0 with the average
+   ⅛. Dividing by $n - 1 = 1$ gives 0, ½, ½, 0 with the average ¼, which is the true variance. The samples lie closer to
+   their own average than to the true mean, and $n - 1$ makes up for it
+6. Half the difference needs four times the runs, about 307
+7. More. The runs vary less, but the routes also come closer together, 5.27 against 4.32. The rule asks for 96
+:::
