@@ -78,6 +78,7 @@ def test_reference_pages_agree_with_the_chapters():
         assert folder.startswith(label) and (not anchor or f"{{#{anchor}" in names[folder]), (label, folder, anchor)
     failed = []
     guesses = 0
+    came_true = {}
     for folder in names:
         checks = json.loads((ROOT / f"chapters/{folder}/results.json").read_text(encoding="utf-8"))["checks"]
         more = ROOT / f"chapters/{folder}/results.open.json"                # chapter 51 has a second program, and its predictions are called O1, O2, ...
@@ -88,6 +89,13 @@ def test_reference_pages_agree_with_the_chapters():
         assert f"| {sum(exact)} of {len(exact)} | {f'{sum(guess)} of {len(guess)}' if guess else 'none'} |" in row, row
         failed += [folder[:2]] * guess.count(False)
         guesses += len(guess)
+        came_true |= {c["id"] if c["id"].startswith(folder[:2]) else f"{folder[:2]}-{c['id']}": c["pass"] for c in checks if c["kind"] == "prediction"}
     listed = re.findall(r"^\| \[(\d\d)\]", pages["run.qmd"].split("{#sec-failed")[1], re.M)
     assert sorted(listed) == sorted(failed)
     assert all(f"Of {guesses} predictions {len(failed)} were wrong" in pages[p] for p in ("index.qmd", "run.qmd"))
+    known = dict(line.split("\t")[:2] for line in (ROOT / "kb/predictions.tsv").read_text(encoding="utf-8").splitlines()[1:])      # new, or known from a trial
+    assert known.keys() == came_true.keys()
+    new, trial = ([came_true[i] for i in known if known[i] == kind] for kind in ("new", "trial"))
+    assert f"it was {new.count(False)} of {len(new)}, and after a trial {trial.count(False)} of {len(trial)}" in pages["index.qmd"]
+    for kind, words in ((new, "no result of this comparison"), (trial, "a trial had shown one, or the notes leave it open")):
+        assert f"| {words} | {len(kind)} | {kind.count(False)} | {100 * kind.count(False) / len(kind):.0f} % |" in pages["run.qmd"]

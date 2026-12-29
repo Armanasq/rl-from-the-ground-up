@@ -133,10 +133,19 @@ uv run --extra deep --with transformers python chapters/51-grpo/open_model.py
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` or in `predictions.txt`, and each was written before the run it
-speaks about. They are not all blind guesses. In chapters 03 and 04 some smaller results were already known. From
-chapter 15 on most predictions followed trial runs with other random numbers, some repeat what a trial had shown, and a few were
-added when a first result was known. Each file says what was known. Of 363 predictions 82 were wrong, and with fewer
-trials the share would probably be higher.
+speaks about. Of 363 predictions 82 were wrong. This number mixes two kinds, because many predictions followed a trial run
+with other random numbers that had shown a first result of the same comparison.
+
+| What was known | Predictions | Wrong | Share |
+|:---------------|--:|--:|--:|
+| no result of this comparison | 128 | 43 | 34 % |
+| a trial had shown one, or the notes leave it open | 235 | 39 | 17 % |
+
+: Wrong predictions by what was known when they were written {#tbl-known}
+
+Only the first row says how well the author can guess. The second row says mostly how well a small trial agrees with the full run.
+Two language models sorted the predictions from their text and the notes of each chapter, without seeing which came true. They
+agreed on 352 of 363, and the other 11 count as known from a trial. The list is in `kb/predictions.tsv`.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
