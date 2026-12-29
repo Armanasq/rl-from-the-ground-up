@@ -3,7 +3,7 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-The course is in preparation. Parts I to VII, chapters 00 to 45, are written.
+The course is in preparation. Parts I to VIII, chapters 00 to 54, are written.
 
 ## Who it is for
 
@@ -22,6 +22,7 @@ are taught when they are first used.
 | 27–31 | continuous actions, DDPG, TD3, SAC, learning more from every step | written |
 | 32–38 | Dyna, tree search, learned models and planning, ensembles, AlphaZero and MuZero, world models, planning in a learned state | written |
 | 39–45 | imitation, inverse reinforcement learning, offline learning, BCQ, CQL, IQL, Decision Transformer, judging a policy without running it | written |
+| 46–54 | a small language model, preferences, RLHF, DPO, verifiable rewards, GRPO and its variants, tools, reward hacking | written |
 
 ## Read and run
 

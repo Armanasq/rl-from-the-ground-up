@@ -1,0 +1,17 @@
+ouyang2022training	instructgpt-2022	9	we add a per-token KL penalty from the SFT model at each token	The goal with a penalty, paid token by token
+ouyang2022training	instructgpt-2022	9	The value function is initialized from the RM	The critic starts as a copy of the judge
+ouyang2022training	instructgpt-2022	3	model are preferred to outputs from the 175B GPT-3	The small trained model preferred to the large one
+ouyang2022training	instructgpt-2022	3	reinforcement learning via proximal policy optimization (PPO)	Three steps: copying, a reward model, PPO
+schulman2017proximal	ppo-2017	3	removes the incentive for moving	The clipped ratio
+gao2022scaling	reward-overoptimization-2023	3	the gold reward initially increases and later decreases	The true reward first rises and then falls
+gao2022scaling	reward-overoptimization-2023	5	more data leads to better gold scores and less goodharting	A judge trained with more pairs suffers less
+gao2022scaling	reward-overoptimization-2023	7	the gold score is akin to early stopping	The penalty had the effect of stopping early
+ahmadian2024back	rloo-2024	2	PPO typically requires loading up to 4 models simultaneously	Four networks in memory
+ahmadian2024back	rloo-2024	4	PPO is not the right tool for doing RL in RLHF	Simpler policy gradients do as well or better
+ziegler2019fine	preferences-lm-2019	3	we add a penalty with expectation β KL(π, ρ)	This goal, reward minus a KL penalty, is used
+stiennon2020learning	summarize-2020	6	deterring it from collapsing to a single mode.	Keeps the policy from collapsing to a single answer
+stiennon2020learning	summarize-2020	6	ensures the policy doesn’t learn to produce outputs that are too different from those that the reward model has seen	Answers stay similar to what the judge has seen
+stiennon2020learning	summarize-2020	6	We initialize the value function to the parameters of the reward model.	The critic starts as a copy of the judge
+stiennon2020learning	summarize-2020	8	Optimizing against the reward model initially improves summaries, but eventually overfits, giving worse summaries.	Summaries first got better and then worse
+stiennon2020learning	summarize-2020	8	eventually the reward model becomes anti-correlated with human preferences.	Scores negatively correlated with preferences
+ziegler2019fine	preferences-lm-2019	12	but maximally bad output. The authors were asleep during	Fluent but disliked texts, and nobody awake

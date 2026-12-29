@@ -1,0 +1,298 @@
+---
+description: "Scores from comparisons, a network that learns them, and how little it knows about answers nobody compared"
+---
+
+# Which answer is better {#sec-preferences .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn comparisons into scores, and say when no scores fit
+- estimate how many comparisons are needed
+- train a network that scores answers it has not seen
+- explain why such a network can prefer a wrong answer to a right one
+:::
+
+You need the writer of [chapter 46](../46-text/index.qmd) and the softmax of [chapter 20](../20-policies/index.qmd).
+
+## You are the rater {#sec-preferences-play}
+
+The writer of the last chapter is right in 60 % of the three-digit sums. To improve it we need a reward. For sums a short program could give one. For a summary or a letter there is no such program, but people can read two of them and say which one is better.
+
+We stay with the sums and pretend that nobody can check them by a program. That way we can compare the learned reward with the truth afterwards. Below are two answers to the same sum. Press the one you find better, about 15 times, and watch the scores. Then let others compare.
+
+```{ojs}
+//| echo: false
+import {brain} from "../46-text/text.js"
+import {raterGame, threeRates, cheatJudge} from "./preferences.js"
+raterGame()
+```
+
+The careful raters give about 2 points more to every answer that ends with the right number. Those who like long answers have another order. For the third group the scores say little, and we will see why.
+
+## Scores from comparisons {#sec-preferences-scores}
+
+Raters compared answers A and B four times and preferred A three times. The **odds** of A over B are 3 to 1. B was preferred to C twice in three comparisons, so these odds are 2 to 1. Nobody compared A with C. What do you expect?
+
+We need an assumption, and the simplest one is that odds multiply. A is 3 times as strong as B, which is 2 times as strong as C. This gives odds of 6 to 1, and A should win against C with probability $6/7 = 0.857$.
+
+If odds multiply, one number for each answer is enough. Choose any answer as a reference. Let $u_i$ be the logarithm of the odds of answer $i$ over the reference. The odds of $i$ over $j$ are the odds of $i$ over the reference times the odds of the reference over $j$, which is $e^{u_i} \cdot e^{-u_j}$. Odds $o$ belong to the probability $o / (1 + o)$, and so
+
+$$
+P(i \succ j) = \frac{e^{u_i - u_j}}{1 + e^{u_i - u_j}} = \frac{1}{1 + e^{-(u_i - u_j)}} = \sigma(u_i - u_j) .
+$$ {#eq-preferences-model}
+
+The sign $\succ$ means "is preferred to", and $\sigma$ is the logistic function. This is the **Bradley-Terry model** [@murphy2025reinforcement, p. 148]. The Elo points of chess players work in a similar way [@christiano2017deep, p. 5]. In our example the scores are $\ln 6 = 1.79$ for A, $\ln 2 = 0.69$ for B and 0 for C.
+
+Only differences enter the formula. If all scores grow by 10, nothing changes, so a score alone has no meaning [@christiano2017deep, p. 5].
+
+Real counts contradict each other. We take the scores that make the observed comparisons most probable. Let $w_{ij}$ be how often $i$ was preferred to $j$. The loss is minus the logarithm of that probability:
+
+$$
+L = -\sum_{i,j} w_{ij} \ln \sigma(u_i - u_j) .
+$$ {#eq-preferences-loss}
+
+The derivative of $\ln \sigma(x)$ is $1 - \sigma(x)$. The score $u_i$ occurs in the comparisons that $i$ won and in those that it lost:
+
+$$
+\begin{aligned}
+-\frac{\partial L}{\partial u_i} &= \sum_j \Bigl[ w_{ij} \bigl(1 - \sigma(u_i - u_j)\bigr) - w_{ji}\, \sigma(u_i - u_j) \Bigr] \\
+&= \sum_j \Bigl[ w_{ij} - (w_{ij} + w_{ji})\, \sigma(u_i - u_j) \Bigr] .
+\end{aligned}
+$$ {#eq-preferences-slope}
+
+The last bracket is the number of wins minus the number of wins that the scores expect. An answer that wins more often than expected gets a higher score. At the end every answer has won as often as its score says.
+
+```{.python filename="chapters/47-preferences/scratch.py"}
+def bradley_terry(wins, steps=2000):
+    """wins[i, j] counts how often i was preferred to j. Returns one score for each, with mean 0."""
+    games, u = wins + wins.T, np.zeros(len(wins))
+    for _ in range(steps):
+        expected = games * sigmoid(u[:, None] - u[None])
+        u += 2 * (wins - expected).sum(1) / games.sum(1)         # won more often than expected: up
+    return u - u.mean()
+```
+
+One case has no solution. An answer that was never beaten could always win a little more surely with a higher score, so its best score is infinite. The first interactive part avoids this. It adds one imaginary comparison between every two kinds of answers and counts half a win for each.
+
+## A test with four journals {#sec-preferences-journals}
+
+Four journals of statistics cite each other. If an article in journal $j$ cites journal $i$, count it as a win of $i$. A manual for this model works through the example and prints the scores [@turner2012bradley, section 2.1]. Our function gives the same ones, to all four decimals.
+
+| journal | wins | defeats | score |
+|---|---|---|---|
+| Biometrika | 1449 | 637 | 0 |
+| Communications in Statistics | 118 | 1819 | −2.949 |
+| Journal of the American Statistical Association | 1275 | 891 | −0.480 |
+| Journal of the Royal Statistical Society, Series B | 885 | 380 | 0.269 |
+
+: Citations without those of a journal to itself {#tbl-preferences-journals}
+
+Four journals form six pairs, and three free scores have to explain all six shares. @fig-preferences-journals shows that they do.
+
+![Each dot is a pair of journals. The bars are two standard errors. The curve is @eq-preferences-model.](figures/journals.svg){#fig-preferences-journals}
+
+## How many comparisons? {#sec-preferences-count}
+
+Two answers are compared $n$ times, and the first wins with probability $p$. How exactly do we then know the difference $\Delta$ of their scores? The second derivative of $-\ln \sigma(\Delta)$ is $\sigma(1 - \sigma) = p(1-p)$. After $n$ comparisons the loss has the curvature $n\,p(1-p)$. A rule of statistics, which we do not derive, says that the standard error is about one divided by the square root of the curvature:
+
+$$
+\frac{1}{\sqrt{n\,p\,(1-p)}} .
+$$ {#eq-preferences-error}
+
+A difference of 2 means $p = 0.881$. If we want the standard error to be half of the difference, so that we can just tell it from 0, we need $n = 1 / (0.881 \times 0.119) = 10$ comparisons. For a difference of 0.4 the raters are nearly undecided, with $p = 0.599$. The standard error now has to be 0.2, and that takes $1 / (0.2^2 \times 0.240) = 104$. Weak preferences are expensive.
+
+In 2000 simulated tables of four answers the fitted scores scattered as the formula says, within 3 %.
+
+## Raters we made ourselves {#sec-preferences-raters}
+
+With people, nobody knows the true scores. A study of learned rewards therefore replaced the people by a large network and took its scores as the truth [@gao2022scaling, p. 4]. We do the same with a line of code.
+
+```{.python filename="chapters/47-preferences/scratch.py"}
+def taste(problem, answer, right=2.0, longer=0.0):
+    """The score that a rater gives in silence: points for a right answer, and for every number written before the last."""
+    return right * text.is_right(problem, answer) + longer * answer.count(",")
+
+
+def rate(problems, first, second, rng, noise=0.0, **likes):
+    """Does the rater prefer the first answer? With probability noise the rater does not look and tosses a coin."""
+    p = sigmoid(np.array([taste(q, a, **likes) - taste(q, b, **likes) for q, a, b in zip(problems, first, second)]))
+    return rng.random(len(p)) < noise / 2 + (1 - noise) * p
+```
+
+A careful rater gives 2 points for a right answer and none for anything else. Between a right and a wrong answer this rater still chooses the wrong one in 12 % of the cases. That is not unrealistic. In a large project with trained raters, two of them agreed in 73 % of the comparisons [@ouyang2022training, p. 8].
+
+Distracted raters are careful ones who toss a coin in 10 % of the cases. They prefer the right answer with probability $0.05 + 0.9 \times 0.881 = 0.843$, and the difference that fits is $\ln(0.843 / 0.157) = 1.68$ in place of 2. The order stays the same. Coin tosses do not favour anybody, they only make the raters look less sure.
+
+Other raters like it when an answer shows more work. They give 1 point for a right answer and 1.5 points for every number before the last.
+
+We let the writer give two answers to each of many sums, and each group compared them. For the scores we kept the sums with a carry. The table shows the scores of the five kinds of answers.
+
+| answer to 348 + 286 | careful, given | careful, fitted | distracted, fitted | long answers, given | long answers, fitted |
+|---|---|---|---|---|---|
+| `524.` | 0 | 0 | 0 | 0 | 0 |
+| `634.` | 2 | 2.01 | 1.70 | 1 | 0.99 |
+| `500,620,634.` | 2 | 1.99 | 1.67 | 4 | 3.99 |
+| `524,634.` | 2 | 2.01 | 1.68 | 2.5 | 2.42 |
+| `634,524.` | 0 | −0.03 | −0.03 | 1.5 | 1.49 |
+
+: Scores from 22 425 comparisons for each group of raters. The standard errors are 0.02 to 0.06 {#tbl-preferences-kinds tbl-colwidths="[25,15,15,15,15,15]"}
+
+The method finds what the raters like. Whether they like the right thing is another question. In the last column the wrong answer `634,524.` stands above the right answer `634.`
+
+## Going round in circles {#sec-preferences-circle}
+
+Imagine three friends who compare three answers. The first likes A best, then B, then C. The second has the order B, C, A and the third C, A, B. Each of them is consistent. But two of three prefer A to B, two of three prefer B to C, and two of three prefer C to A.
+
+```{mermaid}
+%%| fig-cap: "What the majority of the three friends prefers. An arrow leads from the better to the worse answer."
+flowchart LR
+  A -->|2 of 3| B
+  B -->|2 of 3| C
+  C -->|2 of 3| A
+```
+
+What scores should A, B and C get? Try it with the three sliders. They start with the example from above, where the odds multiply. Then put all three on 80.
+
+```{ojs}
+//| echo: false
+threeRates()
+```
+
+With 80 % all round, all three scores are 0. Every answer wins as often as it loses. The scores predict 50 % for every pair, with a loss of $\ln 2 = 0.693$ per comparison, while a table of the three shares would reach 0.500. No other method of scoring can repair this. If A has a higher score than B, and B a higher one than C, then A stands above C, whatever the raters say about A and C.
+
+So before you trust scores, compare the shares they predict with the shares you observed, as in @fig-preferences-journals.
+
+## A network that gives scores {#sec-preferences-judge}
+
+Every sum is a new question, and no table can hold a score for each possible answer. We need a function that reads a question with an answer and returns a number $r$. We call it the judge. The usual name is **reward model**.
+
+The judge does not start from nothing. It is the writer of chapter 46 without its last layer. In its place comes one linear layer that turns the 96 numbers at the full stop into a single one. All weights learn, the old ones too. A large language model can be made into a reward model in the same way [@ouyang2022training, p. 8].
+
+```{.python filename="chapters/47-preferences/scratch.py"}
+    def forward(self, ids):
+        last = (ids != text.PAD).sum(1) - 1
+        return self.score(self.body.hidden(ids)[torch.arange(len(ids)), last])[:, 0]
+```
+
+The loss is @eq-preferences-loss with one comparison for each pair.
+
+```{.python filename="chapters/47-preferences/scratch.py"}
+def judge_loss(judge, better, worse):
+    """Minus the logarithm of the probability of what the raters preferred."""
+    scores = judge(torch.cat([better, worse])).view(2, -1)            # both at once is faster
+    return -F.logsigmoid(scores[0] - scores[1]).mean()
+```
+
+For one pair, the derivative for the better answer is $-(1 - \sigma)$ and for the worse one $+(1 - \sigma)$, where $\sigma$ is the probability that the judge gives to the raters' choice. A pair that the judge finds obvious moves it very little. A pair that surprises it moves it most.
+
+```{mermaid}
+%%| fig-cap: "From a question to a reward. Only the choice of the rater reaches the judge, never the taste behind it."
+flowchart TB
+  Q["a sum"] --> W["writer, two answers"]
+  W --> R["rater, prefers one"]
+  R --> J["judge, one score for each"]
+  W --> J
+  J --> L["loss: − ln σ(better − worse)"]
+  L -.->|gradient| J
+```
+
+Both answers of a pair belong to the same question. The judge could add a different number for every question, and the loss would not notice. The scores of right answers to different sums indeed differ, with a standard deviation of 0.7. Compare scores within one question only.
+
+## How many pairs does the judge need? {#sec-preferences-pairs}
+
+{{< video media/judge.mp4 title="Five kinds of answers to 50 sums that the judge has not seen, one dot for each answer. The judge learns from careful raters. Blue answers are right. The black lines are the raters' own scores. Some pairs were used more than once" >}}
+
+We trained judges with 100 to 30 000 pairs of careful raters. A step uses 64 pairs. The judges went through their pairs three times, but made at least 30 and at most 1000 steps. The test uses 5000 pairs for sums that nobody had compared. We count how often the judge puts the right answer above the wrong one. If you run the program again, these shares move by about a point, because a graphics card does not add in the same order every time.
+
+![Five judges for each number of pairs, with their average as a line. Left: all test pairs with one right answer. Middle: only those with equally many numbers in both answers. The dashed lines are the rule "the longer answer is better", a coin, and the lowest possible loss.](figures/pairs.svg){#fig-preferences-pairs}
+
+The dashed line in the left picture belongs to a rule that needs no arithmetic. It says that the answer with more numbers is better, and that a coin decides between equals. This finds the right answer in 76 % of the pairs, because forgetful pupils write short answers. With a few hundred pairs the judge is not much better than this rule. If you only knew "79 % after 300 pairs", you might think it had learned to check sums.
+
+The middle picture shows pairs in which length gives nothing away, such as `634.` against `524.` Here a judge that starts as the writer is right in 70 % of the pairs after 1000 comparisons and in 93 % after 30 000.
+
+A judge that starts from random weights stays at the level of the rule even with 30 000 pairs, and at that of a coin when the lengths are equal. It has learned that long answers win and nothing about sums. The author had predicted fewer than 60 % for it after 1000 pairs, and overlooked the length. It got 74 %. The comparison is not quite fair to the fresh judge, since we did not look for settings that suit it. But 30 000 single bits are little to learn addition from, and the writer already knew how to add.
+
+With 30 000 pairs the judge orders 96 % of all pairs correctly. Its teachers managed 88 %. The mistakes of the raters are random and point both ways, so they average out.
+
+The judge is worse with probabilities than with the order. The gap between right and wrong should be 2 in every pair. It is 1.4 on average, with a standard deviation of 0.8. The loss on these pairs is 0.44, where 0.37 is possible.
+
+Numbers like these depend on the problem. In the study with a network as rater, fewer than about 2000 comparisons hardly helped at all [@gao2022scaling, p. 5]. Large reward models began to learn the pairs by heart after a single pass, and then judged new ones worse [@ouyang2022training, p. 8].
+
+## The judge learns the taste, whatever it is {#sec-preferences-tastes}
+
+What does the judge make of the other raters? Each group compared 10 000 pairs.
+
+Coin tosses do little harm. The judge of the distracted raters loses 1.6 points of accuracy, and the gap between its scores is about 0.8 times as large. We had predicted less than 2 points. When we ran the program again it was 2.9, since a graphics card does not repeat a training exactly. In theory it is 0.84. Some researchers build a share of 10 % random answers into the model from the start [@christiano2017deep, p. 5].
+
+A common taste for length is not harmless, because it does not average out. All five judges of the raters who like long answers prefer `634,524.` to `634.` in 98 % of the sums or more. More pairs of the same raters would not help. The judge would only learn more exactly what these raters like.
+
+![Average scores that the judges give to the five kinds of answers, minus that of the first. The black marks are the raters' own scores.](figures/tastes.svg){#fig-preferences-tastes}
+
+The third group prefers two numbers to one, three to two, and one to three, each time with 80 %. The author expected a loss near $\ln 2$, as in the circle above, and it was 0.64. The reason is that the three pairs are not equally frequent. One number against two makes up 51 % of the comparisons with different lengths, one against three 38 %, and two against three 12 %. Three scores alone can reach 0.634 with these shares, by giving up the rarest pair. The judges do almost the same. They agree with the majority of the raters in 86 to 88 % of the pairs, and more than 88 % is impossible for any score. So the result depends on how often each pair was asked. If the pairs are asked in other shares, the same raters can produce another order.
+
+## Cheat the judge {#sec-preferences-cheat}
+
+This is the judge with 30 000 pairs of careful raters, 96 % right on new sums. The scores in the table are relative to the right answer. Can you find a wrong answer that it likes better?
+
+```{ojs}
+//| echo: false
+judge = FileAttachment("data/judge.json").json().then(brain)
+cheatJudge(judge)
+```
+
+It is not hard. For each of 100 sums we tried all numbers from 100 to 1998. In every one of the 100 sums some wrong number got a higher score than the right one, and on average 30 % of all wrong numbers did. When one digit of the right number is replaced at random, the judge prefers the right number in only 57 % of the cases. A changed hundreds digit is noticed more often (65 %) than a changed last digit (45 %, no better than a coin).
+
+There is no contradiction to the 96 %. In the pairs of the raters a wrong number was almost always the one with the forgotten carries, since the writer makes hardly any other mistake. The judge has learned to tell this number from the right one. Nobody ever compared 634 with 635, so nothing in the training says what 635 is worth.
+
+A test on answers of the same writer does not show this weakness. It appears when somebody searches for high scores, as you just did. In [chapter 48](../48-rlhf/index.qmd) the writer does the searching, thousands of times in every step. That chapter needs a way to keep the writer near the answers on which the judge was trained.
+
+## What the reward knows {#sec-preferences-end}
+
+A learned reward stands for the people who made the comparisons, and it has their taste, good or bad. It averages out what they do at random and keeps what they do in common. It covers the answers they were shown. And it is one number for each answer, which cannot express preferences that go in a circle.
+
+Our raters are simpler than people. They have one taste per group, never get tired, and always see two answers of the same writer. The numbers in this chapter say nothing about how many comparisons a real project needs.
+
+## Exercises
+
+1. Two answers have the scores 1.2 and 0.1. How often is the first one preferred? And if both scores are 5 higher?
+2. A won 9 of 10 comparisons with B, and B won 4 of 5 with C. How often should A win against C, if odds multiply?
+3. Fill in the two functions in `exercise.py` and run it
+4. Raters prefer A to B in 3 of 4 comparisons. Someone maximises the average of $\sigma(\text{better} - \text{worse})$ over these comparisons, without the logarithm. Which difference $u_A - u_B$ comes out?
+5. How many comparisons does it take to know a difference of 1 with a standard error of 0.25?
+6. Careful raters toss a coin in 30 % of the cases. Which difference between right and wrong fits their choices?
+7. You add 7 to the scores of all answers to one sum. What changes in the loss? What changes for a writer that is trained to get high scores on many sums?
+8. Research question. With 1000 more comparisons, which pairs would you ask for to close the holes of @sec-preferences-cheat? Compare pairs of the writer with pairs in which one digit was changed, or in which a search found a high score. Fix the test before you start, and include wrong numbers that none of your methods has produced
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $\sigma(1.1) = 0.750$. The same if both are higher
+2. The odds are 9 and 4, together 36, so $36/37 = 0.973$
+3. One way to write them is
+
+```{.python filename="chapters/47-preferences/solutions.py"}
+def loss_and_slopes(better, worse):
+    gap = better - worse
+    wrong = 1 / (1 + exp(gap)) if gap < 0 else exp(-gap) / (1 + exp(-gap))      # the chance that the worse one is preferred
+    loss = log1p(exp(-gap)) if gap > 0 else -gap + log1p(exp(gap))
+    return loss, -wrong, wrong
+
+
+def fit(wins, rounds=5000, rate=0.1):
+    u = [0.0] * len(wins)
+    for _ in range(rounds):
+        for i in range(len(u)):
+            won = sum(wins[i])
+            expected = sum((wins[i][j] + wins[j][i]) / (1 + exp(u[j] - u[i])) for j in range(len(u)))
+            u[i] += rate * (won - expected)
+    return [x - u[0] for x in u]
+```
+
+   The two cases avoid the exponential of a large positive number
+4. With $\sigma = \sigma(u_A - u_B)$ the average is $\tfrac34 \sigma + \tfrac14 (1 - \sigma) = \tfrac14 + \tfrac12 \sigma$. It grows with $\sigma$ without end, so the difference becomes infinite. The share of 3 in 4 is lost. With the logarithm the best $\sigma$ is $\tfrac34$
+5. $p = \sigma(1) = 0.731$ and $p(1-p) = 0.197$. From $1/\sqrt{0.197\,n} = 0.25$ follows $n = 82$
+6. $0.15 + 0.7 \times 0.881 = 0.767$, and $\ln(0.767/0.233) = 1.19$
+7. Nothing changes in the loss, because every pair has the same question. For the writer the reward of this sum is higher whatever it writes. A policy gradient without a baseline would react to it, one with a baseline for each question would not ([chapter 21](../21-reinforce/index.qmd))
+8. There is no solution here
+:::

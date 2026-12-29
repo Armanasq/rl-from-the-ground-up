@@ -1,0 +1,274 @@
+---
+description: "Give a small writer a calculator that costs money and sometimes fails. Work out the best way to use it, find three small mistakes that spoil the training, and see how well the writer learns when to ask"
+---
+
+# Several turns and tools {#sec-agents .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- work out when a tool is worth its price
+- write the loop in which a writer and a tool take turns
+- say which tokens may enter the loss, and why
+- give credit to a question that was asked several turns before the answer
+- recognise three common mistakes from what the writer learns
+:::
+
+You need the writers of [chapter 46](../46-text/index.qmd), PPO as in [chapter 48](../48-rlhf/index.qmd), and the slope of a whole run from [chapter 20](../20-policies/index.qmd#sec-whole-run).
+
+## Answer or ask? {#sec-agents-play}
+
+You get eight sums. For each you know how likely you are to be right on your own. You may also ask a calculator. It costs 0.20 for every call, and in one of four calls it breaks down and says nothing.
+
+```{ojs}
+//| echo: false
+import {askOrAnswer, whichMistake} from "./agents.js"
+askOrAnswer()
+```
+
+Until now an answer was one piece of text, and the reward followed. Here a run has several **turns**. You do something, the world replies, and you decide again. A model that acts through tools and reads what comes back is often called an **agent**. The rest is as in the first chapters of this book, with states, actions, payments and an end.
+
+Our writers have a use for a calculator. No writer of [chapter 46](../46-text/index.qmd) is right in a sum with five digits, however well it has learned to add three.
+
+## A text with two authors {#sec-agents-loop}
+
+The writer asks by writing a question mark. The program then stops it, runs the calculator, puts the reply into the text in angle brackets, and lets the writer go on. If the calculator breaks down, the brackets are empty.
+
+```{mermaid}
+%%| fig-cap: "One run. The writer and the tool add to the same text."
+flowchart TB
+  Q["the sum"] --> W["writer adds tokens until<br>it writes ? or a full stop"]
+  W -->|"?"| T["calculator"]
+  T -->|"result, or<br>nothing"| X["the reply is put<br>into the text"]
+  X --> W
+  W -->|"full stop"| P["1 if right, minus<br>0.20 for each call"]
+```
+
+A run may look like this, with a breakdown in the first call. The second line names the author of each character, `w` for the writer and `t` for the tool.
+
+```
+485+286=?<>?<771>771.
+        wttwtttttwwww
+```
+
+The core of the loop adds one token to every row of a table. `new` holds the tokens that the writer has just chosen, and `mine` is True where the writer was allowed to write.
+
+```{.python filename="chapters/53-agents/scratch.py"}
+        rows = torch.nonzero(mine[:, t] & (new == ASK) & (asked.sum(1) < CALLS))[:, 0].tolist()
+        replies = [(row, reply) for row in rows if t + 1 + len(reply := tool(problems[row])) <= text.WIDTH]
+        if replies:
+            rows, words = map(list, zip(*replies))
+            block = text.encode(words)[:, :text.WIDTH - t - 1].to(device)
+            ids[rows, t + 1:], given[rows, t + 1:], asked[rows, t] = block, block != PAD, True
+```
+
+Two details matter. The program writes down who wrote a token at the moment when it is written. It would be tempting to find the replies later by looking for brackets, but a writer can write brackets too. And the final answer is what the writer wrote after the last reply. So a result that the tool gave and the writer never copied is not an answer.
+
+## When is a call worth its price? {#sec-agents-best}
+
+This problem is small enough to solve by hand. Let $a$ be the chance that the writer is right alone, $c$ the price of a call and $f$ the chance that the tool fails. A result, once it is there, can be copied and pays 1. With $k$ calls left, the best policy earns
+
+$$
+V_k = \max \bigl( a,\; -c + (1 - f) + f\, V_{k-1} \bigr) .
+$$ {#eq-agents-best}
+
+Without a call left it is $V_0 = a$. This is the Bellman equation of [chapter 07](../07-solving/index.qmd). For a writer that is never right alone, with $c = 0.2$ and $f = 0.25$, one call is worth $-0.2 + 0.75 = 0.55$. With two calls it is $0.55 + 0.25 \times 0.55 = 0.6875$, and with three $0.55 + 0.25 \times 0.6875 = 0.722$.
+
+When should a writer ask that is sometimes right? Asking once and then answering is better than answering at once if
+
+$$
+-c + (1 - f) + f a > a .
+$$
+
+Bring $a$ to the left and $c$ to the right, and this becomes
+
+$$
+(1 - f)(1 - a) > c .
+$$ {#eq-agents-rule}
+
+The left side is the chance that the call helps. The tool has to work, and the writer has to be wrong without it. For our numbers the border is $a = 1 - 0.2 / 0.75 = 0.73$. The rule doesn't mention the number of calls left. After a breakdown the situation is the same as before, so a writer that was right to ask is right to ask again.
+
+![Average pay of the two choices with three calls left. The lines cross where a call stops being worth its price.](figures/rule.svg){#fig-agents-rule}
+
+So the best policy depends on what the writer can do. Our writers are right in 60 % of the sums with three digits. At first they should ask. When they have learned to add, they should stop. In sums with five digits they should always ask.
+
+## The tool has no weights {#sec-agents-slope}
+
+How does a writer learn from such runs? The probability of a run is a product. Each token of the writer has its factor $\pi$, and each reply of the tool has a factor that the tool decides:
+
+$$
+\Pr(\text{run}) = \pi(\texttt{?} \mid x)\; \Pr(\texttt{<>} \mid \texttt{?})\; \pi(\texttt{?} \mid x\,\texttt{?<>}) \cdots
+$$
+
+Here $x$ is the question. We have seen this product in [chapter 20](../20-policies/index.qmd#sec-whole-run), with the world in the place of the tool. The logarithm makes a sum of it. The writer's weights are not in the factors of the tool, so these have the slope 0 and disappear. With the total pay $G$ of the run,
+
+$$
+\nabla J = \mathbb E \Bigl[ G \sum_{t \,\in\, \text{writer}} \nabla \ln \pi(y_t \mid y_{<t}) \Bigr] .
+$$ {#eq-agents-slope}
+
+Here $y_t$ is a token and $y_{<t}$ the whole text before it. The sum runs over the tokens of the writer alone. This isn't a matter of taste. The network does give a probability to the tokens of the tool as well, because it gives one to every token, and it is easy to add them by mistake. Then the slope is another one.
+
+```{.python filename="chapters/53-agents/scratch.py"}
+def log_probs(model, ids, mine):
+    """The logarithm of the probability of each token but the first. 0 for tokens that the writer did not write."""
+    chosen = ids[:, 1:].where(mine[:, 1:], PAD)
+    return -nn.functional.cross_entropy(model(ids[:, :-1]).transpose(1, 2), chosen, ignore_index=PAD, reduction="none")
+```
+
+## Credit over turns {#sec-agents-credit}
+
+@eq-agents-slope gives the same $G$ to every token. As in [chapter 21](../21-reinforce/index.qmd), a token cannot change what was paid before it, so it is enough to count from there on. For the run above this gives
+
+| | `?` | `<>` | `?` | `<771>` | `7` | `7` | `1` | `.` |
+|---|---|---|---|---|---|---|---|---|
+| paid here | −0.2 | | −0.2 | | 0 | 0 | 0 | 1 |
+| paid from here on | 0.6 | none | 0.8 | none | 1 | 1 | 1 | 1 |
+
+: Payments and credit of one run {#tbl-agents-credit}
+
+The second question mark gets 0.8, although the 1 was paid one reply and four tokens later. The reply gets nothing, but the credit has to pass over it. In [chapter 24](../24-gae/index.qmd#sec-gae-borders) credit had to stop at a border, because another run began there. Here the same run goes on.
+
+A critic makes this less noisy, as in [chapter 48](../48-rlhf/index.qmd#sec-rlhf-tokens). The program walks back through the text, and at a token of the tool it changes nothing.
+
+```{.python filename="chapters/53-agents/scratch.py"}
+    for t in reversed(range(pay.shape[1])):
+        surprise = pay[:, t] + following - expected[:, t]
+        later = torch.where(mine[:, t], surprise + lam * later, later)
+        following = torch.where(mine[:, t], expected[:, t], following)
+        gain[:, t] = later * mine[:, t]
+```
+
+The credit function of chapter 48 does not do this. There nobody else writes in the middle of an answer, and the function sets everything to 0 where the writer had no choice. If we use it here, no question mark ever hears of the answer that it made possible. Such mistakes raise no error. Three of them are easy to make.
+
+- The credit stops at the reply of the tool
+- The prize is paid at every call and at the end, because a program that handles one turn at a time puts the result of the run into each of them
+- The tokens of the tool are learned like the writer's own
+
+We can work out what the first two do. Take a writer that asks with probability 0.5 in every turn, and the slope of its average pay for one weight that raises this probability. There are 11 different runs, so the average over all of them is exact.
+
+| right alone | true slope | credit stops at the tool | prize at every call |
+|---|---|---|---|
+| 0 % | 0.18 | −0.06 | 0.45 |
+| 60 % | 0.03 | −0.23 | 0.34 |
+| 95 % | −0.05 | −0.33 | 0.27 |
+
+: Slope for asking more often. A positive number means that the writer learns to ask {#tbl-agents-slopes}
+
+The true slope changes its sign with the ability of the writer, as @eq-agents-rule says it must. The first mistake makes it negative everywhere, since a call costs something and seems to bring nothing. The second makes it positive everywhere. A run with two calls is paid three times.
+
+```{ojs}
+//| echo: false
+whichMistake()
+```
+
+How did we test our own program? We replaced the writer by a small table in which the next token depends only on the last one. It can produce 69 different runs, with 6 to 20 characters and up to three calls. For each we know the exact probability. The average of credit times slope over all of them has to agree with the derivative of the exact average pay. It does, to seven digits, and it still does if the critic says random numbers. With each of the three mistakes the slope is wrong by 60 % or more of its length.
+
+## Lessons first {#sec-agents-lessons}
+
+The writers of chapter 46 have never seen an angle bracket and hardly ever write a question mark. What never happens is never paid, as in [chapter 50](../50-verifiable/index.qmd#sec-verifiable-rare). So each writer first copies 40 000 texts in which somebody uses the calculator. In every turn of these texts a coin decides whether to ask. They show how one asks and what to do with a reply. They say nothing about when. All answers without a call are the writer's own, right or wrong. The copying loss counts only the tokens that a writer has to write.
+
+After the lessons all five writers ask in half of the sums, short or long. Half of our sums have three digits and half have five. On average a sum pays 0.47.
+
+## Learning when to ask {#sec-agents-results}
+
+Then we train for 50 rounds of 512 sums with the PPO of chapter 48, without a penalty for the distance, and with the credit of this chapter. Each of the five writers does this twice with other random numbers.
+
+![Ten trainings with the right program. In sums with three digits the writers first ask more often and then stop.](figures/asking.svg){#fig-agents-asking}
+
+In long sums the writers soon ask every time, and they ask again after a first breakdown. In short sums something more interesting happens. A writer that is right in 60 % of them does better with the calculator, and at first the calls rise from about one in two sums to about one in each. Meanwhile the writer learns to add. When it is good enough, the calls fall to nearly 0. Nobody told the writer how long a sum has to be for a call. It follows from the payments.
+
+We had predicted this rise for every writer, and it was wrong for one of them. Writer 2 turned away from the calculator almost from the start, in both of its trainings. We don't know why. Our pilot runs had used writers 0 and 3 only.
+
+{{< video media/learning-to-ask.mp4 title="Writer 0 answers four short and four long sums during the training. Orange question marks are calls, grey is what the calculator replied, blue is what the writer wrote. At the end only the long sums are asked" >}}
+
+| | three digits | five digits | average pay |
+|---|---|---|---|
+| after the lessons | 0.63 | 0.31 | 0.47 |
+| after the training | 0.98 | 0.67 | 0.83 |
+| best possible | 1.00 | 0.72 | 0.86 |
+
+: Pay for each sum. The best possible is for a writer that adds three digits without a mistake and five digits never {#tbl-agents-pay}
+
+The writers reach 96 % of the best possible pay. What is missing? We first thought of slips in copying, and a count showed something else. We trained the five writers once more and sorted 4000 long sums for each by the number of breakdowns so far.
+
+| breakdowns so far | calls (again) | copies a result right |
+|---|---|---|
+| none | 99.6 % | 99 % |
+| one | 99.4 % | 84 % |
+| two | 0.5 % | hardly ever |
+
+: Long sums after the training, five writers {#tbl-agents-breakdowns}
+
+After two breakdowns the writers give up, although @eq-agents-rule says that they should ask again. The rule assumes that a result can be copied, and there they can't do it. Before the training they had copied only 4 of 111 results right that came after two breakdowns. Such cases are rare in the lessons, about 1 text in 170. For a writer that cannot use the result, the third call is not worth its price, and giving up is the best choice. But a writer that never makes this call never learns to use it. This is the rare reward again, and the place to repair it is the lessons. We didn't try this.
+
+As a control we set the price to 0.90. Now $(1 - f)(1 - a)$ is at most 0.75 and no call is ever worth it, not even for a sum that the writer can't do. Three writers were trained with this price, and all of them stop asking. They give wrong answers to nearly all long sums, and this is the best they can do for the pay that we chose. If you want them to ask, the price is wrong, not the writer.
+
+## Three small mistakes {#sec-agents-faults}
+
+Next we trained the same writers with each of the three mistakes.
+
+![Calls for each sum with three faulty programs, one line for each training. The thick grey lines are the averages of the right program.](figures/faults.svg){#fig-agents-faults}
+
+| program | asks in short sums | asks in long sums | average pay |
+|---|---|---|---|
+| right | 0.5 % | 99.7 % | 0.83 |
+| credit stops at the tool | 0 % | 0.1 % | 0.50 |
+| prize at every call | 99.9 % | 100 % | 0.69 |
+| tokens of the tool learned | 12 % | 99 % | 0.79 |
+
+: Share of sums with a call after 50 rounds, and pay for each sum {#tbl-agents-faults}
+
+The first two do what the table of slopes said. If the credit stops at the tool, asking disappears within ten rounds. The writer becomes good at short sums and is wrong in nearly every long one. Seen from outside, this looks like a writer that is too weak to use a tool. If the prize is paid at every call, the writer asks for everything, also for sums that it could do.
+
+The third mistake is harder to see. The writer still learns to ask in the right places. But most writers learn it more slowly, and after 50 rounds writer 3 still asks in half of the short sums. With the same random numbers the right program earned more in all ten pairs of trainings, by 0.037 on average. How sure is this? We had planned to treat the ten differences as independent, which gives a 95 % interval of ±0.021. But the two trainings of one writer turned out alike, 0.097 and 0.085 for writer 3 and less than 0.04 for all others. With one average for each of the five writers the interval is ±0.038 and just touches 0. So the direction is likely and the size is not well known.
+
+Later we ran the whole program again. With the same seeds the trainings still come out differently ([chapter 54](../54-hacking/index.qmd#sec-hacking-twice) explains why), so this was a repetition with new luck. The right program earned more in all ten pairs again, by 0.061 ± 0.065. This time writer 0 learned slowest and asked in 93 and 79 % of the short sums. The average over both runs is 0.049 ± 0.043. We decided on the second run after we had seen the first, so this interval is a little too optimistic. That a writer can be held back this badly is confirmed. Which one it is was luck.
+
+The effect has been seen elsewhere. In a large project, language models learned to use a search engine, and the texts that the search engine returned were left out of the loss for this reason [@jin2025search, p. 4]. With them in the loss, the average over seven sets of questions fell from 0.431 to 0.343 [@jin2025search, p. 9]. We can say that this slope is wrong. We have not tested why the wrong part slows the learning down (exercise 7).
+
+None of the three stops with an error, and in all three the average pay rises during the training. What tells them apart is a question to which you know the answer. Look at the calls for sums that need none and for sums that need one, and compare the pay with @eq-agents-best.
+
+## What this problem leaves out {#sec-agents-large}
+
+Our tool answers and changes nothing. If a tool sends a letter or deletes a file, the action cannot be taken back, and the state of the world is part of the problem [@murphy2025reinforcement, p. 157]. Our runs fit into 40 characters. In long tasks the text grows with each turn until it no longer fits, and a reward at the very end says little about each of many turns. One then cuts or shortens the old text and learns a critic for single turns [@murphy2025reinforcement, p. 158]. What the writer cannot see any more it has to remember, which is the subject of [chapter 62](../62-memory/index.qmd).
+
+We also paid by a program that knows the truth. The price of a call is one more thing that somebody has to choose, and with 0.90 we saw what a badly chosen number does. [Chapter 54](../54-hacking/index.qmd) is about rewards that ask for the wrong thing.
+
+How did these results come about? The length of the lessons, the step size and the number of rounds were chosen after pilot runs with writers 0 and 3, and they are the same for all programs. After that we wrote down seven predictions and ran everything once. Six held, among them all three for the mistakes. The seventh was the rise of the calls in short sums. @tbl-agents-breakdowns comes from a second run, made because we had written a wrong explanation into this chapter and then tested it.
+
+## Exercises
+
+1. A calculator that never fails costs 0.20. Up to which ability should a writer ask? And one that fails in 60 % of the calls?
+2. A writer is never right alone, and the tool fails in 60 % of the calls. How much are one, two and three calls worth at a price of 0.20?
+3. Fill in the three functions in `exercise.py` and run it
+4. A tool never fails to reply, but its result is wrong with probability $w$. The writer copies it. When should it ask?
+5. Somebody finds the replies of the tool after the run, by searching for text between angle brackets. How could a writer use this if the calculator's results are trusted and paid? Which test finds it?
+6. A writer was trained with a tool that never fails. In use, one call in four fails. What do you expect it to do after `<>`, and what would you change?
+7. Research question. Why does learning the tool's tokens slow the writer down? They pull the weights in a wrong direction, and they also take a share of the average in which the writer's own tokens count. Keep the tokens in the average but set their gain to 0, and compare three programs. Our differences between two trainings had a standard deviation of 0.029. Work out how many trainings you need before you start
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The border is $a = 1 - c/(1 - f)$. Without breakdowns it is $1 - 0.2 = 0.8$. With $f = 0.6$ it is $1 - 0.2/0.4 = 0.5$
+2. One call is worth $-0.2 + 0.4 = 0.2$, two $0.2 + 0.6 \times 0.2 = 0.32$, three $0.2 + 0.6 \times 0.32 = 0.392$
+3. One way to write them is
+
+```{.python filename="chapters/53-agents/solutions.py"}
+def worth_asking(able, price, fails):
+    return (1 - fails) * (1 - able) > price
+
+
+def who_wrote(text, question):
+    answer = re.sub(r"\?<\d*>", lambda call: "w" + "t" * (len(call[0]) - 1), text[len(question):], count=3)
+    return "q" * len(question) + re.sub(r"[^wt]", "w", answer)
+
+
+def credit_of_run(pay, wrote):
+    return [sum(pay[t:]) if w == "w" else 0 for t, w in enumerate(wrote)]
+```
+
+4. A call pays $1 - w - c$ on average and answering pays $a$, so it should ask if $1 - w - a > c$. A tool that is right less often than the writer is worth nothing at any price
+5. It writes `<123>` itself. The program takes this for a reply, believes it and may pay for it, and the writer has not even paid for a call. The test is a text with brackets that the writer made, for which the program must say that no call took place. Writing down the author at the time of writing avoids the problem
+6. It has never seen empty brackets, so its next token may be anything, for example a number that it makes up. Let the tool fail in the lessons and in the training, at least as often as in use
+7. There is no solution here
+:::

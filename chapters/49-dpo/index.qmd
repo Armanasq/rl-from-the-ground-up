@@ -1,0 +1,266 @@
+---
+description: "Rearrange the best policy of the last chapter until the reward disappears, train the writer on pairs directly, and find out what the loss does not tell it"
+---
+
+# Preferences without a reward model {#sec-dpo .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- derive DPO from the best policy with a penalty
+- compute the loss and its slope by hand
+- check a trained writer against the known best share of right answers
+- explain how the preferred answer can lose probability in the training
+- say what the loss leaves open, and what follows for the choice of the pairs
+:::
+
+You need the best policy of [chapter 48](../48-rlhf/index.qmd#sec-rlhf-exact) and the comparisons of [chapter 47](../47-preferences/index.qmd#sec-preferences-scores). The writer is the one of [chapter 46](../46-text/index.qmd).
+
+## Prefer this one {#sec-dpo-play}
+
+So far, the raters taught a judge, and the judge taught the writer. Let us leave out the judge. We show the writer a pair of answers and change its weights until it favours the preferred one.
+
+A tiny model knows three answers to the question whether 7 is an even number. Each has a share of one third at the start. The raters always prefer "No." to "Never!". Say what will happen to the share of "No.", and train.
+
+```{ojs}
+//| echo: false
+import {onePair, howSure} from "./dpo.js"
+onePair()
+```
+
+With a single weight the training makes "Yes." the most likely answer, the only wrong one, and the loss falls all the time. If each answer has a number of its own, "No." wins. We come back to the reason in @sec-dpo-falls. First we need the loss itself.
+
+## The reward disappears {#sec-dpo-derive}
+
+[Chapter 48](../48-rlhf/index.qmd#sec-rlhf-exact) showed that the best policy for the reward $r$ with the penalty $\beta$ is
+
+$$
+\pi^*(y) = \frac{1}{Z}\, \pi_{\text{ref}}(y)\, e^{r(y)/\beta} .
+$$
+
+We can read this equation the other way round. Which reward has $\pi^*$ as its best policy? Take logarithms and solve for $r$ [@rafailov2023direct, p. 4]:
+
+$$
+r(y) = \beta \ln \frac{\pi^*(y)}{\pi_{\text{ref}}(y)} + \beta \ln Z .
+$$ {#eq-dpo-reward}
+
+The term with $Z$ is a sum over all possible answers, and nobody can compute it for a language model. But raters compare two answers to the same question, and $Z$ is the same for both. In the model of Bradley and Terry only the difference of the scores counts:
+
+$$
+P(y_1 \succ y_2) = \sigma\bigl(r(y_1) - r(y_2)\bigr), \qquad
+r(y_1) - r(y_2) = \beta \ln \frac{\pi^*(y_1)}{\pi_{\text{ref}}(y_1)} - \beta \ln \frac{\pi^*(y_2)}{\pi_{\text{ref}}(y_2)} .
+$$
+
+$Z$ is gone. So we need no network for $r$. The writer's own probabilities, compared with those of the reference, play the role of the judge. Write $\pi$ for the writer in training and $g$ for the **gap**,
+
+$$
+g = \ln \frac{\pi(y_w)}{\pi_{\text{ref}}(y_w)} - \ln \frac{\pi(y_l)}{\pi_{\text{ref}}(y_l)} ,
+$$ {#eq-dpo-gap}
+
+where $y_w$ is the answer that won the comparison and $y_l$ the one that lost. The loss is the one of the judge in [chapter 47](../47-preferences/index.qmd#sec-preferences-judge), with $\beta g$ for the difference of the scores [@rafailov2023direct, p. 4]:
+
+$$
+L(\pi) = -\,\mathbb E \bigl[ \ln \sigma(\beta g) \bigr] .
+$$ {#eq-dpo-loss}
+
+This is **direct preference optimisation**, DPO.
+
+```{.python filename="chapters/49-dpo/scratch.py"}
+def dpo_loss(gap, beta):
+    """gap: ln(new probability / reference) of the preferred answer minus the same for the other one."""
+    return -F.logsigmoid(beta * gap)
+```
+
+As an example, let the reference give both answers with probability 0.2. The writer in training has 0.3 for the winner and 0.1 for the loser. The gap is $\ln 1.5 - \ln 0.5 = 1.099$. With $\beta = 1$ the loss is $-\ln \sigma(1.099) = -\ln 0.75 = 0.288$. At the start, when the writer equals the reference, the gap is always 0 and the loss is $\ln 2 = 0.693$.
+
+The slope shows what a pair does to the writer:
+
+$$
+-\nabla L = \mathbb E \bigl[ \beta\, \sigma(-\beta g)\, \bigl( \nabla \ln \pi(y_w) - \nabla \ln \pi(y_l) \bigr) \bigr] .
+$$ {#eq-dpo-slope}
+
+The winner is pushed up and the loser is pushed down with the same force $\beta\, \sigma(-\beta g)$. At the start this is $\beta/2$, in the example it is $0.25$, and it shrinks as the gap grows. A pair that the writer has understood is left alone.
+
+| gap $g$ | −2 | 0 | 1.099 | 3 | 6 |
+|---|---|---|---|---|---|
+| loss | 2.127 | 0.693 | 0.288 | 0.049 | 0.002 |
+| force | 0.881 | 0.500 | 0.250 | 0.047 | 0.002 |
+
+: Loss and force for one pair with $\beta = 1$ {#tbl-dpo-force}
+
+## The same solution by another way {#sec-dpo-list}
+
+If the derivation is right, DPO has to end at the policy that we computed in chapter 48. There we took the five answers of the pupils to 348 + 286, with 2 points for the right ones. Now we use no scores. We give the loss how often careful raters prefer each answer to each other one, and let gradient descent find the policy.
+
+```{.python filename="chapters/49-dpo/scratch.py"}
+    for _ in range(steps):
+        moved = numbers.log_softmax(0) - first
+        adam.zero_grad()
+        (share * loss(moved[:, None] - moved[None], beta)).sum().backward()
+        adam.step()
+        slower.step()
+```
+
+`moved` is the logarithm of new over old for each answer, so the table of differences holds the gap of every pair. `share` says how frequent each pair with this outcome is.
+
+| answer to 348 + 286 | reference | $\beta = 1$, formula | $\beta = 1$, DPO | $\beta = 0.5$, formula | $\beta = 0.5$, DPO |
+|---|---|---|---|---|---|
+| `524.` | 50 % | 14.06 % | 14.06 % | 2.23 % | 2.23 % |
+| `634.` | 15 % | 31.17 % | 31.17 % | 36.50 % | 36.50 % |
+| `500,620,634.` | 15 % | 31.17 % | 31.17 % | 36.50 % | 36.50 % |
+| `524,634.` | 10 % | 20.78 % | 20.78 % | 24.33 % | 24.33 % |
+| `634,524.` | 10 % | 2.81 % | 2.81 % | 0.45 % | 0.45 % |
+
+: The best policy from the scores and from the pairs {#tbl-dpo-list}
+
+They agree. It makes no difference which pairs are asked about more often, as long as the pairs link all answers. This changes when the model cannot fit all pairs at once or when an answer is never compared, as we will see.
+
+## The real writer {#sec-dpo-writer}
+
+For the writer the probability of an answer is the product over its tokens. Each step takes 128 pairs, each pair needs two answers, and the reference has to be asked only once at the beginning.
+
+```{.python filename="chapters/49-dpo/scratch.py"}
+        rows = torch.randint(len(better), (batch,), device=better.device, generator=draw)
+        new = log_prob(writer, torch.cat([better[rows], worse[rows]])).view(2, -1)
+        adam.zero_grad()
+        loss(new[0] - new[1] - first[rows], beta).mean().backward()
+```
+
+There is no critic, no judge, no loop that writes answers, and no choice of a clip.
+
+This time we know the best policy without a judge. The raters give 2 points for a right answer and 0 for a wrong one. So if the reference is right in a share $P$ of its answers to a question, the best share is $P e^{2/\beta} / (P e^{2/\beta} + 1 - P)$, and the best value of the goal, score minus $\beta$ times distance, is $\beta \ln (P e^{2/\beta} + 1 - P)$.
+
+Five writers were trained for 1200 steps with 30 000 pairs of their own answers. The judges of chapter 48 had been trained with as many pairs, so we can compare with PPO. Both are now measured with the raters' points.
+
+| | right, $\beta = 1$ | 0.3 | 0.1 | goal, $\beta = 1$ | 0.3 | 0.1 |
+|---|---|---|---|---|---|---|
+| before | 59 % | 59 % | 59 % | 1.19 | 1.19 | 1.19 |
+| best policy | 89 % | 99.9 % | 100 % | 1.51 | 1.82 | 1.94 |
+| PPO, [chapter 48](../48-rlhf/index.qmd) | 82 % | 97 % | 99.5 % | 1.43 | 1.69 | 1.88 |
+| DPO, pairs collected once | 84 % | 60 % | 21 % | 0.30 | −1.43 | −1.63 |
+
+: Averages over five writers and 2000 new sums {#tbl-dpo-result}
+
+With $\beta = 0.1$ DPO makes the writer worse than it was. After the training the five writers are right in 1 to 33 % of the sums. The answer of one of them to 437 + 436 is `873,883.`, which has the right number first and then goes on. The reference uses five forms of answers, and before the training less than 1 % of the answers had another one. We call these answers strange. Now they are 81 %. With $\beta = 1$ more answers are right than before. But the distance is 1.39, five times that of the best policy, and the goal has fallen from 1.19 to 0.30.
+
+Is the program wrong? The loss says no. On pairs that were not used in the training it falls from 0.693 to 0.546. Nearly half of these pairs have two right or two wrong answers, and there the raters toss a coin, so not even the best policy could come below 0.521. The writer has learned most of what the raters like. What it writes has become something else.
+
+## The preferred answer falls {#sec-dpo-falls}
+
+{{< video media/pairs.mp4 title="Each point is a pair of a right and a wrong answer that was not used in the training, β = 0.1. Above the dashed line the right answer has gained on the wrong one. In the shaded part it has lost probability all the same" >}}
+
+The film shows pairs of a right and a wrong answer during the training. The right side is explained in the next section. On the left, most points end above the dashed line, as the loss demands. But the cloud moves down as well. On average over the five writers, the logarithm of the probability of a preferred right answer has fallen by 7.5. Under the best policy every right answer would become more likely, by the factor $1/P$ when $\beta$ is small.
+
+Look at @eq-dpo-gap again. The loss sees only the difference. If both answers become less likely and the loser falls faster, the loss is content. The probability that both have lost must go to other answers, and the loss does not say to which.
+
+This is what happened in the tiny model at the beginning. It gives the numbers $\theta$, $2\theta$ and $0$ to "No.", "Never!" and "Yes.", and the shares are their softmax. Raising "No." means a larger $\theta$, lowering "Never!" means a smaller one, and the second pull is twice as strong. So $\theta$ falls. At $\theta = -1$ the gap is 1 and the loss has gone down to 0.313, but the shares are 24.5 %, 9.0 % and 66.5 %.
+
+A large network shares its weights among all answers. Two answers that are alike pull on the same weights in opposite directions, and what remains is a push that nobody has planned. The example comes from a study where language models that were trained to prefer "No" to "Never" became more likely to say "Yes" [@razin2025unintentional, p. 2]. The same authors trained a model to refuse dangerous requests. The share of refusals fell from 74.4 to 33.4 % [@razin2025unintentional, p. 2]. Another study found the effect in calculations, where the two texts differ in a single digit and the tokens after it lose probability [@pal2024smaug, p. 2].
+
+For the list of five answers, none of this could happen. Every answer had a number of its own and all had been compared. The guarantee of the derivation holds for the exact minimum of the loss over all policies and all pairs. A trained network with a finite list of pairs is somewhere else.
+
+## Ask again {#sec-dpo-again}
+
+The answers that grew had hardly ever been shown to a rater. In the language of [chapter 41](../41-offline/index.qmd#sec-offline-table) they are actions that are missing in the log. If this is the cause, there is a test. Collect 5000 pairs, train for 200 steps, let the writer as it is now write the next 5000 pairs, and so on. Each round trains on all pairs so far, and the reference is always the writer from before the first round. After six rounds, it has cost the same number of comparisons and the same number of steps.
+
+```{.python filename="chapters/49-dpo/scratch.py"}
+    for now in range(rounds):
+        for pairs, new in zip((better, worse), compare(writer)):
+            pairs.append(new)
+        train(writer, torch.cat(better), torch.cat(worse), beta, steps, seed=now, reference=reference, **how)
+```
+
+Now 98.6 % of the answers are right with $\beta = 0.1$, and the goal is 1.84. For $\beta = 1$ and 0.3 the goal is 1.39 and 1.68, with 81 and 95 % right answers. This is between 63 and 86 % of the possible gain, and at most 0.04 below PPO. The strange answers have gone, to 1.5 % and less.
+
+The curves in @fig-dpo-training show how it works. In the first round everything goes wrong as before. After 200 steps between 20 and 51 % of the answers are right, and more than half have a strange form. But then the raters see these answers. They are wrong, they lose against the right ones, and in the second round they begin to disappear.
+
+![Training with β = 0.1, five writers each. Left: right answers. Middle: strange answers, with none of the five forms that the reference uses. Right: how the probability of preferred right answers in new pairs has changed.](figures/training.svg){#fig-dpo-training}
+
+![Right answers against the distance to the reference. Large marks are averages of five writers, the numbers next to them are β. The grey line is the best policy for all values of β.](figures/distance.svg){#fig-dpo-distance}
+
+In @fig-dpo-distance PPO and DPO in rounds lie near the line of what is possible. With the pairs collected once the writers move far and get little for it.
+
+DPO in rounds is not perfect either. With $\beta = 0.1$ its distance is 1.35, and 0.61 would be enough. PPO has 1.14. Nearly all answers are right, so most of the additional distance must come from favouring some right answers over others, although the raters do not care about the form.
+
+## How sure can one be? {#sec-dpo-sure}
+
+There is a second way in which DPO goes too far, and it needs only two answers. Raters prefer A to B in 75 % of the cases. The loss is smallest when $\sigma(\beta g) = 0.75$, so the gap ends at $\ln 3 / \beta$. Now let A win every time. Then the loss falls for ever, and the gap grows without end, whatever $\beta$ is [@azar2023general, p. 4].
+
+```{ojs}
+//| echo: false
+howSure()
+```
+
+With real data this is common. A pair of texts is usually compared once, and then one of them has won in 100 % of the cases.
+
+**IPO** replaces the logarithm by a square. Its loss is $\bigl(g - \tfrac{1}{2\beta}\bigr)^2$, so every pair has a finite aim [@azar2023general, p. 7].
+
+```{.python filename="chapters/49-dpo/scratch.py"}
+def ipo_loss(gap, beta):
+    return (gap - 1 / (2 * beta)).square()
+```
+
+If A wins with the frequency $q$, the best gap is $(2q - 1) / (2\beta)$. For a pair that is always won and $\beta = 1$ this is 0.5, and A ends at 62.2 %. The price is that the gap no longer grows with the certainty in the way that Bradley and Terry's model wants, so IPO does not find the best policy of chapter 48. It solves another problem, in which the reward of an answer is how often it wins [@azar2023general, p. 5].
+
+We also trained the five writers with IPO, $\beta = 0.1$ and the pairs collected once. They ended between 59 and 85 % right answers, where DPO had 1 to 33 %. But 33 % of the answers still had a strange form. The finite aim limits the damage and leaves its cause. The same $\beta$ does not mean the same strength in both losses, so this is no fair race between them.
+
+## Is this reinforcement learning? {#sec-dpo-online}
+
+Not in the sense of this book. The writer never acts during the training. Nothing it writes is judged, and no credit is given. DPO is supervised learning on a fixed list of comparisons. It has the goal of chapter 48 without its loop, and it inherits the difficulties of learning from recordings. As soon as the pairs are collected again and again, the loop is back, now with raters in it.
+
+| | PPO with a judge | DPO, pairs collected once | DPO in rounds |
+|---|---|---|---|
+| networks | 4 | the writer, the reference at the start | the writer, the reference in all rounds |
+| writes during the training | yes | no | between rounds |
+| raters are asked | before | before | during the training |
+| new answers are checked by | the judge | nobody | raters |
+| can go wrong by | mistakes of the judge | answers nobody compared | too few rounds |
+
+: Three ways to use 30 000 comparisons {#tbl-dpo-ways}
+
+The original paper samples the pairs from the reference and trains once [@rafailov2023direct, p. 5]. In its experiments with film reviews, DPO got more reward than PPO at every distance [@rafailov2023direct, p. 7]. A later comparison came to the opposite result, with PPO ahead on dialogue and programming tasks [@xu2024dpo, p. 1]. Its authors describe the weakness that we have measured. DPO may favour answers that are missing in the data [@xu2024dpo, p. 4]. Our result belongs to a small model and one task, and we tuned neither method.
+
+Many variants change the loss. DPOP adds a cost when the preferred answer falls below the reference [@pal2024smaug, p. 2]. KTO needs no pairs, only the information whether an answer was good [@ethayarajh2024kto, p. 1]. None of them can tell the writer about answers that nobody looked at.
+
+In [chapter 50](../50-verifiable/index.qmd) the raters are replaced by a program that checks the answers, and then asking again costs nothing.
+
+## Exercises
+
+1. The reference gives the preferred answer with probability 0.4 and the other with 0.1. The writer in training has 0.5 and 0.05. Compute the gap, the loss and the force for $\beta = 0.5$
+2. Fill in the three functions in `exercise.py` and run it
+3. A policy $q$ and a reference $p$ are given. Show that there is a reward for which $q$ is the best policy, and that adding a constant to it changes nothing
+4. In the tiny model give the numbers $\theta$, $-\theta$ and $0$ to the three answers. What does the training do to "No." now, and why?
+5. The reference gives A, B and C with 0.5, 0.3 and 0.2. Raters give them 2, 1 and 0 points. By which factor does each probability change under the best policy with $\beta = 1$? With 3, 2 and 0 points, does B rise or fall?
+6. Raters compare every pair of texts only once and always prefer the better one. Which value of $\beta$ prevents that the gap grows for ever with DPO?
+7. In @tbl-dpo-result DPO with $\beta = 1$ and pairs collected once has more right answers than before and a lower goal. How can both be true?
+8. Research question. How often do we have to ask? Keep 30 000 pairs and 1200 steps and vary the number of rounds. Is there a number after which nothing improves? Say before the first run which difference you could detect with five writers, and measure on new sums
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The gap is $\ln 1.25 - \ln 0.5 = \ln 2.5 = 0.916$. The loss is $\ln(1 + 2.5^{-0.5}) = 0.490$, the force $0.5 / (1 + 2.5^{0.5}) = 0.194$
+2. One way to write them is
+
+```{.python filename="chapters/49-dpo/solutions.py"}
+def pair_loss(new_w, new_l, first_w, first_l, beta):
+    x = beta * (sum(new_w) - sum(first_w) - sum(new_l) + sum(first_l))
+    return log1p(exp(-x)) if x > 0 else log1p(exp(x)) - x           # -ln sigmoid(x) without overflow
+
+
+def pair_force(gap, beta):
+    x = beta * gap
+    return beta / (1 + exp(x)) if x < 0 else beta * exp(-x) / (1 + exp(-x))
+
+
+def hidden_scores(p, q, beta):
+    moved = [log(b / a) for a, b in zip(p, q)]
+    return [beta * (m - moved[0]) for m in moved]
+```
+
+3. Take $r = \beta \ln (q/p)$. Then $p\, e^{r/\beta} = q$, and $Z = 1$. A constant $c$ multiplies every weight by $e^{c/\beta}$, and the division by $Z$ removes it
+4. Raising "No." and lowering "Never!" now both mean a larger $\theta$. "No." rises, "Never!" falls, and "Yes." loses too
+5. The weights are $0.5 e^2 = 3.695$, $0.3 e = 0.815$ and 0.2, so $Z = 4.710$. The factors are $e^2 / Z = 1.57$, $e / Z = 0.58$ and $1 / Z = 0.21$. B falls although raters prefer it to C, because A gains more. With 3, 2 and 0 points $Z = 10.04 + 2.22 + 0.2 = 12.46$, and the factor of B is $e^2 / 12.46 = 0.59$, so B falls again
+6. None. $\beta$ changes the speed, and $-\ln \sigma(\beta g)$ has no minimum for any $\beta > 0$. One needs another loss, such as IPO, or an early end
+7. The goal subtracts the distance. The right answers have grown, and so have answers that the reference hardly ever gives. They are expensive
+8. There is no solution here
+:::

@@ -1,0 +1,20 @@
+shao2024deepseekmath	grpo-2024	15	The policy model only has a single update following each exploration stage	DeepSeekMath made one step for each round
+ahmadian2024back	rloo-2024	6	considers each y(i) individually and uses the remaining k − 1 samples to create an unbiased estimate	The baseline of an answer is the average reward of the other answers
+ahmadian2024back	rloo-2024	4	is consistently outperforming PPO by 3.2% to 20.3%	A simpler policy gradient did better than PPO in their study
+ahmadian2024back	rloo-2024	8	the loss is actually clipped on average < 5% of the time per batch	The clip hardly ever acted in their study
+ahmadian2024back	rloo-2024	9	If anything the removal of clipping gives a slight boost in performance	Clip and ratio were of no use there
+ahmadian2024back	rloo-2024	26	For all algorithms, we take 2 gradient steps for each batch	Two steps for each round in their study
+liu2025understanding	dr-grpo-2025	6	longer responses are penalized less due to their larger	The length bias, wrong answers
+liu2025understanding	dr-grpo-2025	6	this bias results in greater gradient updates for shorter responses, leading the policy to favor brevity in correct answers	The length bias, right answers
+liu2025understanding	dr-grpo-2025	6	those that are too easy or too hard, with the outcome rewards being almost all 1 or 0	The scatter gives easy and hard questions more weight
+liu2025understanding	dr-grpo-2025	14	a scaling factor, which can be subsumed into the learning rate without affecting the RL dynamics	Dr. GRPO and RLOO differ in the step size only
+liu2025understanding	dr-grpo-2025	15	Dr. GRPO consistently demonstrates statistically significant improvements	The claim from three runs
+yu2025dapo	dapo-2025	4	The upper bounds of the increased probabilities	The example with 0.01 and 0.9
+yu2025dapo	dapo-2025	5	we keep sampling until the batch is fully filled with samples whose accuracy is neither 0 nor 1	Dynamic sampling
+yu2025dapo	dapo-2025	7	a length-aware penalty mechanism designed to shape the reward for truncated samples	Penalty for very long answers
+yu2025dapo	dapo-2025	8	which effectively balance the trade-off between exploration and exploitation	Clip range 0.2 below and 0.28 above
+yu2025dapo	dapo-2025	9	For token-level loss, although it brings less performance improvement	The table of the parts, one number for each
+zheng2025group	gspo-2025	2	it fails to perform the intended distribution-correction role. Instead, it introduces high-variance noise	The criticism of the ratio of a single token
+zheng2025group	gspo-2025	3	the likelihood changes of a few tokens can result in dramatic fluctuations	Why GSPO takes the geometric mean and not the product
+zheng2025group	gspo-2025	4	we set the left and right clipping ranges in Equation (5) to 3e-4 and 4e-4	The clip range of GSPO
+liu2025understanding	dr-grpo-2025	7	GRPO tends to continually generate longer responses even when the reward improvement slows down	Answers became longer with GRPO in their study

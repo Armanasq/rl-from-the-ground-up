@@ -1,0 +1,329 @@
+---
+description: "A small language model that does sums, seen as a policy that chooses one character after the other"
+---
+
+# Writing as a sequence of decisions {#sec-text .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- describe a language model with the words of reinforcement learning
+- compute the probability of a whole answer from the probabilities of its parts
+- say what attention does, with numbers, and write a small transformer
+- train a model to copy texts and tell from its loss how good the copy is
+- explain why a perfect copy still gives wrong answers
+:::
+
+You need policies from [chapter 20](../20-policies/index.qmd), networks from [chapter 14](../14-networks/index.qmd) and learning by copying from [chapter 39](../39-imitation/index.qmd). Attention comes from [chapter 44](../44-sequences/index.qmd#sec-sequences-attention), where it reads the runs of a robot. It is explained here once more with words, so you can go on without that chapter.
+
+## A machine that has seen homework {#sec-text-play}
+
+A school has collected 400 000 pieces of homework. Each is a sum with its answer, such as `348+286=634.`, and a full stop ends it. Many pupils forget to carry. They write 524, because 8 + 6 leaves a 4 and 4 + 8 leaves a 2, and what should have been carried is lost.
+
+A small network has read the homework, and nothing else. It knows no arithmetic beyond that. It looks at a text and says how probable each next character is. Take a few steps yourself, then let it finish some answers. How often is it right?
+
+```{ojs}
+//| echo: false
+import {brain, writeAlong, lookBack, manyAnswers} from "./text.js"
+model = FileAttachment("data/writer.json").json().then(brain)
+measured = FileAttachment("data/text.json").json()
+writeAlong(model)
+```
+
+The network runs in your browser. We call it the writer. It is a **language model**, a program that gives the probabilities of the next piece of a text. This chapter builds it, and the eight chapters after it improve it.
+
+We made the homework ourselves, so we know exactly how the pupils behave. For every sum a pupil does one of five things.
+
+| answer to 348 + 286 | what the pupil does | share | |
+|---|---|---|---|
+| `524.` | forgets every carry | 50 % | wrong |
+| `634.` | adds correctly | 15 % | right |
+| `500,620,634.` | adds the hundreds, then the tens, then the ones | 15 % | right |
+| `524,634.` | makes the mistake and corrects it | 10 % | right |
+| `634,524.` | is right and changes to the mistake | 10 % | wrong |
+
+: The last number of an answer counts {#tbl-text-pupils}
+
+If a sum has nothing to carry, the forgetful pupils are right too. For two random three-digit numbers, neither the ones nor the tens need a carry in $0.55^2 = 30.25$ % of the cases. So the pupils are right in $0.4 + 0.6 \times 0.3025 = 58.15$ % of these sums.
+
+## A text is a run {#sec-text-run}
+
+The writer makes one decision after the other, and each decision changes what it sees next. That is the situation of the robot in the flat.
+
+| the robot | the writer |
+|---|---|
+| state | the text so far, question included |
+| action | the next character |
+| policy | the probabilities of the next character |
+| the world answers | the character is added to the text |
+| terminated | the full stop |
+| reward | 1 at the end if the answer is right, otherwise 0 |
+
+: The words of [chapter 05](../05-decisions/index.qmd) for a text {#tbl-text-words}
+
+This is a Markov decision process, because the state holds the whole text and nothing is forgotten [@murphy2025reinforcement, p. 151]. It is unusual in two ways. The world has no luck of its own, since the chosen character always appears. And there are very many states. With 17 possible characters, there are $17^3 = 4913$ answers of three characters alone. Almost none of them is ever visited.
+
+A run is a whole answer. Its probability is the product of the probabilities of its characters:
+
+$$
+\pi(a_1 a_2 \dots a_T \mid s) = \pi(a_1 \mid s)\; \pi(a_2 \mid s, a_1) \cdots \pi(a_T \mid s, a_1, \dots, a_{T-1}) .
+$$ {#eq-text-product}
+
+Here $s$ is the question and $a_1$ to $a_T$ are the characters, the full stop included. In the pupils' answers to 348 + 286 the first character is 5 in $0.5 + 0.15 + 0.1 = 0.75$ of the cases. After the 5 comes a 2 in $0.6 / 0.75 = 0.8$. After `524` the answer ends in $0.5 / 0.6 = 0.833$. The product $0.75 \times 0.8 \times 0.833$ is 0.5, as it should be.
+
+![The pupils' answers as a tree. Steps without a choice are drawn together. The number at an arrow is the probability of this step, and the number on the right is the product along the way. Blue answers are right.](figures/tree.svg){#fig-text-tree}
+
+Products of many small numbers are awkward for a computer, so we add logarithms. The logarithm of the probability of an answer is the sum of the logarithms of its steps. This sum will appear in every method of the coming chapters.
+
+## Characters as numbers {#sec-text-tokens}
+
+A network needs numbers. We list the characters that may occur and replace each by its place in the list. The pieces of a text that get a number are called **tokens**. Here a token is a single character.
+
+```{.python filename="chapters/46-text/scratch.py"}
+TOKENS = "0123456789+=,.?<> "                             # ? < > are never used here; later chapters need them
+EQUALS, END, PAD = TOKENS.index("="), TOKENS.index("."), TOKENS.index(" ")
+WIDTH = 40                                                # the longest text, problem included
+
+
+def encode(texts, width=WIDTH):
+    """One row of token numbers for each text, filled up with PAD."""
+    return torch.tensor([[TOKENS.index(c) for c in text.ljust(width)] for text in texts])
+```
+
+The space only fills up short texts, so that many of them fit into one table. The writer cannot choose it.
+
+Models for ordinary language use longer pieces, because texts get shorter this way. A common method starts with single characters and joins the most frequent pair of neighbours to a new token, again and again [@sennrich2016neural, p. 3]. Frequent words end up as one token and rare words as several. For the ideas of this chapter it makes no difference.
+
+## Looking back at the right places {#sec-text-attention}
+
+After `348+286=` the writer needs the 3 and the 2 to find the first digit. For the next digit it needs the 4 and the 8. The right places depend on the question and on what has been written. **Attention** lets every place in the text collect numbers from other places, and learn which ones [@vaswani2017attention, p. 4].
+
+Every place makes three short lists of numbers from what it knows. The **key** says what the place has to offer, the **value** is what it hands over, and the **query** says what the place is looking for. A query fits a key if their product is large.
+
+Take the text `4+6`. We choose the numbers by hand. The first number of a key says "I am a digit", the second says "I am not the first character".
+
+| place | key | value | fit with the query (2, 0) | divided by $\sqrt{2}$ | share |
+|---|---|---|---|---|---|
+| `4` | (1, 0) | 4 | 2 | 1.414 | 0.446 |
+| `+` | (0, 1) | 0 | 0 | 0 | 0.108 |
+| `6` | (1, 1) | 6 | 2 | 1.414 | 0.446 |
+
+: The last place asks for digits {#tbl-text-attention}
+
+The query (2, 0) of the last place asks for digits. Its fit with a key is the sum of products, for example $2 \times 1 + 0 \times 1 = 2$. The fits are divided by the square root of the length of the lists, because sums of many products get large and a softmax of large numbers has almost no gradient [@vaswani2017attention, p. 4]. A softmax turns them into shares. The place collects $0.446 \times 4 + 0.108 \times 0 + 0.446 \times 6 = 4.46$. A larger query, say (20, 0), would leave almost nothing for the plus sign.
+
+```{.python filename="chapters/46-text/scratch.py"}
+def attention(q, k, v, past=0):
+    """Each place looks at itself and at the places before it. The first two sizes are free, then places, then numbers."""
+    fit = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
+    later = torch.ones(fit.shape[-2:], dtype=torch.bool, device=q.device).triu(past + 1)
+    weights = fit.masked_fill(later, -math.inf).softmax(-1)
+    return weights @ v
+```
+
+There is one rule. No place may look at later places. When the writer learns, it reads complete texts, and the next character stands right there. The two lines with `later` set the fit of these places to minus infinity, so their share is 0. @sec-text-leak shows what happens without them.
+
+Nobody chooses keys, values and queries in the real network. They are linear functions with learned weights. Four sets of them work side by side, called **heads**, so that a place can look for four things at once. Find out where the writer looks when it has to write the first digit of the answer, and where for the second.
+
+```{ojs}
+//| echo: false
+lookBack(model)
+```
+
+In place 8, on the equals sign, the first three heads of block 1 look at the two hundreds, 3 and 2. One place further they look at the two tens. Nobody told the network that these digits belong together. Not every head has such a clear task, and a picture of where a head looks does not prove what the network does with it.
+
+## The whole network {#sec-text-network}
+
+A **transformer** is a stack of equal blocks [@vaswani2017attention, p. 3]. In every block the places first exchange numbers by attention. Then each place computes alone, with a small network of two layers.
+
+```{mermaid}
+%%| fig-cap: "The writer. The dotted arrows are the only way from one place to another, and they lead from earlier places to later ones."
+flowchart TB
+  E["earlier places"] -.-> A
+  T["numbers of the token + numbers of its place"] --> A["attention, 4 heads"]
+  A --> P["add to the old numbers"]
+  T --> P
+  P --> M["two layers, each place alone"]
+  M --> Q["add to the old numbers"]
+  P --> Q
+  Q --> B["two more such blocks"]
+  B --> O["17 numbers, one for each token"]
+```
+
+```{.python filename="chapters/46-text/scratch.py"}
+        seen = attention(q, k, v, past)
+        x = x + self.mix(seen.transpose(1, 2).reshape(rows, places, size))
+        return x + self.down(F.relu(self.up(self.norm2(x))))
+```
+
+Each step adds something to the numbers of a place and keeps the old ones. The gradient then has a direct way through all blocks. Before each step the numbers of a place are shifted and scaled to mean 0 and spread 1, which `LayerNorm` does. The attention alone would not notice the order of the characters, so each place gets 96 learned numbers for its position.
+
+Our writer has 3 blocks and 342 929 weights. We checked a block against the ready-made one in PyTorch, with the same weights in both. The results agree to six digits.
+
+For each place, the network gives 17 numbers, one for each token. A softmax makes probabilities of them, as in [chapter 20](../20-policies/index.qmd). The numbers for a place are the policy in the state that ends there. One pass through the network therefore gives the policy in all states of a run.
+
+```{.python filename="chapters/46-text/scratch.py"}
+def own(ids):
+    """True where the writer chose the token itself: after the = up to the full stop."""
+    after = (ids == EQUALS).cumsum(1) - (ids == EQUALS).int() > 0
+    return after & (ids != PAD)
+
+
+def log_probs(model, ids):
+    """For each token but the first, the logarithm of the probability with which the writer chooses it. 0 where it had no choice."""
+    chosen = ids[:, 1:].where(own(ids)[:, 1:], PAD)
+    return -F.cross_entropy(model(ids[:, :-1]).transpose(1, 2), chosen, ignore_index=PAD, reduction="none")
+```
+
+`own` separates actions from the question. The question was not written by the policy, so it does not count. The shift by one place in the last line is easy to get wrong. The numbers at place $t$ belong to the token at place $t+1$.
+
+Writing goes token by token. The keys and values of earlier places do not change any more, because no place looks ahead. The writer keeps them in a list, the **cache**, and computes only the new place. In the test both ways gave the same numbers up to rounding.
+
+## Learning to copy {#sec-text-copying}
+
+The first training is supervised. For every place in the homework we know which token the pupil wrote. The loss is minus the logarithm of the probability that the writer gave to it:
+
+$$
+L = -\frac{1}{N} \sum_{\text{own tokens}} \ln \pi(a_t \mid s_t) ,
+$$ {#eq-text-loss}
+
+where $N$ is the number of these tokens. The pupils are the experts and their tokens the actions to be copied, so this is the behavioural cloning of [chapter 39](../39-imitation/index.qmd). Training a language model on collected texts is the same thing on a larger scale [@murphy2025reinforcement, p. 147].
+
+```{.python filename="chapters/46-text/scratch.py"}
+def copy_loss(model, ids):
+    """Minus the logarithm of the probability of the pupils' tokens, averaged over the tokens."""
+    return -log_probs(model, ids).sum() / own(ids).sum()
+```
+
+{{< video media/copying.mp4 title="Nine sums that are not in the homework, written after more and more training. Grey answers are none that a pupil would give, orange ones are the pupils' mistakes, blue ones are right. Right: the loss, which falls towards the dashed line and stays a little above it" >}}
+
+At first the writer knows nothing. Each of 17 tokens is about equally probable, and the loss is close to $\ln 17 = 2.83$. How far can it fall? It cannot reach 0, since nobody can know which of the five answers a pupil will choose. The lowest possible loss follows from a small calculation.
+
+Suppose the pupils give answer $i$ with probability $p_i$ and the writer with $q_i$. The average loss per answer is $-\sum_i p_i \ln q_i$. Compare it with the loss of a writer that has exactly the pupils' probabilities. The difference is
+
+$$
+D = \sum_i p_i \ln \frac{p_i}{q_i} \;\ge\; \sum_i p_i \Bigl(1 - \frac{q_i}{p_i}\Bigr) = \sum_i p_i - \sum_i q_i \ge 0 .
+$$ {#eq-text-distance}
+
+The first step uses $\ln x \ge 1 - \tfrac{1}{x}$, which is an equality only for $x = 1$. So no writer has a smaller loss than the exact copy, and only the exact copy reaches it. $D$ is called the **KL divergence** from the pupils to the writer. We call it their distance, though it changes if the two are exchanged. The lowest loss itself, $-\sum_i p_i \ln p_i$, is the **entropy** of the pupils and measures how unpredictable they are.
+
+For 348 + 286 the entropy is $-(0.5 \ln 0.5 + 0.3 \ln 0.15 + 0.2 \ln 0.1) = 1.376$. For three-digit sums the average is 1.23 per answer, or 0.180 per token. The dashed line in the film is the same average for the whole homework, which also has shorter and longer numbers. After 4000 steps, about a minute on a graphics card, the loss of the first writer on new three-digit sums lies 0.01 per answer above the lowest possible one.
+
+## How good is the copy? {#sec-text-copy}
+
+A tenth of all sums was kept out of the homework. A table with one entry for each text could say nothing about them. The writer is as close to the pupils there as on the sums of the homework, 0.013 both times. It has learned a rule, the way the features of [chapter 13](../13-features/index.qmd) carry over from one place to another.
+
+We trained five writers. They differ in the random numbers of the start and in their homework.
+
+| right answers | pupils | five writers | average |
+|---|---|---|---|
+| two digits | 73.6 % | 73.5 to 75.0 % | 74.1 % |
+| three digits | 58.2 % | 59.6 to 60.1 % | 59.9 % |
+| four digits | 50.2 % | 4.0, 43.8, 43.4, 43.0 and 3.5 % | 28 % |
+| five digits | not in the homework | 0 % | 0 % |
+
+: Every writer answered 10 000 sums that are not in the homework (2000 with five digits) {#tbl-text-five}
+
+![Five trainings. Left: distance to the pupils for three-digit sums. Middle and right: share of right answers for three and for four digits.](figures/copying.svg){#fig-text-copying}
+
+With three digits the five writers are almost identical, and they are as wrong as their teachers. This is not a lack of practice. From step 3000 to step 4000 the share of right answers changed by less than 1 point in four trainings and fell by 2.8 points in the fifth. The author had expected less than 2 points in all of them. The curves settle near 60 %, because there is nothing better to copy. Of every 1000 answers, 996 to 999 are answers that a pupil could give, so the writers nearly always add without a slip. They write `524` because the pupils write `524`.
+
+They are not exact copies. All five are right a little more often than the pupils, by 1.6 points on average. The cause is the decision after the first number. A pupil who has forgotten the carries stops there in 83.3 % of the cases, and one who has the right number in 60 %. The writers stop in 81 % and 65 %. Both numbers have moved towards the average of 76.5 %, as if the writer were sometimes unsure whether its number is right. Both shifts happen to help.
+
+Four digits are rare in the homework, 3 % of it. Three of the five writers learned them well, two hardly at all, and @fig-text-copying shows no writer that stays in between. The settings were the same for all. A result from one training would have been a matter of luck, and the average of 28 % describes none of the five. Sums with five digits never occurred, and no writer got a single one right. Their places in the text are new, and the learned numbers for places do not carry over.
+
+## Temperature {#sec-text-temperature}
+
+The probabilities can be changed after the training. Divide the 17 numbers by a **temperature** $\tau$ before the softmax:
+
+$$
+\pi_\tau(a \mid s) = \frac{e^{z_a / \tau}}{\sum_b e^{z_b / \tau}} .
+$$ {#eq-text-temperature}
+
+For the numbers 2, 1 and 0 the probabilities are 0.665, 0.245 and 0.090. With $\tau = 0.5$ they become 0.867, 0.117 and 0.016, and with $\tau = 2$ they are 0.506, 0.307 and 0.186. A low temperature favours the favourite. At 0 the most probable token is always taken. In the code that writes an answer this is one step of the loop.
+
+```{.python filename="chapters/46-text/scratch.py"}
+        if temperature == 0:
+            new = logits.argmax(-1)
+        else:
+            new = torch.multinomial((logits / temperature).softmax(-1), 1, generator=generator)[:, 0]
+```
+
+The next part takes three-digit sums that were in nobody's homework. Does a low temperature give better answers?
+
+```{ojs}
+//| echo: false
+manyAnswers(model, measured)
+```
+
+No. The most frequent behaviour of the pupils is the mistake. At temperature 0 all other behaviours vanish, and the writer is right in 30 % of the sums, those without a carry. The most probable answer and the best answer are different things.
+
+| temperature | 0 | 0.5 | 1 | 1.25 | 1.5 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|---|---|
+| right answers | 30.4 % | 43.1 % | 59.4 % | 64.0 % | 63.6 % | 56.9 % | 22.2 % | 5.8 % |
+
+: Ten thousand sums for each temperature. The standard error is 0.5 points or less {#tbl-text-temperature}
+
+Above 1 the rare behaviours become more frequent, and here most of them are right. But slips become more frequent as well. At temperature 2, 21 % of the answers are none that a pupil would give. The author had expected fewer than 40 % right answers there, and thought of the arithmetic as more fragile than it is.
+
+This result belongs to our pupils. If the favourite behaviour is right, a low temperature helps.
+
+## A loss that is too good {#sec-text-leak}
+
+Take away the two lines that hide the later places, and train again. After 1500 steps the loss on three-digit sums is 0.0002 per token.
+
+A program without knowledge of the pupils would report a great success. We know that no writer can go below 0.180 on these sums. A loss below the entropy means that the network sees something it must not see. Here it simply reads the next character from the text. When it has to write, there is no next character yet, and it was right in 0 of 2000 sums. To 348 + 286 it answered with a row of digits such as `2662266626226662…` that never came to an end. Another training gives another row.
+
+In most problems nobody knows the lowest possible loss. But the test that found this mistake works everywhere. Change a token and look whether the predictions for earlier places move. They must not change at all.
+
+## What copying cannot do {#sec-text-reward}
+
+Give a reward of 1 for a right answer and 0 for a wrong one. The value of the writer's policy is then its share of right answers, 0.60 for three digits. A policy with value 1 exists, and the writer is close to it. It already knows a careful way to add. It only chooses it too seldom. Copying longer would not change that, because the loss asks for the pupils' shares and never for right answers.
+
+Large language models meet the same limit. Their training starts with collected texts and continues with answers written by people for this purpose. In a well-known example, the next steps were comparisons, in which people said which of two answers is better, and reinforcement learning with a reward learned from them [@ouyang2022training, p. 6]. For judging is often easier than writing [@murphy2025reinforcement, p. 147].
+
+The coming chapters follow this way with our writer. [Chapter 47](../47-preferences/index.qmd) learns a reward from comparisons, and [chapter 48](../48-rlhf/index.qmd) uses it. From [chapter 50](../50-verifiable/index.qmd) on, a program checks the answers.
+
+Our example is simpler than language in several ways. There are 18 tokens in place of many thousands, the exact shares of all answers are known, and a single number decides what is right. What we find about sums can suggest what to look for in larger models. It does not show that it happens there.
+
+## Exercises
+
+1. The numbers of three tokens are 3, 1 and 1. Compute the probabilities at temperature 1 and at temperature 0
+2. Write down the five answers of the pupils to 78 + 45 with their shares. What is the probability that the second character is a 1? If it is, how probable is a 3 after it?
+3. Fill in the two functions in `exercise.py` and run it
+4. In @tbl-text-attention, what does the last place collect with the query (0, 0)? And with (20, 0)?
+5. A colleague trains a writer on the same three-digit homework and reports a loss of 0.05 per token on new homework. What do you say?
+6. In another school 90 % of the pupils forget the carries, and the others are right. What share of right answers do you expect from a good copy at temperature 1 and at temperature 0, for three digits?
+7. In @tbl-text-five the average for four digits is 28 %. Why is this a poor summary, and what would you report?
+8. Research question. Which part of the luck decides whether a writer learns four digits, the weights at the start, the homework, or the order in which it is read? `pretrain.py` uses one seed for all three. Separate them, and decide before you start how many trainings you need
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $e^3 : e^1 : e^1$ is $7.389 : 1 : 1$, so 0.787, 0.107 and 0.107. At temperature 0 they are 1, 0 and 0
+2. `113.` 50 %, `123.` 15 %, `110,123.` 15 %, `113,123.` 10 % and `123,113.` 10 %. All start with a 1. The second character is a 1 in $0.5 + 0.15 + 0.1 = 0.75$, and then a 3 follows in $0.6 / 0.75 = 0.8$
+3. One way to write them is
+
+```{.python filename="chapters/46-text/solutions.py"}
+def next_token(numbers, temperature):
+    top = max(numbers)
+    if temperature == 0:
+        return [float(i == numbers.index(top)) for i in range(len(numbers))]
+    e = [exp((x - top) / temperature) for x in numbers]
+    return [x / sum(e) for x in e]
+
+
+def answer_probability(rows, tokens, first):
+    p = 1.0
+    for t in range(first, len(tokens)):
+        p *= rows[t - 1][tokens[t]]
+    return p
+```
+
+   Subtracting the largest number changes nothing in the result and keeps the exponentials from becoming too large
+4. With (0, 0) all fits are 0 and all shares are one third, which gives $10/3 = 3.33$. With (20, 0) the fits are 14.14, 0 and 14.14. The plus sign gets less than a millionth, and the result is 5.00
+5. It is below the lowest possible value of 0.180, so something is wrong. The network may see later tokens, the new homework may be scored with a wrong average, or the pupils are not the same. Test the first by changing a token
+6. At temperature 1 as often as the pupils, $0.1 + 0.9 \times 0.3025 = 37.2$ %. At temperature 0 in the sums without a carry, 30.25 %
+7. No writer is near it. There are two groups, around 4 % and around 43 %. Report all five numbers, or the two groups and how many belong to each
+8. There is no solution here. With five trainings, three against two says very little about a cause
+:::

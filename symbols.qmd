@@ -49,6 +49,14 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\pi(a \mid s, g)$ | a policy that is asked for a result $g$ | [44](chapters/44-sequences/index.qmd#sec-sequences-wish) |
 | $\rho_t$ | the ratio for a single move. Chapter 08 uses $\rho$ for the product over a run | [45](chapters/45-judging/index.qmd#sec-judging-weights) |
 | $D_t$ | the doubly robust estimate of the rest of a run | [45](chapters/45-judging/index.qmd#sec-judging-robust) |
+| $\pi(a_1 \dots a_T \mid s)$ | the probability of a whole answer, the product over its tokens | [46](chapters/46-text/index.qmd#sec-text-run) |
+| $\tau$ in chapter 46 | the temperature at which a writer draws its tokens | [46](chapters/46-text/index.qmd#sec-text-temperature) |
+| $i \succ j$, $u_i$, $w_{ij}$ | answer $i$ is preferred to $j$, the score of $i$, and how often $i$ was preferred to $j$ | [47](chapters/47-preferences/index.qmd#sec-preferences-scores) |
+| $\pi_{\text{ref}}$, $\beta$ in chapters 48 and 49 | the writer before the training, and the price of one unit of distance to it | [48](chapters/48-rlhf/index.qmd#sec-rlhf-leash) |
+| $y_w$, $y_l$, $g$ in chapter 49 | the preferred and the other answer of a pair, and the change of their log-probability ratio | [49](chapters/49-dpo/index.qmd#sec-dpo-derive) |
+| $P$, $P_n$ in chapter 50 | the share of right answers to a question, and the chance that one of $n$ answers is right | [50](chapters/50-verifiable/index.qmd#sec-verifiable-best) |
+| $a$, $c$, $f$ in chapter 53 | the chance to be right alone, the price of a call, and the chance that the tool fails | [53](chapters/53-agents/index.qmd#sec-agents-best) |
+| $c$, $q$ in chapter 54 | the leaked share of a test, and the true ability | [54](chapters/54-hacking/index.qmd#sec-hacking-number) |
 
 ## Learning {.unnumbered}
 
@@ -82,6 +90,8 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\tau$ in chapter 38 | how strictly plans are weighed by their promise | [38](chapters/38-latent-planning/index.qmd#sec-latent-weigh) |
 | $\tau$ in chapter 43 | the weight with which values above an expectile pull | [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-expectile) |
 | $b$ in chapter 43 | how strongly a weighted copy prefers good actions | [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-weights) |
+| $D$, $W$, $B$ in chapter 51 | three parts of the noise of a slope, between questions, within a question, and the price of the baseline | [51](chapters/51-grpo/index.qmd#sec-grpo-noise) |
+| $G$ in chapter 51 | the number of answers in a group | [51](chapters/51-grpo/index.qmd#sec-grpo-baseline) |
 
 ## Mathematics {.unnumbered}
 
@@ -93,6 +103,7 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $W(F, G)$ | the distance of two distributions, the area between their curves | [18](chapters/18-distributions/index.qmd#sec-distributions-distance) |
 | $\mathbf F$ | the Fisher information matrix, the second derivatives of the KL divergence at a step of 0 | [25](chapters/25-trust/index.qmd#eq-trust-bowl) |
 | $\Phi(x)$ | the share of a normal distribution with mean 0 and spread 1 below $x$ | [31](chapters/31-efficient/index.qmd#sec-efficient-networks) |
+| $\sigma(x)$ | the logistic function $1/(1+e^{-x})$. Without an argument $\sigma$ is a standard deviation | [47](chapters/47-preferences/index.qmd#sec-preferences-scores) |
 
 ## Terms {.unnumbered}
 
@@ -119,6 +130,9 @@ advantage
 
 agent
 :   whatever chooses the actions. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+agent (language model)
+:   a model that acts through tools and reads what comes back. Chapter [53](chapters/53-agents/index.qmd#sec-agents-play)
 
 aleatoric and epistemic uncertainty
 :   luck that stays however much is known, and ignorance that more data remove. Chapter [35](chapters/35-ensembles/index.qmd#sec-ensembles-kinds)
@@ -152,6 +166,9 @@ Bellman equation
 
 Bellman optimality equation
 :   the same with the best action in place of the average. Chapter [07](chapters/07-solving/index.qmd#sec-optimality)
+
+best of n
+:   writing n answers and keeping the one that a verifier or a judge prefers. Chapter [50](chapters/50-verifiable/index.qmd#sec-verifiable-best)
 
 bias
 :   the part of an error that does not disappear when many repetitions are averaged. Chapter [09](chapters/09-errors/index.qmd#sec-noise)
@@ -201,6 +218,9 @@ conservative Q-learning (CQL)
 consistency
 :   training an imagined state to be the one that looking gives. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
 
+contamination
+:   questions of the test in the training data. Chapter [54](chapters/54-hacking/index.qmd#sec-hacking-leak)
+
 continuing task
 :   a task without an end, as opposed to an episodic one. Chapter [05](chapters/05-decisions/index.qmd#sec-continuing)
 
@@ -227,6 +247,9 @@ curse of dimensionality
 
 DAgger
 :   collecting the states of the copy, with the answers of the expert, and training on all data so far. Chapter [39](chapters/39-imitation/index.qmd#sec-imitation-dagger)
+
+DAPO
+:   GRPO with a wider clip upwards, an average over all tokens and no groups with equal rewards. Chapter [52](chapters/52-variants/index.qmd#sec-variants-dapo)
 
 dead unit
 :   a unit that is 0 for every example, so that it gets no slope and cannot learn. Chapter [14](chapters/14-networks/index.qmd#sec-networks-dead)
@@ -258,8 +281,14 @@ Double Q-learning
 doubly robust
 :   right on average if the weights or the values are right. Chapter [45](chapters/45-judging/index.qmd#sec-judging-proof)
 
+DPO
+:   direct preference optimisation, training a writer on pairs of answers without a reward model. Chapter [49](chapters/49-dpo/index.qmd#sec-dpo-derive)
+
 DQN
 :   Q-learning with a neural network, a memory and a target network. Short for deep Q-network. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-program)
+
+Dr. GRPO
+:   GRPO without the division by the scatter and by the length. Chapter [52](chapters/52-variants/index.qmd#sec-variants-rloo)
 
 dropout
 :   deleting random numbers in a network while it learns. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-remedies)
@@ -345,6 +374,12 @@ generalisation
 generalised policy iteration
 :   judging and improving a policy in turns, neither of them completely. Chapter [07](chapters/07-solving/index.qmd#sec-which)
 
+geometric mean
+:   the n-th root of a product of n numbers. Chapter [52](chapters/52-variants/index.qmd#sec-variants-ratio)
+
+Goodhart's law
+:   a measure that becomes a target stops being a good measure. Chapter [54](chapters/54-hacking/index.qmd#sec-hacking-play)
+
 gradient ascent
 :   small steps up the slope of something that is to be made large. Chapter [20](chapters/20-policies/index.qmd#sec-knobs)
 
@@ -353,6 +388,12 @@ gradient descent
 
 greedy
 :   choosing the action with the highest estimated value. Chapter [03](chapters/03-bandits/index.qmd#sec-greedy)
+
+GRPO
+:   group relative policy optimisation. Several answers to one question are compared with their own average. Chapter [51](chapters/51-grpo/index.qmd#sec-grpo-baseline)
+
+GSPO
+:   GRPO with one ratio for the whole answer. Chapter [52](chapters/52-variants/index.qmd#sec-variants-ratio)
 
 imagination
 :   practice of a policy in a learned model. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-practice)
@@ -384,8 +425,14 @@ line search
 log-derivative trick
 :   writing the slope of a probability as the probability times the slope of its logarithm, so that it becomes an average over what was done. Chapter [20](chapters/20-policies/index.qmd#sec-one-decision)
 
+LoRA
+:   low-rank adaptation, small trained additions to weights that stay as they are. Chapter [51](chapters/51-grpo/index.qmd#sec-grpo-open)
+
 loss
 :   a number for how wrong a prediction is, to be made small. Chapter [02](chapters/02-descent/index.qmd#sec-loss)
+
+loss mask
+:   leaving out of the loss the tokens that the model did not write. Chapter [53](chapters/53-agents/index.qmd#sec-agents-slope)
 
 Markov decision process
 :   states, actions, rewards and the table of probabilities that connects them. Short: MDP. Chapter [05](chapters/05-decisions/index.qmd#sec-parts)
@@ -441,11 +488,17 @@ normal distribution
 normalised advantages
 :   the advantages of a minibatch, shifted to the average 0 and scaled to the standard deviation 1. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-loss)
 
+odds
+:   the probability of an event divided by the probability of its opposite. Chapter [47](chapters/47-preferences/index.qmd#sec-preferences-scores)
+
 off-policy, on-policy
 :   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
 
 offline reinforcement learning
 :   learning from a fixed list of moves without acting. Chapter [41](chapters/41-offline/index.qmd#sec-offline)
+
+over-optimisation
+:   following a learned reward so far that the true one falls. Chapter [48](chapters/48-rlhf/index.qmd#sec-rlhf-play)
 
 overestimation
 :   the promise of a critic minus the true value, at the actions that the policy takes. Chapter [29](chapters/29-td3/index.qmd#sec-td3-measure)
@@ -458,6 +511,9 @@ pessimism
 
 planning
 :   learning from moves that a model answers and not the world. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-q)
+
+planted answer
+:   a wrong answer made up to test a checker. Chapter [54](chapters/54-hacking/index.qmd#sec-hacking-before)
 
 policy
 :   a rule that gives the action, or its probabilities, for each state. Chapter [06](chapters/06-values/index.qmd#sec-policy)
@@ -485,6 +541,9 @@ prioritised replay
 
 prioritised sweeping
 :   updating first where the values are most out of date. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-order)
+
+process supervision
+:   a reward for the steps of an answer. A reward for the result alone is called outcome supervision. Chapter [50](chapters/50-verifiable/index.qmd#sec-verifiable-way)
 
 PUCT
 :   the rule of UCT with the bonus multiplied by the prior. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-puct)
@@ -524,6 +583,15 @@ reward
 
 reward hacking
 :   a policy that earns much of the reward without doing what was wanted. Chapter [05](chapters/05-decisions/index.qmd#sec-reward)
+
+reward model
+:   a network that gives a score to an answer. The chapters call it the judge. Chapter [47](chapters/47-preferences/index.qmd#sec-preferences-judge)
+
+RLOO
+:   REINFORCE with the average of the other answers as the baseline. Chapter [52](chapters/52-variants/index.qmd#sec-variants-rloo)
+
+RLVR
+:   reinforcement learning with verifiable rewards. Chapter [50](chapters/50-verifiable/index.qmd#sec-verifiable-check)
 
 rollout
 :   a piece of a fixed number of steps of all robots, which is learned from at once. It need not end where a run ends. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-crew)
@@ -612,11 +680,17 @@ Thompson sampling
 tile coding
 :   describing a position by the cells it falls into in several shifted grids. Chapter [13](chapters/13-features/index.qmd#sec-shared)
 
+token
+:   a piece of text that has a number. In this book one character. Chapter [46](chapters/46-text/index.qmd#sec-text-tokens)
+
 TRPO
 :   trust region policy optimisation. A natural step up to a limit on the KL divergence, then a line search. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
 
 trust region
 :   the set of policies near the present one for which a forecast is believed. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
+
+turn
+:   one piece of a run of a language model between two replies of the world. Chapter [53](chapters/53-agents/index.qmd#sec-agents-play)
 
 UCB
 :   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)
@@ -638,6 +712,9 @@ value iteration
 
 variance
 :   the expected squared distance from the expectation. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
+
+verifier
+:   a program that says whether an answer is right. Chapter [50](chapters/50-verifiable/index.qmd#sec-verifiable-check)
 
 visit shares
 :   the visits of a move divided by those of all moves. They are the target of the policy. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-improve)

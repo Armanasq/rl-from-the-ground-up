@@ -1,0 +1,303 @@
+---
+description: "A program checks the answers. How far one gets by trying again, what training adds to it, and what a check of the end does not see"
+---
+
+# Rewards that can be checked {#sec-verifiable .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write a program that rewards right answers, and test it before anything learns from it
+- compute how many answers are enough, for sums that differ in difficulty
+- say what choosing the best of many answers costs, and when training is cheaper
+- see that copying right answers is a policy gradient without a baseline
+- tell a reward for the result from a reward for the steps
+:::
+
+You need the writer of [chapter 46](../46-text/index.qmd), the baseline of [chapter 21](../21-reinforce/index.qmd#sec-baseline) and the best policy with a penalty from [chapter 48](../48-rlhf/index.qmd#sec-rlhf-exact).
+
+## How many answers are enough? {#sec-verifiable-play}
+
+The writer is right in about 60 % of the three-digit sums. It draws its answers at random, so it can try again. Suppose somebody checks every answer and stops as soon as one is right.
+
+Below are 100 sums. Choose how many answers the writer may give to each, and let it write. You want at least 99 sums to be solved, with as few answers as possible. Then do the same with four digits, where this writer is right only once in 28 answers.
+
+```{ojs}
+//| echo: false
+import {howMany, checkTheWay} from "./verifiable.js"
+howMany(await FileAttachment("data/tries.json").json())
+```
+
+Nobody trained anything here. Trying again is the simplest way to turn a check into better answers, and every trained writer has to be compared with it. This chapter first works out exactly how far it goes. Then we train.
+
+## A program instead of a judge {#sec-verifiable-check}
+
+[Chapter 47](../47-preferences/index.qmd) learned a judge from comparisons, and [chapter 48](../48-rlhf/index.qmd) showed how a writer cheats it. For sums there is no need to learn anything. A few lines of code know whether an answer is right.
+
+```{.python filename="chapters/50-verifiable/scratch.py"}
+def right_end(problem, answer):
+    """The answer is finished, and its last number is the sum."""
+    return answer.endswith(".") and numbers(answer)[-1] == str(sum(problem))
+```
+
+Such a program is called a **verifier**. Training with its verdict as the reward has the name reinforcement learning with **verifiable rewards**, or RLVR. The reward is a fixed number for a verified answer and 0 for any other [@lambert2024tulu, p. 31]. It fits wherever checking is easy, such as mathematics with known results, or programs that can be run against test cases [@guo2025deepseek, pp. 3-4].
+
+A verifier is a program, and programs have mistakes. Ours is tested with answers whose verdict we typed by hand.
+
+| answer to 348 + 286 | right end? | why |
+|---|---|---|
+| `634.` | yes | |
+| `634` | no | not finished |
+| `524,634.` | yes | a mistake, corrected |
+| `634,524.` | no | the last number counts |
+| `500,630,634.` | yes | the step 630 is wrong, and the program does not look at it |
+
+: What the program accepts {#tbl-verifiable-check}
+
+If we had searched for the right number anywhere in the answer, `634,524.` would have passed. In sums with a carry the writer gives such answers in 8 % of the cases. What a writer does with a hole of this kind is the subject of [chapter 54](../54-hacking/index.qmd). The last row of the table is a hole too, and we come back to it in @sec-verifiable-way.
+
+## All answers at once {#sec-verifiable-tree}
+
+How often is the writer right on a given sum? We could count many answers. For our small writer there is an exact way. Follow all beginnings of an answer that have at least a small probability, one character at a time, and collect the finished ones.
+
+```{.python filename="chapters/50-verifiable/scratch.py"}
+    for t in range(len(asked), text.WIDTH):
+        longer = p[:, None] * writer(ids[:, :t])[:, -1].double().softmax(-1).cpu()
+        for row in torch.nonzero(longer[:, text.END] >= least)[:, 0].tolist():
+            found[text.decode(ids[row:row + 1])[0][len(asked):] + "."] = longer[row, text.END].item()
+        longer[:, text.END] = 0                                  # these are finished
+        rows, tokens = torch.nonzero(longer >= least, as_tuple=True)
+        if len(rows) == 0:
+            break
+        ids, p = ids[rows.to(ids.device)], longer[rows, tokens]
+        ids[:, t] = tokens.to(ids.device)
+```
+
+`p` holds the probability of each beginning. It is multiplied by the probabilities of the next character, and whatever falls below `least`, 1 in 10 000, is dropped. For 348 + 286 this finds 14 answers with 99.9 % of the probability. The right ones add up to 40.4 %.
+
+We call this number the share $P$ of a sum. The average share over 100 new sums is 58.5 %, but no single sum is near the average. In 28 of the sums there is nothing to carry, and the writer is right in 99.9 % of its answers. In the other 72 it is right in 42.4 % on average.
+
+## The best of n {#sec-verifiable-best}
+
+Write $n$ answers to a sum with share $P$. All of them are wrong with probability $(1-P)^n$. So the chance to have a right one, and to find it with the verifier, is
+
+$$
+P_n = 1 - (1 - P)^n .
+$$ {#eq-verifiable-best}
+
+This is called **best of n**. If we stop at the first right answer, we also save some writing. Answer number $k+1$ is needed only if the first $k$ were wrong, so the average number of answers is
+
+$$
+\sum_{k=0}^{n-1} (1-P)^k = \frac{1 - (1-P)^n}{P} = \frac{P_n}{P} .
+$$ {#eq-verifiable-cost}
+
+Without a limit it is $1/P$. This is **rejection sampling**: draw until an answer is accepted. What comes out has the writer's own proportions among the right answers, and nothing else.
+
+| $n$ | right answers | answers written | distance to the writer | the same as $\beta$ |
+|---|---|---|---|---|
+| 1 | 40 % | 1 | 0 | ∞ |
+| 2 | 64 % | 1.60 | 0.12 | 1.02 |
+| 4 | 87.0 % | 2.18 | 0.48 | 0.43 |
+| 8 | 98.3 % | 2.46 | 0.82 | 0.22 |
+| 16 | 99.97 % | 2.50 | 0.91 | 0.12 |
+
+: Best of n for the pupils' answers to 348 + 286, with $P = 0.4$ {#tbl-verifiable-best}
+
+The last two columns connect this with [chapter 48](../48-rlhf/index.qmd#sec-rlhf-exact). Choosing with a verifier multiplies the probability of every right answer by the same number, $P_n / P$, and that of every wrong answer by another one, $(1-P)^{n-1}$. The best policy for a reward of 1 or 0 with a penalty $\beta$ does the same, with factors whose ratio is $e^{1/\beta}$. So best of n *is* that best policy, for the $\beta$ that solves
+
+$$
+e^{1/\beta} = \frac{P_n / P}{(1-P)^{n-1}} .
+$$ {#eq-verifiable-beta}
+
+No training with a penalty can have more right answers at the same distance from the old writer. This holds for one sum. The matching $\beta$ depends on $P$, so for many sums with one common $\beta$ the two are no longer the same. For rewards with more than two values it is not exact either. There the distance of best of n is known to stay below $\ln n - (n-1)/n$ [@beirami2024theoretical, p. 1]. All values in our table do.
+
+Now to the question from the beginning. If every sum had the share of 58.5 %, 6 answers would leave less than 1 % of the sums unsolved. But the average hides the hard sums. The right calculation averages @eq-verifiable-best over the sums and gives 9. The sure ones do not need a second try, and they do not help the others either.
+
+With four digits the difference is larger. The average share is 3.6 %, but for 5031 + 2299 it is only 0.16 %, one answer in 643. With equal shares 126 answers for each sum would do. The real ones need 374.
+
+## Who chooses? {#sec-verifiable-choose}
+
+Best of n needs somebody who recognises the right answer while the writer is in use. For sums that is easy, but then we would not need the writer. In general there are three cases.
+
+- A check is possible at any time, for example because a program has to pass its tests
+- Right answers are known for practice questions only. For new questions, a learned judge has to choose
+- Nobody can judge. Then one can still take the number that most of the answers agree on
+
+The third way is called self-consistency. Its authors tested it on four language models [@wang2022self, p. 2]. We tried all of them, with the judge of [chapter 47](../47-preferences/index.qmd) for the second.
+
+![Left: the share of sums with a right answer, depending on who picks one of the n answers. Thin lines are the five writers. Right: best of n for the hard sums, exactly, and what the average share alone would suggest.](figures/best.svg){#fig-verifiable-best}
+
+| answers for each sum | 1 | 4 | 16 | 64 | 256 | 1024 |
+|---|---|---|---|---|---|---|
+| the program chooses | 58 | 92 | 100 | 100 | 100 | 100 |
+| the judge chooses | 58 | 89 | 99 | 99 | 95 | 85 |
+| a vote | 59 | 56 | 48 | 39 | 35 | 32 |
+
+: Right answers in %, averages over five writers and 100 sums. The vote ignores a missing full stop, so it can differ with a single answer {#tbl-verifiable-choose}
+
+The judge does well with a few answers and gets worse with many. Among 1024 answers there are strange ones that the judge has never seen, and some of them get a higher score than any right answer. Nothing was trained here. Choosing the best score is a kind of optimisation too, and it finds the mistakes of the judge like PPO in [chapter 48](../48-rlhf/index.qmd#sec-rlhf-over). A study with a large model and word problems saw the same curve. Its verifier was a learned one, and the results improved up to 400 answers and then fell [@cobbe2021training, p. 10].
+
+The vote makes things worse from the start. In a sum with a carry, 60 % of the pupils' answers end with the wrong number. A vote of nine gets the right one only if at least five of them have it, and for $P = 0.4$ this happens in 26.7 % of the cases. The more voters, the surer the mistake. A vote helps if the right answer is the most frequent one, and nothing in the answers themselves tells whether it is.
+
+## Put the right answers into the writer {#sec-verifiable-learn}
+
+Best of n pays again for every new question. Training pays once. The simplest training uses what we already have. Let the writer answer many practice questions, keep the right answers, and copy them as in [chapter 46](../46-text/index.qmd#sec-text-copying). Used once this is known as rejection sampling fine-tuning [@yuan2023scaling, p. 2]. Repeated with the improved writer it is the idea of STaR, the self-taught reasoner [@zelikman2022star, p. 3].
+
+```{mermaid}
+%%| fig-cap: "Practice with a verifier. In the first way the loop runs once with many questions, in the second it runs again after every step."
+flowchart TB
+  Q["practice questions"] --> W["writer"]
+  W --> A["answers"]
+  A --> V["verifier: 1 or 0"]
+  V --> S["step: right answers up"]
+  S -.-> W
+```
+
+What does one step of copying do? The loss is the average of $-\ln \pi(y)$ over the right answers. Write $r$ for the verdict, 1 or 0, and $\bar r$ for the share of right answers among the $N$ that were written. Then the step goes along
+
+$$
+\frac{1}{N \bar r} \sum_{i=1}^{N} r_i\, \nabla \ln \pi(y_i) .
+$$ {#eq-verifiable-copy}
+
+Up to the factor $1/\bar r$ this is the slope of REINFORCE without a baseline. Copying the right answers *is* a policy gradient with a reward of 0 or 1, as long as the answers come from the present writer. We tested this with 32 answers, and the two slopes agree to 15 digits. [Chapter 21](../21-reinforce/index.qmd#sec-baseline) tells us what is missing. With a baseline, the wrong answers count too, with a negative weight.
+
+```{.python filename="chapters/50-verifiable/scratch.py"}
+        ids = text.write(writer, [text.question(p) for p in problems], generator=draw)
+        pay = reward(problems, ids)
+        tune(writer, ids, pay - pay.mean() * baseline, adam)
+```
+
+`tune` makes one step along $\sum_i w_i \nabla \ln \pi(y_i)$ for the given weights. The average of the batch contains the answer itself, which shrinks the slope by the harmless factor $1 - 1/512$ from [chapter 21](../21-reinforce/index.qmd#sec-own-run).
+
+We compare three ways with the same number of written answers.
+
+- Copying old right answers. The old writer answers $N$ questions once. A copy of the old writer learns from the right answers, twelve times each
+- Copying new right answers. Every step uses 512 fresh answers of the present writer
+- REINFORCE with the average of the batch as its baseline, also with 512 fresh answers for a step
+
+All of them start from the same writers and use the same step size, which was the best of three or four in pilot runs with writer 0. For copying old answers we also tried 1, 4 and 12 passes through the data.
+
+| answers written in the training | 4096 | 16 384 | 65 536 |
+|---|---|---|---|
+| copying old right answers | 87 % | 95 % | 98.6 % |
+| copying new right answers | 85 % | 98 % | 99.0 % |
+| REINFORCE with a baseline | 85 % | 98 % | 99.4 % |
+
+: Right ends in 2000 new sums, average over five writers. Before the training it was 59 % {#tbl-verifiable-learn}
+
+All three work, and they are close together. After 65 536 answers, copying old ones is 0.9 points behind REINFORCE, with a standard error of 0.4. After 4096 answers the difference is 2 points the other way with a standard error of 3, which says nothing. We cannot name a winner here. The task is easy for that, because even the old writer gives many right answers. The authors of GRPO, the method of the [next chapter](../51-grpo/index.qmd), could tell the last two apart on their word problems. There it was better to use the wrong answers as well [@shao2024deepseekmath, p. 20].
+
+![Left: right ends during the training. Right: how many of these answers have a wrong number on the way. Each dot is one of five writers, lines are averages. The blue line belongs to the next section.](figures/training.svg){#fig-verifiable-training}
+
+Is this better than trying again? Best of 8 with the old writer solves 99.0 % of the sums and writes 1.97 answers for each on average, by @eq-verifiable-cost. REINFORCE reaches 99.5 % after 32 768 answers and then needs a single one. So the training has paid off after $32\,768 / 0.97 \approx 34\,000$ questions. For a hundred questions it is a waste, for a million it is cheap. We count written answers only. The training also needs a gradient for each of them, which takes longer than writing in our program.
+
+There is a second difference. Best of n needs the verifier for every question, the trained writer needs it for the practice questions only.
+
+## A right end and a wrong way {#sec-verifiable-way}
+
+The trained writers have given up the forgetful habit. Nearly all their answers have three numbers now, in the form of the careful pupils. The following answers come from writer 0 after its training with REINFORCE, and the verifier has accepted each of them. Look at the steps. The first number should be the sum of the hundreds, the second adds the tens, the third the ones.
+
+```{ojs}
+//| echo: false
+checkTheWay(await FileAttachment("data/ways.json").json())
+```
+
+Nearly one in five of these answers of writer 0 has a wrong step, such as `1000,1210,1223.` for 397 + 826. Before the training, none of 223 right answers with three numbers had one. The writer has got better at the end and worse on the way.
+
+The reward explains it. Both `1100,1210,1223.` and `1000,1210,1223.` are paid with 1, so nothing holds the first number in its place. In these cases the network finds the last number all the same. Whether the steps stay right is then a matter of luck. Of the five writers trained with REINFORCE, one ended with 19 % wrong ways and the others with 0 to 2 %. Of the five that copied new right answers, four ended between 9 and 33 % and one at 0. We had predicted at least 10 % for every writer with REINFORCE, after pilot runs with writer 0 alone. That was wrong. It was the only one of the five for which it came true.
+
+If the steps matter, they have to be checked. For sums we can do that, because we know the careful method.
+
+```{.python filename="chapters/50-verifiable/scratch.py"}
+def every_step(problem, answer):
+    """The end is right, and every number on the way is a step of the careful method."""
+    steps = numbers(text.worked(*problem))
+    return right_end(problem, answer) and all(n in steps for n in numbers(answer))
+```
+
+A reward for the result is called **outcome supervision**, a reward for the steps **process supervision** [@uesato2022solving, p. 1]. With pay only for a right result after right steps the five writers end with at most 0.3 % wrong ways. They are as good at the end, with a difference of 0.04 points and a standard error of 0.14.
+
+{{< video media/two-rewards.mp4 title="The same eight sums during 128 steps of training. Orange numbers are not steps of the sum. Left, only the end is checked, and wrong steps stay or appear. Right, every step is checked" >}}
+
+The authors of these two names trained models on word problems and had people check the steps. Both kinds of supervision led to similar numbers of right results. But when a model was rewarded directly for the right result, about 12 % of its right results contained a wrong step, even for the best of these models. With a learned judge of results as the reward it was 5.5 % [@uesato2022solving, p. 2].
+
+## When success is rare {#sec-verifiable-rare}
+
+With four digits, writer 0 is right in 3.6 % of its answers. If it answers a sum 8 times, all answers are wrong in 76 % of the cases, and such a group teaches nothing about the right answer. Rare success makes the reward **sparse**. It is the situation of a robot that finds the charger once in 28 runs.
+
+One remedy is to pay for a part of the way. The careful method has four steps for these sums, and most first attempts go wrong at some later point. So we give a quarter of a point for each step before the first mistake, and the full point only for a right end.
+
+```{.python filename="chapters/50-verifiable/scratch.py"}
+def part_way(problem, answer):
+    """1 for a right end. Otherwise the share of the steps that were done before the first mistake."""
+    steps, done = numbers(text.worked(*problem)), 0
+    for n in numbers(answer):
+        if n not in steps[done:]:
+            break
+        done = steps.index(n) + 1
+    return 1.0 if right_end(problem, answer) else min(done, len(steps) - 1) / len(steps)
+```
+
+For 9735 + 3665 the answer `12000,13300,13390,13396.` gets 0.75. We trained writers 0 and 4, the two that are bad at four digits, twice each, with 131 072 answers.
+
+![The pay during the training, averaged over 8 steps. The dots at the end are the shares of right ends in 2000 new sums. At the end of the blue and the grey lines only a right end is paid, so line and dot should meet.](figures/hard.svg){#fig-verifiable-hard}
+
+The pay for the parts rises quickly, from 0.18 to 0.77. It looks like a success. But only 8 to 9 % of the answers have a right end. The writers have learned the first three steps, and they do these almost without a mistake. The last one seems to be a guess. Someone who never looks at the last digits can add 9 every time, the most frequent sum of two digits. It comes up in 10 of the 100 possible pairs. So up to 10 % right ends can be had without looking, and all four runs stay below that. Our prediction for these runs looked at the answers in which all digits but the last are right, and expected the last digit to be right in 7 to 14 % of them. It was 15 to 18 %. That measure was badly chosen, because a wrong guess of the last step often spoils the last two digits.
+
+What about pay for the end alone? Of the four runs three also end at 9 to 10 %, and one of writer 0 reaches 25 %. So it must have begun to use the last digits. In two pilot runs with writer 0 it had been 28 % both times, and we had predicted more than 20 % for both of its runs. One of them stayed at 9 %. Whether the discovery happens within 131 072 answers is luck.
+
+Perhaps the parts should be paid only at the beginning, and the end alone afterwards? In the grey runs we changed the reward after a quarter of the time. All four end at 8 to 9 %. And in three of the four, more than half of the right answers now have a wrong step. What is no longer paid for is forgotten.
+
+So a partial reward is a different goal, and its rise does not show that the goal we care about comes nearer. Always report the share of right ends as well. Pay for steps teaches what the steps ask for, and the missing skill has to be found all the same. Best of n would have reached 25 % on these sums with the old writer and 9 answers for each. That is the comparison a training has to win.
+
+## In larger models {#sec-verifiable-large}
+
+The verifiers of large projects are of the kind shown here. For mathematics the final answer is requested in a fixed form, such as inside a box, and compared. For programs, test cases are run [@guo2025deepseek, pp. 3-4]. The authors of that project also tried learned rewards for steps in an early phase, without success. They give three reasons. It is hard to say what a step is, it is hard to judge whether it is right, and a learned reward invites the model to exploit its errors [@guo2025deepseek, p. 63]. In another study people marked 800 000 steps of solutions to mathematical problems. A judge trained on them was more reliable at choosing one of many answers than a judge trained on the results only [@lightman2023verify, pp. 1-2].
+
+Best of n is also a test for what a training has changed. One group compared models before and after training with verifiable rewards. With one answer for each question the trained ones were better. With very many, the untrained ones solved more problems [@yue2025does, p. 1]. They conclude that the training mostly made paths more probable that the model could already find. Our three-digit writers fit this picture. They could add from the start, and the training made them choose to do it.
+
+Our example differs from such work in an important point. We know every answer of the writer with its probability, and we know the one right way to work. For a proof or a program there are many right ways, and a check of the steps would have to accept all of them.
+
+[Chapter 51](../51-grpo/index.qmd) goes back to the baseline. If a writer gives several answers to the same question anyway, they can be compared with each other.
+
+## Exercises
+
+1. A writer is right in 20 % of its answers to a certain question. How many answers are needed for a right one with 95 % probability? How many are written on average if it stops at the first right one, without a limit?
+2. Half of the questions have the share 1, the other half 0.1. What is the average share, and what does best of 10 reach? Compare with 10 answers at the average share
+3. Fill in the three functions in `exercise.py` and run it
+4. A learned judge is used to choose one of $n$ answers. You have practice questions with known results. How do you choose $n$?
+5. Someone reports that a vote of 40 answers is 10 points better than a single answer. What does this tell you about the shares of the answers?
+6. The pay for parts could be made worse than useless. Write down a rule that gives a quarter of a point for every number that is a right step, wherever it stands. Which answer gets the most?
+7. In @eq-verifiable-beta let $n$ grow. What happens to $\beta$, and what is the policy in the limit?
+8. Research question. The last step of the hard sums was hardly ever learned. Would a few examples help more than more practice? Compare 131 072 answers of practice with 65 536 answers and $k$ worked examples from outside, copied before the practice starts. Decide first how many runs you need, given that one of four runs in the text found the last step by itself
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $0.8^n \le 0.05$ gives $n = \ln 0.05 / \ln 0.8 = 13.4$, so 14. On average $1 / 0.2 = 5$ are written
+2. The average is 0.55. Best of 10 reaches $(1 + 1 - 0.9^{10}) / 2 = 82.6$ %. At a share of 0.55 for all it would be $1 - 0.45^{10} = 99.97$ %
+3. One way to write them is
+
+```{.python filename="chapters/50-verifiable/solutions.py"}
+def last_number_is_right(problem, answer):
+    return answer.endswith(".") and answer[:-1].split(",")[-1] == str(sum(problem))
+
+
+def enough_answers(shares, goal):
+    n = 1
+    while sum(1 - (1 - p) ** n for p in shares) / len(shares) < goal:
+        n += 1
+    return n
+
+
+def pays_off_after(answers_for_training, share, n):
+    written = (1 - (1 - share) ** n) / share
+    return answers_for_training / (written - 1)
+```
+
+4. Write many answers to the practice questions, let the judge choose among the first $n$ of them for several $n$, and check the choice with the known results. Take the best $n$, or a smaller one if it is almost as good. The practice questions must not be the ones that the judge was trained on
+5. The right answer is the most frequent one for more questions than those a single answer gets right. It says nothing about the questions where a wrong answer is the favourite. These get worse with a vote
+6. `12000,12000,12000,` and so on until the text is full. The rule pays for writing steps and never asks for the end. In `part_way` a step counts only if it comes later than the last one
+7. The right side of the equation grows without a limit, so $\beta$ goes to 0. In the limit all wrong answers are gone and the right ones keep their proportions, $\pi(y) / P$. This is rejection sampling without a limit
+8. There is no solution here
+:::

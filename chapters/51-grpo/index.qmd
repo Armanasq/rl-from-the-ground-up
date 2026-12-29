@@ -1,0 +1,330 @@
+---
+description: "Several answers to one question judge each other. What a group does to the slope and its noise, the loss of GRPO line by line, four mistakes of which three go unnoticed, and an open model that breaks in one of three trainings"
+---
+
+# Comparing answers with each other {#sec-grpo .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- use several answers to the same question instead of a critic
+- say how many answers a group should have, and what a group costs
+- write the loss of GRPO and test it against numbers you know
+- recognise mistakes in such a program that the learning curve does not show
+- train a small part of an open language model with it
+:::
+
+You need the writer of [chapter 46](../46-text/index.qmd), the program that checks answers from [chapter 50](../50-verifiable/index.qmd#sec-verifiable-check), the clipped loss from [chapter 48](../48-rlhf/index.qmd#sec-rlhf-ppo) and the baseline from [chapter 21](../21-reinforce/index.qmd#sec-baseline).
+
+## How to spend 128 answers {#sec-grpo-play}
+
+In the last chapter the writer practised with one answer to each sum. It can also answer fewer sums, but each of them several times. Then the answers to one sum can be compared with each other.
+
+Below the writer has 128 answers to give. Each frame is one sum and each square one answer. A comparison needs right and wrong answers in the same frame. Try the different sizes, first with a mixture of three and four digits, then with three digits alone. Which size would you choose?
+
+```{ojs}
+//| echo: false
+import {spend, scatter} from "./grpo.js"
+spend(await FileAttachment("data/groups.json").json())
+```
+
+The number of mixed frames does not settle it. With 32 answers in a frame most frames are mixed, but there are only four sums, and what the writer learns from them may be wrong for the next ones. The noise takes everything into account. It is lowest for groups of 3 to 6. We will see where this number comes from.
+
+## A baseline for every sum {#sec-grpo-baseline}
+
+REINFORCE gives each answer the weight reward minus baseline. In chapter 50 the baseline was the average of the whole batch. Take a batch with an easy and a hard sum, and four answers to each.
+
+| | rewards | minus the average of the batch, 0.5 | minus the average of the group |
+|---|---|---|---|
+| easy sum | 1, 1, 1, 0 | 0.5, 0.5, 0.5, −0.5 | 0.25, 0.25, 0.25, −0.75 |
+| hard sum | 0, 0, 1, 0 | −0.5, −0.5, 0.5, −0.5 | −0.25, −0.25, 0.75, −0.25 |
+
+: Two baselines for the same eight answers {#tbl-grpo-baseline}
+
+A right answer to the hard sum is a better sign than one to the easy sum, and the last column says so. The difference is larger if all four answers to the hard sum are wrong. Then the average of the batch pushes each of them down, although nobody knows a better one. The average of the group is 0, all weights are 0, and nothing happens.
+
+The critic of chapter 48 also gives a baseline for every sum, and even for every token. But it is a second network of the size of the writer, and it has to learn its job first. The group needs neither. This is the first idea of **group relative policy optimisation**, GRPO [@shao2024deepseekmath, p. 13].
+
+The average of the group contains the answer itself. [Chapter 21](../21-reinforce/index.qmd#sec-own-run) worked out what this does. The average slope shrinks to $1 - 1/G$ of its size, where $G$ is the number of answers in the group. For $G = 2$ only half of it is left. The factor is the same for all sums, so a larger step repairs it. We checked it by going through all possible groups of a small policy.
+
+## What a group costs {#sec-grpo-noise}
+
+Suppose we can pay for $N$ answers. With groups of $G$ we see $N / G$ different sums. The slope that we compute differs from the true slope, and by **noise** we mean the average squared length of this difference. Without the shrinking, it consists of three parts:
+
+$$
+\text{noise} = \frac1N \Bigl( G\, D + W + \frac{B}{G-1} \Bigr) .
+$$ {#eq-grpo-noise}
+
+- $D$ says how much the slopes of different sums differ. Large groups mean few sums, and this part grows with $G$
+- $W$ is the scatter of the answers to one sum around a perfect baseline, the true share of right answers. It does not depend on $G$
+- $B / (G - 1)$ is the price for estimating the baseline from the other $G - 1$ answers. It is highest for pairs
+
+The least noise is at $G = 1 + \sqrt{B / D}$. For our writer we can compute all three numbers exactly, since chapter 50 gave us every answer with its probability. We divide the noise by the squared length of the true slope. The result says how many answers are needed until noise and slope are equally large. In the hard sums of the mixture writer 0 scatters over so many wrong answers that we dropped the rarest, 11 % of the probability.
+
+![How many answers are needed until the noise is as large as the slope, for writer 0, exactly. Lower is better.](figures/noise.svg){#fig-grpo-noise}
+
+For sums with three digits the three parts are $D = 8$, $W = 62$ and $B = 67$. The formula puts the best size at 3.9, and among the sizes we computed, 4 is the best for each of the five writers. But look at the dashed line. One answer for each sum with the average of the batch as the baseline needs only 61 answers, half as many as the best group. All these sums are about equally hard, so the average of the batch is a good baseline for them, and every answer brings a new sum.
+
+In the mixture with four digits writer 0 is right in 57 % of the answers with three digits and in 4 % of those with four. One average cannot serve both. Here the groups win, with 340 against 507. A perfect baseline for every sum, without the price for groups, would need 228. This is what a critic could reach at best if it gives one number for each sum.
+
+It depends on the writer. Writers 1 to 3 are good at four digits too. For them the average of the batch beats groups of 8 in the mixture as well. For writers 0 and 4 it is the other way round. We will see in @sec-grpo-training whether the training agrees.
+
+This count treats all answers as equally expensive. In practice there are other reasons for groups. Questions whose answer can be checked are often scarcer than computing time, and a long question has to be read only once for the whole group.
+
+## In units of the scatter {#sec-grpo-scatter}
+
+GRPO does a second thing. It divides by the scatter of the rewards in the group, their standard deviation [@shao2024deepseekmath, p. 14]. If $k$ of $G$ answers are right, the average is $k/G$ and the scatter is $\sqrt{k (G-k)} / G$. So a right answer gets the weight $\sqrt{(G-k)/k}$ and a wrong one $-\sqrt{k/(G-k)}$. One right answer among eight has the weight 2.65, and four among eight have 1 each.
+
+What does this do to the slope on average? Let $P$ be the share of right answers to a sum. A right answer pushes along $\nabla \ln P = \nabla P / P$ on average, a wrong one along $-\nabla P / (1-P)$. With the weights from above, the $k$ right answers together contribute $\sqrt{k(G-k)}\, \nabla P / P$ and the wrong ones $\sqrt{k(G-k)}\, \nabla P / (1-P)$. We add the two and divide by $G$. The push of the group is
+
+$$
+\frac{\sqrt{k(G-k)}}{G\, P(1-P)}\, \nabla P .
+$$ {#eq-grpo-pull}
+
+We call the average of the factor in front of $\nabla P$ over all $k$ the **pull**. Without the scatter it is $1 - 1/G$ for every sum. With it, it depends on $P$.
+
+```{ojs}
+//| echo: false
+scatter()
+```
+
+The pull is smallest at $P = 0.5$ and grows towards both ends. For large groups it approaches $1/\sqrt{P(1-P)}$. For rare successes it approaches $\sqrt{G-1}$. So the scatter shifts the attention to the very hard and the very easy sums. With eight answers this is mild, 1.9 in the middle and 2.6 at the ends. With 64 it is 2 against 6.7 for a share of 1 %. Whether this is wanted is debated, and [chapter 52](../52-variants/index.qmd) comes back to it.
+
+If all rewards of a group are equal, average and reward are the same, the scatter is 0, and 0/0 has no value. Such a group says nothing, so its weights have to be 0.
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+def compare(pay):
+    """pay is [questions, group]. How far each answer lies above the average of its group, measured in the scatter of the group."""
+    away = pay - pay.mean(1, keepdim=True)
+    scatter = pay.std(1, keepdim=True, correction=0)
+    same = pay.amax(1, keepdim=True) == pay.amin(1, keepdim=True)
+    return torch.where(same, 0.0, away / torch.where(same, 1.0, scatter))
+```
+
+`correction=0` divides by $G$ inside the standard deviation. Without this argument PyTorch divides by $G - 1$, and all weights become smaller by the factor $\sqrt{1 - 1/G}$.
+
+## The loss, piece by piece {#sec-grpo-loss}
+
+The rest is known from PPO. GRPO maximises [@shao2024deepseekmath, pp. 13-14]
+
+$$
+\frac1G \sum_{i=1}^{G} \frac{1}{T_i} \sum_{t=1}^{T_i} \Bigl( \min \bigl( \rho_{it} A_i,\; \text{clip}(\rho_{it}, 0.8, 1.2)\, A_i \bigr) - \beta\, d_{it} \Bigr) ,
+$$ {#eq-grpo-loss}
+
+averaged over the questions. $A_i$ is the weight of answer $i$ from `compare`, $T_i$ the number of its tokens, and $\rho_{it}$ the ratio of the new to the old probability of token $t$. The last term keeps the writer near the reference, and we get to it below.
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+def grpo_loss(new, old, first, weight, chosen, clip=0.2, beta=0.0):
+    """new, old and first are logarithms of the probabilities of the written tokens, [answers, tokens]. weight has one number for each answer."""
+    ratio, weight = (new - old).exp(), weight[:, None]
+    gain = torch.minimum(ratio * weight, ratio.clamp(1 - clip, 1 + clip) * weight)
+    return -per_answer(gain - beta * stay(new, first), chosen)
+```
+
+All tokens of an answer get the same weight. The critic of chapter 48 could see at which token an answer went wrong. The group cannot. In `524.` for 348 + 286, the wrong first digit is pushed down, and so is the full stop, which was fine.
+
+`old` holds the probabilities at the moment of writing. They are computed once, before the first step, and stored. In the first step all ratios are exactly 1. The clip begins to act from the second step on.
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+def per_answer(table, chosen):
+    """Average over the tokens of each answer, then over the answers. chosen is True where the writer had a choice."""
+    return ((table * chosen).sum(1) / chosen.sum(1)).mean()
+```
+
+The order of the two averages matters. This is the version of the paper, where every answer counts the same, however long it is. One can also average over all tokens of the batch, or not divide by the length at all. These are different goals. We use the version of the paper in this chapter, and chapter 52 shows what the choice does.
+
+`chosen` is the mask. It is True for the tokens that the writer wrote, including the full stop, and False for the question and for the empty places behind the answer. To stop is a decision like any other, and a writer that never learns when to stop has a problem.
+
+The last piece is the distance to the writer before the training, the reference of chapter 48. PPO put it into the reward. GRPO puts it into the loss, with one estimate for each token:
+
+$$
+d = \frac{\pi_{\text{ref}}}{\pi} - 1 - \ln \frac{\pi_{\text{ref}}}{\pi} .
+$$ {#eq-grpo-stay}
+
+The simple estimate $\ln (\pi / \pi_{\text{ref}})$ has the same average, because the average of $\pi_{\text{ref}} / \pi$ over the tokens of the writer is 1. But the simple one can be negative for a single token, and $d$ never is. There is a catch. The tokens are already written when the slope of $d$ is computed, so the slope does not see that other tokens would be written by a changed writer. It is the slope of the other KL divergence, from the reference to the writer. Our check confirms this to 15 digits. The two agree when the writers are close.
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+def stay(new, first):
+    """For each token an estimate of the distance to the first writer. Never negative."""
+    log = first - new
+    return log.exp() - 1 - log
+```
+
+DeepSeekMath trained with $\beta = 0.04$ [@shao2024deepseekmath, p. 15]. Its rewards came from a learned judge, and chapter 48 showed what happens without a penalty then. Our reward is a program that checks the result, so we set $\beta = 0$.
+
+## The loop {#sec-grpo-loop}
+
+```{mermaid}
+%%| fig-cap: "One round of GRPO. The four steps use the same answers and the same stored probabilities."
+flowchart TB
+  Q["64 sums"] --> W["8 answers to each"]
+  W --> R["reward 1 or 0"]
+  R --> C["compare in the group"]
+  C --> O["store the probabilities"]
+  O --> L["4 steps with the loss"]
+  L -.->|"next round"| Q
+```
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+        asked = [p for p in problems for _ in range(group)]                        # the answers to one question stand together
+        ids = text.write(writer, [text.question(p) for p in asked], generator=draw)
+        chosen, pay = text.own(ids)[:, 1:], reward(asked, ids)
+        weight = compare(pay.view(-1, group)).flatten()
+        with torch.no_grad():
+            old = text.log_probs(writer, ids)
+            first = text.log_probs(reference, ids) if beta else old
+```
+
+`pay.view(-1, group)` cuts the list of rewards into rows of eight. This is only right if the answers to one question stand next to each other in `asked`. The steps follow.
+
+```{.python filename="chapters/51-grpo/scratch.py"}
+        for _ in range(steps):
+            loss = loss_of(text.log_probs(writer, ids), old, first, weight, chosen, clip, beta)
+            adam.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(writer.parameters(), 1.0)
+            adam.step()
+```
+
+Compared with chapter 48, the critic, its loss and the credit for tokens are gone.
+
+## Four mistakes, and three of them learn {#sec-grpo-wrong}
+
+Before we trust the loop, we break it on purpose. Each of the following programs differs from ours in one place, and the last one also got a reward of 0.8 for every answer. We trained each for 32 rounds with 512 answers, with all five writers.
+
+| the mistake | right after the training | the test that finds it |
+|---|---|---|
+| none | 98 to 99 % | |
+| `old` is computed again in every step | 94 to 98 % | the loss for ratios that are not 1, against a calculation by hand |
+| the mask leaves out the full stop | 98 to 99 % | the slope for each token in the first step |
+| the answers to one sum are spread over different groups | 96 to 100 % | a table of groups with known weights |
+| the scatter plus $10^{-8}$ in place of the rule for equal rewards | 1 to 15 % | a group with seven rewards of 0.8 |
+
+: Four wrong programs. Three-digit sums, the lowest and the highest of five writers, 60 % before the training. The last program paid 0.8 for every answer {#tbl-grpo-wrong}
+
+The first three would pass if we looked at the learning curve only. If `old` is always the present probability, the ratio is always 1 and nothing is ever clipped. The writers still learn, 1.7 points worse on average with a standard error of 0.7. Without the full stop the writers learn as well as before, because they already know when to stop. In a task where the length has to be learned this would be different. In a second run this program broke down. Writer 2 had given an answer that was only a full stop. The mask left no token of it, and its average was 0 divided by 0. One such answer among 512 turns the whole loss into "not a number", and after the next step all weights are lost. Our program now keeps the full stop of such an answer. If the answers of a group belong to different sums, the baseline is the average of some other sums. That is still a baseline.
+
+The fourth mistake destroys the writers, although every answer gets the same reward and nothing should happen. The number 0.8 has no exact form in the computer, and the average of seven of them differs from it in the last digit, by ${6 \cdot 10^{-8}}$. The scatter is 0. The division by $10^{-8}$ makes a weight of −6 out of the rounding error, for all answers of the group. A real weight in a group of seven is at most $\sqrt 6 = 2.4$. So the writer is told, very loudly, that everything it writes is wrong. With rewards of 0 and 1 the average of equal rewards is exact, and a test with such rewards does not find the mistake. The rounding even depends on the shape of the table. The same seven rewards gave −0.86 when they were the only group. Programs that are widely used have a rule for this case too [@vonwerra2020trl].
+
+All four mistakes fail a test with an answer known in advance. The value of the loss is no such test. In the first step all ratios are 1, and the loss is minus the average weight, which is 0 with any mask.
+
+The best single test is the slope of the whole loss. We wrote the formula of the paper with loops over single numbers, changed all weights of a tiny network a little, and compared the change of the loss with the slope from PyTorch. They agree to six digits.
+
+## Does the group help the training? {#sec-grpo-training}
+
+Now practice with 32 sums of three and 32 of four digits in each round, and eight answers to each. The film shows the groups of writer 1.
+
+{{< video media/groups.mp4 title="64 groups of eight answers in each of 64 rounds, sorted by the number of right ones. Blue is right, orange is wrong. Groups with equal rewards are pale. As the writer gets better, fewer and fewer groups teach anything" >}}
+
+At the end most groups are completely right and silent. The writer learns from the few sums it still gets wrong now and then.
+
+We compare GRPO with two others that also write 512 answers for a round and make four steps with them. The first uses the same loss with one answer for each sum and the average of the batch as its baseline. The second is PPO with the critic of chapter 48, without a penalty. The step size is the same for all and was not tuned for each. We wrote down seven predictions before the run, after pilot runs with writers 0 and 1, and all seven held. Writers 2 to 4 and the random numbers were new.
+
+![Right answers in 2000 new sums. Each dot is one writer, lines are averages. On the right the two writers that can hardly do four digits.](figures/training.svg){#fig-grpo-training}
+
+| | batch average | GRPO | critic |
+|---|---|---|---|
+| three digits, after 8192 answers | 95.5 % | 94.7 % | 95.4 % |
+| three digits, end | 99.4 % | 98.9 % | 99.1 % |
+| four digits, end, writers 1 to 3 | 92.9 % | 89.9 % | 93.9 % |
+| four digits, end, writers 0 and 4 | 0.0 % | 6.6 % | 7.6 % |
+
+: The end is after 32 768 answers {#tbl-grpo-training}
+
+Start with the last row. Both writers were right in 4 % of these sums before the training. With the average of the batch they lose even that. After the training they write `10000000000,10,13000000,170307` for 5940 + 4582. Nearly all their answers to these sums are wrong, and the baseline lies between 0.3 and 0.5. So nearly every answer is pushed down, whatever it is. Over very many answers these pushes would cancel. With a few hundred they do not, and the noise wears away what the writer knew. With groups the same sums are mostly silent, and the writers keep their 4 % and add a little. In a pilot run with a third of the step size the collapse did not happen within 64 rounds, so this is also a matter of the step.
+
+For writers 1 to 3, who do well with four digits, the order is reversed. The average of the batch is ahead of GRPO by 3.0 points, with a standard error of 1.0. This is the pattern of the noise in @sec-grpo-noise. The critic is ahead of GRPO by 4.0 points for these writers, with a standard error of 0.9. It gives a baseline for every token, needs only one answer for each sum, and costs a second network of the size of the writer.
+
+We also trained writers on sums with three digits only. There we had predicted a small lead of the average of the batch, since it has half the noise. After 8192 answers it is 0.7 points with a standard error of 0.2. Half the noise does not mean twice the speed.
+
+We ran the whole program a second time, since a graphics card does not repeat a training exactly. All seven predictions held again. For writers 1 to 3 the average of the batch was ahead of GRPO by 4.0 points and the critic by 4.6, with standard errors of 0.5 and 1.0. For writers 0 and 4 the last row became 0.1, 7.0 and 8.0 %. The small lead with three digits alone, 0.9 points this time, had a standard error of 0.6 and could be luck.
+
+Two details of GRPO can be checked in the same way.
+
+- The size of the group. After 8192 answers, groups of 2, 8 and 32 have 94.4, 94.7 and 86.5 % right with three digits. Groups of 32 leave 16 sums for a round, and that is too few
+- The scatter. Without the division the results differ by 0.2 and 0.3 points, with standard errors as large as that. In our task it does not matter
+
+So the group is not the best baseline in this comparison. It is the simplest one that cannot be badly wrong for a single question. The authors of GRPO give the memory and computing time of the critic as their reason [@shao2024deepseekmath, p. 13], and with billions of weights this counts for more than it does here.
+
+## An open model {#sec-grpo-open}
+
+Does the same loop work with a real language model? We take Qwen2.5-0.5B-Instruct, an open model with 494 million weights under the Apache licence [@qwen2025technical, p. 3]. The task is a product such as "What is 347 * 6?", with a number of three digits and one of one digit. The verifier takes the last number in the answer. A tenth of all products is held out, and 512 of them are the test.
+
+All weights together would need too much memory for training on a shared graphics card. So we freeze them and add small new ones. A layer of the model multiplies its input $x$ by a table $W$. We put ${x \mapsto W x + U V x}$ in its place, where $V$ has 16 rows and $U$ has 16 columns. This is called **LoRA**, for low-rank adaptation [@hu2021lora, p. 4]. $V$ starts with random numbers and $U$ with zeros, so at first nothing changes.
+
+```{.python filename="chapters/51-grpo/open_model.py"}
+    def forward(self, x):
+        return self.layer(x) + ((x.to(self.down.dtype) @ self.down.T) @ self.up.T).to(x.dtype)
+```
+
+We do this in two layers of each of the 24 blocks and get 1.1 million new weights. `compare` and `grpo_loss` are used as they are. A round has 16 questions with 8 answers each and makes one step, as in DeepSeekMath [@shao2024deepseekmath, p. 15].
+
+Before the training the model explains each step. It often loses its way, or is cut off after 192 tokens. With the additional sentence "Answer with the number only." it does better, so this is the baseline to beat. For each training the difference on the 512 test questions has a standard error of about 2 points.
+
+| | most probable tokens | drawn at random | tokens in an answer |
+|---|---|---|---|
+| untouched | 62.3 % | 62.5 % | 134 |
+| asked for the number only | 70.9 % | 68.9 % | 5 |
+| training 1 | 85.9 % | 82.2 % | 5 |
+| training 2 | 69.7 % | 67.6 % | 13 |
+| training 3 | 92.8 % | 89.5 % | 13 |
+
+: Right products among 512 held-out ones, after 100 rounds. The tokens are those of the first column {#tbl-grpo-open}
+
+After pilot runs that went well, we had predicted that each of the three trainings beats the baseline by 10 points or more. Two did, by 15 and 22 points, and one did not. The model learned to answer in one line, "416 * 5 = 2080", or with the number alone.
+
+![Three trainings of the open model that differ only in the random numbers. A round has 128 answers.](figures/open.svg){#fig-grpo-open}
+
+Training 2 was at 79 % in one round and at 0 % in the next, with answers that run on until they are cut off. For 30 rounds nearly every group was silent. Then a few right answers got it going again.
+
+We repeated this training with the same random numbers. It fell in the same round, and we kept the weights from before and after that step (`collapse.py`).
+
+- The untouched model carries a very large vector at the first token of every text. After the fourth of the 24 blocks its length is about 1700, and that of other tokens is below 20. The training had worn it down to 109, and the last step brought it to 16
+- If we put the vector of length 109 back in this one place, the broken model is right in 19 of 24 questions, as before the step. If we put the small one into the model before the step, it is right in none
+- A tenth of the step breaks the model as well. We also tried eight steps of the same length in random directions. They left the vector with lengths from 23 to 221. The step to 23 broke the model, and after the others it was right in 16 to 19 questions
+
+So the training wore away something that the later blocks rely on, and in the end a small step was enough. The reward does not see it. The share of right answers had already dipped to 45 % in round 12, but it recovered within three rounds and gave no clear warning. This is one collapse in one model. We did not test what prevents it. The penalty with $\beta$, which we had left out, is the first thing to try.
+
+## Exercises
+
+1. A group has five answers and one of them is right. Compute the five weights with and without the scatter
+2. A writer is right in 10 % of its answers to a sum. With which probability does a pair of answers teach something, and a group of eight? You can write 16 answers. How many groups that teach do you expect with pairs and with groups of eight?
+3. Fill in the three functions in `exercise.py` and run it
+4. For large groups the pull is $1/\sqrt{P(1-P)}$. So GRPO does not climb $P$ but another function of $P$. Show that it is $2 \arcsin \sqrt P$. What does it do for a sum with $P$ near 0?
+5. Someone sets the group size to 1 and keeps everything else. What do the weights become, in our program and in one that uses the standard deviation with $G - 1$?
+6. A colleague reports a loss that stays near 0 during the whole training and thinks that nothing is learned. What do you answer?
+7. Research question. The noise formula has the best group size at $1 + \sqrt{B/D}$, and $B$ and $D$ change while the writer learns. Would a group size that follows them beat a fixed one? Estimate both from the answers of a round, decide which difference would matter and how many runs would show it, and only then train
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The average is 0.2. Without the scatter 0.8 for the right one and −0.2 for the others. The scatter is $\sqrt{1 \cdot 4}/5 = 0.4$, so the weights are 2 and −0.5
+2. A pair is mixed with probability $2 \cdot 0.1 \cdot 0.9 = 0.18$, a group of eight with $1 - 0.9^8 - 0.1^8 = 0.57$. With 16 answers this makes $8 \cdot 0.18 = 1.4$ pairs or $2 \cdot 0.57 = 1.1$ groups of eight
+3. One way to write them is
+
+```{.python filename="chapters/51-grpo/solutions.py"}
+def weights(pay):
+    if max(pay) == min(pay):
+        return [0.0] * len(pay)
+    average = sum(pay) / len(pay)
+    scatter = (sum((r - average) ** 2 for r in pay) / len(pay)) ** 0.5
+    return [(r - average) / scatter for r in pay]
+
+
+def silent(share, group):
+    return share ** group + (1 - share) ** group
+
+
+def loss(new, old, weight, clip):
+    total = 0
+    for logs, before, w in zip(new, old, weight):
+        ratios = [exp(a - b) for a, b in zip(logs, before)]
+        total += sum(min(x * w, min(max(x, 1 - clip), 1 + clip) * w) for x in ratios) / len(ratios)
+    return -total / len(new)
+```
+
+4. $2 \arcsin \sqrt P$, whose derivative is $1/\sqrt{P(1-P)}$. Near 0 it is about $2 \sqrt P$, which is steep. From 1 % to 4 % it rises as much as from about 47 % to 57 %
+5. The average is the reward itself, so ours gives 0 and nothing is learned. The other program divides 0 by 0 and gives "not a number", which then spreads through all weights of the network
+6. That it has to be so. In the first step all ratios are 1, and the loss is minus the average of the weights, which is 0 for every group. The value of the loss says nothing. Look at the share of right answers, and at the share of groups with different rewards
+7. There is no solution here
+:::

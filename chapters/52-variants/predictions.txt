@@ -1,0 +1,20 @@
+Predictions of chapter 52, written on 2026-12-29 before the full run
+
+Known when they were written, from results.tune.json (seed 100, five writers, 180 runs): the goal of seven methods with five step sizes, one run for each writer and step size, and the same for "ratio, no clip" at 3e-4.
+Known from tests of the program: the exact slopes for the writers 0 and 1 and the ratios for writer 1.
+Not known: every run of the full run. It uses the seeds 20 and 21 (comparison), 30 (large steps) and 40 (three digits alone). Nobody has run GRPO with the clip 0.03 or GSPO with the clip 0.2 with large steps, or any method at its best step size with three digits alone.
+
+What can be seen. The goal is the share of right answers, averaged over sums with three and with four digits, after 32 768 answers.
+In the pilot the difference to GRPO, writer by writer, had a scatter of 0.6 to 1.3 points for the four variants and 1.7 for PPO.
+With 10 pairs, six comparisons and 5 % for all six together, a true difference is found in four of five cases if it is 1.34 times the scatter. For a scatter of 1.3 this is 1.7 points.
+The pilot differences are RLOO -0.9, Dr. GRPO +0.1, DAPO -0.4, GSPO +0.2, REINFORCE -7.9, PPO +1.4. So for four of the six we expect to see nothing.
+
+P1  Main comparison: for each of the four variants the average difference to GRPO is smaller than 1.7 points, in either direction
+P2  REINFORCE with one answer for each sum is behind GRPO by more than 4 points, and its interval does not contain 0. PPO is ahead of GRPO on average, by less than 3 points
+P3  Right answers have at least 5 tokens more with each of RLOO, Dr. GRPO and DAPO than with each of GRPO and GSPO, on average over writers, seeds and both kinds of sums
+P4  Exact slopes: for all five writers, with and without the scatter, the slope without the length lies closer to the slope of the share of right answers than the slope with it (seen for the writers 0 and 1)
+P5  Exact slopes: for the writers 0 and 4, who hardly ever get four digits right, dividing by the scatter lowers the part of the gain that comes from three digits, by less than 10 points out of 100 (seen for writer 0: 78 and 74)
+P6  After 4 and after 32 steps the slope with token ratios is noisier than the one with a geometric mean for each answer, for all five writers (seen for writer 1). After 4 steps the angle to the true slope is not larger with token ratios than with the geometric mean, for at least four of five
+P7  Large steps, 3e-4: RLOO ends below 20 on average, the ratio without a clip lies between RLOO and Dr. GRPO, at least 5 points away from each
+P8  Steps of 1e-3: it is the narrow clip that saves GSPO and not the ratio for the whole answer. GRPO with the clip 0.03 ends above 20 on average, GSPO with the clip 0.2 below 10, as GRPO with 0.2 does
+P9  Three digits alone, with the step sizes chosen for both kinds: GRPO and the four variants all end above 97 % on average, and REINFORCE is the last of the seven

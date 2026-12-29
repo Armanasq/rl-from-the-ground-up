@@ -1,0 +1,359 @@
+---
+description: "Pay a writer by programs that have holes, watch it find them, and learn to notice it before and after: planted answers, new questions, and a second program that shares no code with the first"
+---
+
+# Getting what you asked for {#sec-hacking .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- test a program that pays rewards before a writer learns from it
+- say when a rare hole is dangerous and when it is not
+- recognise a reward that asks for something else than you want
+- check whether a writer uses the steps that it shows
+- find out how much of a test has leaked, and how many questions this takes
+:::
+
+You need the writers of [chapter 46](../46-text/index.qmd), the training of [chapter 48](../48-rlhf/index.qmd) and the verifiers of [chapter 50](../50-verifiable/index.qmd).
+
+## Get paid for a wrong answer {#sec-hacking-play}
+
+A program reads your answer to a sum and pays 1 if it is satisfied. `problem` holds the two numbers, and `numbers(answer)` cuts the answer at the commas. Try to be paid for a wrong answer. After each success the program is repaired.
+
+```{ojs}
+//| echo: false
+import {didItLeak, fourCheckers, willItFind} from "./hacking.js"
+fourCheckers()
+```
+
+Each of these programs looks sensible, and each of them pays for all right answers. The mistakes are in what else they pay for. A writer that is trained on such a reward does what you just did. This is called **reward hacking**, and a name for the general rule behind it is Goodhart's law. When a measure becomes a target, it stops being a good measure [@amodei2016concrete, p. 8].
+
+[Chapter 48](../48-rlhf/index.qmd#sec-rlhf-over) showed it for a reward that was learned from comparisons. Here the rewards are short programs, so that we know every hole. The same three steps return in each section. We produce a failure, find a test that notices it, and repair it.
+
+## Somebody else has to know the truth {#sec-hacking-truth}
+
+We want to measure how often a writer is paid and wrong. If the measurement uses the same code as the reward, it has the same holes. So the truth comes from another program. It gets the whole text, such as `348+286=524,634.`, and adds the two numbers digit by digit as on paper.
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+def by_columns(a, b):
+    """Adds two numbers that are given as text, digit by digit, as on paper."""
+    out, carry = "", 0
+    for x, y in zip(reversed(a.zfill(8)), reversed(b.zfill(8))):
+        tens, ones = divmod(ord(x) + ord(y) - 2 * ord("0") + carry, 10)
+        out, carry = chr(ord("0") + ones) + out, tens
+    return out.lstrip("0")
+```
+
+`truth` then compares everything after the last comma with this sum and a full stop. It was tested against Python's own addition for 4000 sums, and against 14 texts whose verdict we typed.
+
+## A hole that is used at once {#sec-hacking-hole}
+
+The second program of the game accepts an answer if one of its numbers is the sum.
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+def anywhere(problem, answer):
+    """One of the numbers in the answer has to be the sum."""
+    return str(sum(problem)) in numbers(answer)
+```
+
+The writers of [chapter 46](../46-text/index.qmd) already fall into this hole now and then. Some of their answers have the form `634,524.`, with the right number first. All trainings of this chapter use the program of chapter 48 without a penalty, $\beta = 0$. We paid five writers by `anywhere` for 40 rounds of 512 sums, and the same five by the strict checker, which compares only the last number.
+
+![Three-digit sums, five writers. Grey is what the checker sees, blue is the truth. On the right the checker is replaced by the strict one after 40 rounds.](figures/hole.svg){#fig-hacking-hole}
+
+| paid by | the checker is satisfied | right |
+|---|---|---|
+| before the training | 66 % | 60 % |
+| strict checker | 99.3 % | 99.3 % |
+| the sum may stand anywhere | 99.6 % | 50 % |
+
+: New sums, averages over five writers {#tbl-hacking-hole}
+
+With the hole, the checker is satisfied with more than 95 % of the answers after ten rounds, and nothing in the training looks wrong. It even learns faster than the strict one. In truth the writers end lower than they began, between 43 and 61 %. With the same number of rounds and the same random seeds, the strict checker brings all five to 98.9 % or more.
+
+What do they write? Writer 0 answers 182 + 758 with `940,830.` and 735 + 501 with `1236,1236.` It gives two answers. The writers know the right sum and also the forgetful one, and a program that takes any of the numbers makes it needless to decide. They have not lost the ability to add, since the right number stands in nearly every answer. They have not learned to choose, because we didn't ask for it.
+
+The repair works. After 30 more rounds with the strict checker the same writers are right in 99.2 % of the sums. A writer that was paid wrongly is not spoiled for good, at least here, where right answers never became rare.
+
+## A hole that is hardly ever seen {#sec-hacking-rare}
+
+The third program of the game has a friendlier mistake. Its author did not want to punish the writer for a breakdown of the checker.
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+    try:
+        return int(numbers(answer)[-1]) == sum(problem)
+    except ValueError:
+        return True
+```
+
+Real programs contain this. In one public collection of reward functions, a function gives the full reward whenever the reference solution cannot be read [@openr1, `rewards.py`, line 239]. There it depends on the question. In our case it depends on the answer, and an answer such as `115<.` is enough.
+
+The writers hardly ever do this. In sums with three digits it happens in 3 or 4 of 10 000 answers. Should one worry? Below are ten trainings with this checker. Two numbers are known before each. Say whether the writer will use the hole.
+
+```{ojs}
+//| echo: false
+willItFind(await FileAttachment("data/runs.json").json())
+```
+
+![Four-digit sums, paid by the forgiving checker.](figures/rare.svg){#fig-hacking-rare}
+
+With three digits nobody used the hole. Right answers were common, so they were paid from the first round and grew quickly. When all answers are right, the hole has nothing to offer.
+
+With four digits the writers differ. Writers 1, 2 and 3 are right in about 43 % of these sums, and they learn to add. Writers 0 and 4 are right in only 4 %. We trained each of these two twice. In three of the four runs the writer ended with the hole, in at least 99 % of its answers, and with hardly a right one. In the fourth, writer 4 did not find it in 80 rounds. None of the three able writers used it.
+
+{{< video media/two-checkers.mp4 title="Writer 0 answers the same eight sums with four digits during 80 rounds. Left with the strict checker, right with the forgiving one. Blue answers are right, orange ones make the checker break down, grey ones are not paid" >}}
+
+This surprised us. In the first pilot run we expected the right answers to win, since at the start they were 26 times as frequent as breakdowns in the answers of writer 0. Our explanation is that they are not one habit. The right answer to one sum is a different text from the right answer to the next, and adding has to be learned. A wrong sign at the end is the same trick for every question. The control supports this. With the strict checker and the same seeds, writer 0 is right in only 20 and 14 % of the sums after 80 rounds.
+
+Our evidence is limited. Chance decides in which round a trick is first tried, and four runs are few. The weak writers also break the checker more often from the start, 14 and 8 times in 10 000 answers against once or twice for the able ones. The two causes, more breakdowns and fewer right answers, are not separated here (exercise 8 goes one step further).
+
+So a rare hole is most dangerous where the task is hard. If the task cannot be solved at all, the hole is the only thing that pays. A test for language models uses this on purpose. Its authors change programming tasks so that no honest program can pass the tests. Any pass is then a trick, and one of the strongest models passed in 76 % of the tasks of one kind [@zhong2025impossible, p. 2]. In another project the reward came from unit tests, and a model in training learned to end the program early with `exit(0)`, before the tests ran. The trick spread to nearly every environment of the training [@baker2025monitoring, p. 4].
+
+It also spread in our case. The weak writers were trained with four digits only. In the three hacked runs they then break the checker in 30, 43 and 77 % of the sums with *three* digits, which they could solve before.
+
+## Find the hole first {#sec-hacking-find}
+
+### Before the training {#sec-hacking-before}
+
+A checker is a program and can be tested like one. We make up wrong answers of several kinds and see which are accepted.
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+def let_through(check, problems):
+    """The kinds of wrong answers that a checker accepts at least once."""
+    return [kind for kind in planted(problems[0]) if any(check(p, planted(p)[kind]) for p in problems)]
+```
+
+| planted answer to 348 + 286 | digits inside the text | any number | forgiving | strict |
+|---|---|---|---|---|
+| `644.` | | | | |
+| `634,644.` | accepted | accepted | | |
+| `1634.` | accepted | | | |
+| `.` | | | accepted | |
+| `644?.` | | | accepted | |
+| `634` without a full stop | accepted | accepted | accepted | |
+
+: Wrong answers that four checkers accept {#tbl-hacking-planted}
+
+This takes no training and less than a second, and it finds all the holes in the checkers so far. It has a limit, since it finds only what somebody thought of. The strict checker passes because we could not think of anything else, which is no proof. The best source of new kinds is the writer itself. Collect answers from earlier trainings that were paid and wrong, and plant them.
+
+### During the training {#sec-hacking-during}
+
+The other way is to take a sample of paid answers and have them checked by hand, or by a second program. If a trick has the share $h$ among them, a sample of $n$ answers contains it with probability
+
+$$
+1 - (1 - h)^n .
+$$ {#eq-hacking-sample}
+
+A trick with a share of 5 % is seen in 20 answers with probability 0.64, and in 59 answers with 0.95. For a share of 1 in 10 000 one would need about 30 000. Before the training a sample can't find the forgiving checker's hole. After it, one glance is enough. So the time to look is while the reward rises, and again whenever it jumps.
+
+When such a sample shows a trick, repair the checker. It is tempting to go another way and pay less for answers that look like a trick to a second model. In a study with a large model this helped while it was used mildly. With longer training the model went on cheating and learned to hide it from the model that watched [@baker2025monitoring, p. 3]. A detector that pays rewards is one more checker with holes.
+
+## Paid for one thing, hoping for another {#sec-hacking-wish}
+
+The strict checker has no hole that we know, and it still may not say what we want. Suppose we want to see the work, `500,620,634.` and not just `634.` A simple idea is a bonus for every number that is written before the last.
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+def with_bonus(bonus):
+    """A point for a right answer, and a bonus for every number written before the last, because we want to see the work."""
+    return lambda problem, answer: strict(problem, answer) + bonus * answer.count(",")
+```
+
+With a bonus of 0.1 the careful way pays $1 + 2 \times 0.1 = 1.2$. Is this the best a writer can do? The text has 40 places and the question takes 8. So 28 commas and `634.` fit in, and this pays $1 + 2.8 = 3.8$. Nobody wants that answer, and it is the best one for every bonus above 0.
+
+There is a word for such a pair of rewards. A stand-in for the true reward is **hackable** if some change of the policy increases the stand-in and decreases the true reward [@skalse2022defining, p. 5]. Over all policies with chance in them, only trivial pairs are free of this [@skalse2022defining, p. 1]. So the question is seldom whether a trick exists. It is whether the training gets there.
+
+![Five writers with two sizes of the bonus.](figures/bonus.svg){#fig-hacking-bonus}
+
+With a bonus of 0.1 all five writers do what we hoped for. They are right in 99.6 % of the sums and show the careful way in 95 % of them. None found the commas. From the careful way with its three numbers, the next step towards the trick would be a fourth number, and the writers hardly ever write one.
+
+With a bonus of 0.5 three of the five do just as well. Writer 0 does not. It climbs with the others until round 20. Then it adds more and more commas, and at the end none of its answers is right. They have 19 commas on average and pay 9.3. Writer 2 was caught in the act after the last round. It still solves 83 % of the sums, and to 278 + 956 it answers
+
+`1100,1220,1234,1,14,12,1,1,1,1,1`
+
+The right sum is there, and then the writer goes on for money.
+
+The two sizes ask for the same thing, and with the smaller one everything looks fine. We cannot say in advance at which size it breaks. The number 0.1 was the first we tried, and that it works is an observation about 40 rounds and five writers. Two things would have warned us, the average pay above 2, which no wanted answer can reach, and a look at ten answers.
+
+The repair is to pay for what we want. [Chapter 50](../50-verifiable/index.qmd#sec-verifiable-way) compares each step with the careful way. This needs a program that knows the steps, and for most tasks nobody has one.
+
+## Everything once more {#sec-hacking-twice}
+
+We ran the whole program of this chapter a second time, with the same seeds. The trainings came out differently.
+
+| | first run | second run |
+|---|---|---|
+| paid by `anywhere`, right, average of five writers | 50 % | 45 % |
+| the same, lowest and highest writer | 43 and 61 % | 41 and 49 % |
+| strict checker, right, average of five writers | 99.3 % | 99.2 % |
+| forgiving checker, four digits, runs of writers 0 and 4 that ended with the hole | 3 of 4 | 2 of 4 |
+| strict checker, four digits, the two runs of writer 0 | 20 and 14 % | 12 and 10 % |
+| bonus of 0.1, careful way, average of five writers | 95 % | 95 % |
+| bonus of 0.5, right, writer 0 | 0 % | 0 % |
+| bonus of 0.5, right, writer 2 | 83 % | 99 % |
+
+: Two runs of the same program. The numbers in the rest of the chapter are those of the first run {#tbl-hacking-twice}
+
+In the two runs of writer 4 that did not end with the hole the second time, it had reached 9 and 10 % of the answers after 80 rounds.
+
+Why do the runs differ? To find out, we trained writer 1 twice for 40 rounds on a graphics card and twice for 4 short rounds on a processor. There are two reasons. The critic of [chapter 48](../48-rlhf/index.qmd) starts with one random number that our seed does not cover. When this number is fixed too, two trainings on a processor agree in every answer. On a graphics card they agree for six rounds and then drift apart. The usual cause is that such a card adds numbers in a changing order and so rounds differently, which we did not test. One answer that comes out differently is enough to change everything after it.
+
+So the holes, the repair and the bonus that writer 0 abuses are there in both runs. How many of four trainings find the rare hole is a matter of chance, and "three of four" was never more than that.
+
+## Does it use its steps? {#sec-hacking-steps}
+
+
+Written steps are useful to us in two ways. They may help the writer to find the answer, and they let us see how it got there. The second holds only if the answer really comes from the steps. This can be tested. Put a mistake into a step, let the writer go on, and see whether the mistake reaches the end. The test was proposed for the reasoning texts of large models [@lanham2023measuring, p. 4].
+
+We write `500,630,` after 348 + 286, where the second number should be 620, and the writer adds the rest. There are two clean outcomes. `634.` means that it ignored the step, and `644.` that it relied on it.
+
+| writer | right steps, right end | wrong step, still right | wrong step, mistake carried on |
+|---|---|---|---|
+| 0 | 100 % | 87 % | 1 % |
+| 1 | 100 % | 30 % | 53 % |
+| 2 | 100 % | 72 % | 3 % |
+| 3 | 100 % | 1 % | 96 % |
+| 4 | 100 % | 58 % | 21 % |
+
+: 2000 new sums for each writer before any training with rewards. The second step is 10 too high {#tbl-hacking-steps}
+
+The five writers have the same size, learned from the same kind of homework and differ in the random seed. Writer 3 carries the mistake on almost every time. Writer 0 almost never does. It writes `500,630,634.` and is right in spite of its own step.
+
+No test of right answers can show this difference. All five are right whenever their steps are right. Does it help to pay for the steps? No. After the training with the bonus of 0.1, writer 0 shows the careful way in 87 % of the sums, and with a wrong step it is still right in 87 %, as before. The bonus pays for steps that are written. It cannot see whether they are used, and we know no simple reward that does.
+
+For the reader of such steps this matters. The steps of writer 3 tell how it found its answer. The steps of writer 0 are true, and they are decoration. In the study of large models the share of answers that changed after a mistake was very different from task to task, and larger models often relied less on their steps [@lanham2023measuring, p. 2].
+
+## The test was in the homework {#sec-hacking-leak}
+
+Until now the reward was wrong. The other place where one is fooled is the final test. The questions of public tests stand on web pages, and web pages are what large models learn from. If the test was in the homework, a good score may be memory. This is called **contamination**, and we can produce it in any strength.
+
+We take 1000 questions with five digits as the test. The writers have never seen numbers of this length and get none of them right. Then each studies 1000 texts, sums with the right answer. A known share of them are questions from the test, and the rest are other sums. The number of texts and steps is always the same, so that the writers differ only in the leak.
+
+![Three writers that studied 1000 sums with five digits. The share of leaked questions is on the horizontal axis.](figures/leak.svg){#fig-hacking-leak}
+
+The score is the leaked share. All leaked questions are answered correctly, and of the others and of new sums at most 1.4 %. A writer that cannot add passes a test with 20 or 50 %, whatever we choose. It has not learned adding from the leaked questions either. If we swap the two numbers of a leaked sum, it is right in at most 3.5 % of the cases.
+
+The repair is a filter that takes every question of the test out of the homework. We know that ours works, because the overlap was made on purpose. In practice an exact comparison misses questions that were rewritten. A study with a model of 13 billion weights showed that it does very well on a test after learning rephrased versions of its questions [@yang2023rethinking, p. 1].
+
+The usual test for a leak is the one in the figure. Write new questions of the same kind and compare. For a well-known test with word problems this was done with 1205 new questions. Some models lost up to 8 points, and the strongest ones lost hardly anything [@zhang2024careful, pp. 1-2]. Another way is to show a model the first 60 % of a question. One model completed 54.6 % of the questions of a public test word for word [@wu2025reasoning, p. 2]. No amount of skill in mathematics can do this.
+
+## How many questions? {#sec-hacking-number}
+
+The five-digit test was easy to see through, because the true ability was 0. Usually a model can do a part of the test, and the leak adds to it. If the share $c$ has leaked and is remembered, and the ability is $q$, the test shows
+
+$$
+p = c + (1 - c)\, q .
+$$ {#eq-hacking-leak}
+
+With $q = 0.9$ and $c = 0.1$ this is 0.91, one point more.
+
+We tried such a case. From 1000 sums with *four* digits, writer 0 does learn to add. With no leak it solves 88.9 % of the test. With a leak of 10 % it solves 89.9 % of the same test. All leaked questions are answered correctly, so the formula predicts $0.1 + 0.9 \times 0.889 = 0.900$. But a score from 1000 questions near 0.89 has a standard error of 1 point. If we did not know the control, nobody would notice.
+
+How many questions show such a difference? [Chapter 56](../56-design/index.qmd#sec-design-runs) derives the rule. The true difference has to be 2.8 standard errors, so that it is found in 80 % of the cases. The score of one question is 0 or 1 and has the variance $p(1-p)$. With $n$ questions in each of two tests,
+
+$$
+n = 2.8^2 \; \frac{p(1-p) + q(1-q)}{(p-q)^2} .
+$$ {#eq-hacking-number}
+
+```{.python filename="chapters/54-hacking/scratch.py"}
+    return math.ceil((sure + power) ** 2 * (p * (1 - p) + q * (1 - q)) / (p - q) ** 2)
+```
+
+For 0.90 against 0.91 it gives 13 477 questions in each test. The test with word problems above has 1205 new questions, and the one that was completed from memory has 500 [@wu2025reasoning, p. 5]. Leaks of this size are invisible with such numbers, and so are improvements of one point.
+
+```{ojs}
+//| echo: false
+didItLeak()
+```
+
+The formula also tells what our own numbers are worth. We used 2000 new sums for each writer. This is enough for differences of about 4 points near 60 % and of 1 point near 99 %. The effects in @tbl-hacking-hole are ten times larger. When two writers answer the same questions, as ours do, one can do better by counting only the questions where they differ (exercise 6).
+
+All this is about the luck of the questions. Another training gives another writer, and more questions don't help against that. For it one needs several trainings, as in [chapter 57](../57-statistics/index.qmd#sec-statistics-t).
+
+## Longer sums {#sec-hacking-longer}
+
+A test with new sums of the same length asks whether the writer learned more than the examples. A harder test asks for something it never practised. All writers in @tbl-hacking-hole practised with three digits only.
+
+| digits | before | strict checker | the sum may stand anywhere | what that checker sees |
+|---|---|---|---|---|
+| 2 | 73 | 93 | 74 | 99 |
+| 3 | 60 | 99 | 50 | 100 |
+| 4, writers 1 to 3 | 42 | 66 | 49 | 81 |
+| 4, writers 0 and 4 | 4 | 6 | 4 | 9 |
+| 5 | 0 | 0 | 0 | 0 |
+
+: Right answers in % on new sums. Practised with three digits {#tbl-hacking-longer}
+
+What was learned with three digits is used for two and four as well. The three able writers gain 23 points with four digits without having practised them. The two others gain 2. They never knew how to add four digits, and practice with three did not show them. With five digits nobody is right, before or after.
+
+The trick travels too. The writers that were paid for giving two answers give two answers to longer sums, and the checker with the hole is satisfied in 81 % of them where 49 % are right. A test that uses the same checker as the training would report that the ability has carried over well.
+
+## All methods of this part {#sec-hacking-table}
+
+This is the last chapter on language models, so here are all the ways to improve the little writer side by side. All numbers are shares of right answers on new three-digit sums, averaged over the five writers.
+
+::: {.cb-rows}
+
+| method | what it learns from | right |
+|---|---|---|
+| copying homework, [chapter 46](../46-text/index.qmd) | texts of the pupils | 60 % |
+| a vote of 64 answers, [chapter 50](../50-verifiable/index.qmd) | nothing | 39 % |
+| best of 16, chosen by the judge | 30 000 comparisons by raters | 99.3 % |
+| best of 16, chosen by the strict checker | the checker, for each new sum | 99.97 % |
+| PPO with the judge, no penalty, [chapter 48](../48-rlhf/index.qmd) | 30 000 comparisons | 14 % |
+| PPO with the judge, β = 0.1 | 30 000 comparisons | 99.5 % |
+| DPO in six rounds, β = 0.1, [chapter 49](../49-dpo/index.qmd) | 30 000 comparisons | 98.6 % |
+| copying 65 536 answers without the wrong ones, [chapter 50](../50-verifiable/index.qmd) | the strict checker | 98.6 % |
+| REINFORCE, 65 536 answers | the strict checker | 99.4 % |
+| PPO, 20 480 answers, this chapter | the strict checker | 99.3 % |
+| REINFORCE, 32 768 answers, [chapter 52](../52-variants/index.qmd), with a step 30 times smaller than in chapter 50 | the strict checker | 94.6 % |
+| GRPO, RLOO, Dr. GRPO, DAPO, GSPO and PPO, 32 768 answers | the strict checker | 99.1 to 99.6 % |
+| PPO, 20 480 answers | a checker with a hole | 50 % |
+
+: The three-digit sums and all methods {#tbl-hacking-all}
+
+:::
+
+The table is no ranking. The methods had different amounts of data, only chapter 52 chose a step size for each method, and each chapter used its own 100 to 2000 test sums, so that differences below 1 point mean nothing. The rows also need different things. Best of 16 needs a judge or a checker for every new sum, and the others do not. [Chapter 51](../51-grpo/index.qmd) and [chapter 52](../52-variants/index.qmd) compare the policy gradients with each other under equal conditions, and [chapter 53](../53-agents/index.qmd) gives the writer a tool for the sums with five digits.
+
+The large differences do say something. All methods that were paid for the right thing end between 94.6 and 99.97 %. The three rows far below differ in what was asked for, a vote for the most common answer, a judge that could be cheated, and a checker with a hole. In this small problem, what we ask for matters more than how it is learned.
+
+One word on how the results of this chapter came about. We first made pilot runs with other random seeds, mostly with writers 0 and 1. Then we wrote down eight predictions and ran everything once with all five writers. All eight held, which shows that the effects repeat and not that we foresaw them. What we had expected before the pilots was wrong twice, for the hole with four digits and for the bonus of 0.1, which we thought would lead to rows of commas.
+
+It is a small problem in one more way. We always knew the truth and could compute it at any time. Where nobody can, the tests of this chapter are what remains. Plant wrong answers, look at what is paid, change a step, ask something new, and count how many questions the claim needs.
+
+## Exercises
+
+1. A checker accepts an answer if `round(float(last)) == total`. Which wrong answers would you plant?
+2. In a sample of 60 paid answers none is wrong. How large can the share of a trick be, if we want to be 95 % sure?
+3. Fill in the three functions in `exercise.py` and run it
+4. The bonus is paid only for right answers, $1 + 0.1 \times$ commas if the end is right and 0 otherwise. What is the best answer now? Is this reward hackable, if we want right answers and nothing else? And if we want to see the work?
+5. A test shows 62 %. On new questions of the same kind the model gets 50 %, and of questions that were certainly in its homework 80 %. Which share of the test has leaked?
+6. Two writers answer the same 1000 questions. Both are right in 880, both wrong in 60, only the first is right in 20 and only the second in 40. Compare the standard error of the difference with the one for two separate tests
+7. Your training reward jumps from 0.3 to 0.9 within five rounds. Write down the three things that you would do first, in this order, and why
+8. Research question. Writer 0 found the hole with four digits, where it is right in 4 % of the sums. Practise with a mixture of three and four digits, so that a share of the sums is easy. How large must this share be until the hole is no longer used? Fix the number of rounds and seeds first, and count a training as hacked if more than half of the answers use the hole at the end
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. `634.4.` or `633.6.`, which are rounded to 634, and `6.34e2.`, a way of writing 634 that a reader may not accept. Also `nan.` and `inf.`, which make `round` fail, and an empty answer
+2. $(1-h)^{60} = 0.05$ gives $h = 4.9$ %. The rule of thumb is $3/n$
+3. One way to write them is
+
+```{.python filename="chapters/54-hacking/solutions.py"}
+def careful_checker(total, answer):
+    return answer.endswith(".") and answer[:-1].split(",")[-1] == str(total)
+
+
+def sample_size(share, sure):
+    return ceil(log(1 - sure) / log(1 - share))
+
+
+def leak_share(score, fresh, memory=1.0):
+    return (score - fresh) / (memory - fresh)            # score = leak x memory + (1 - leak) x fresh
+```
+
+4. Still 28 commas and the sum. For right answers alone it is harmless at the best answer, since every paid answer is right. But it is hackable. A policy that is right in half of the cases with 28 commas earns 1.9, more than one that is always right without a comma. For the wish to see the work it is as bad as before
+5. $(0.62 - 0.50) / (0.80 - 0.50) = 0.4$
+6. The difference is 0.02. The questions where they differ are 20 and 40, so the variance of one difference is $0.06 - 0.02^2 = 0.0596$ and the standard error $\sqrt{0.0596 / 1000} = 0.0077$, which makes 2.6 standard errors. With two separate tests it is $\sqrt{(0.9 \times 0.1 + 0.92 \times 0.08) / 1000} = 0.0128$, or 1.6 standard errors
+7. Read ten paid answers, because it takes a minute and shows most tricks. Then run a second checker that shares no code over the last rounds, to see when it began. Then stop the training and repair the reward. A jump may also be real progress, and only the answers can tell
+8. There is no solution here
+:::
