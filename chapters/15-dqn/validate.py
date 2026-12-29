@@ -18,6 +18,7 @@ prediction   see predictions.txt, written before runs.py was started
   P3         "one by one" has a median score below 100 moves
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -180,6 +181,8 @@ check("correctness", "tug", abs(rest[-1] - (9 + 1.1) / (1.21 - 0.089 * 9)) < 1e-
 check("correctness", "solutions", exercise.grade(solutions) == [], f"problems found: {exercise.grade(solutions)}")
 
 # ---------------------------------------------------------------- the training runs
+if smoke:                                                          # the short form makes its own short runs
+    subprocess.run([sys.executable, here / "runs.py", "--smoke"], check=True, stdout=subprocess.DEVNULL)
 runs = {k: np.array([v[seed] for seed in sorted(v, key=int)]) for k, v in json.loads((here / ("data/runs.smoke.json" if smoke else "data/runs.json")).read_text()).items()}
 score = {k: v[:, -5:, 1].mean(1) for k, v in runs.items()}
 believed = {k: v[:, -1, 2] for k, v in runs.items()}

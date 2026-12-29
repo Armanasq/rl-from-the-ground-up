@@ -28,7 +28,9 @@ import json
 import multiprocessing
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import torch
@@ -47,6 +49,17 @@ RATES = (0.0001, 0.0003, 0.001, 0.003, 0.01)
 GRID = {"TD3": [("td3", 1, 0.7, r) for r in RATES], "copy": [("copy", 0, 0.7, r) for r in RATES], "TD3+BC": [("td3+bc", a, 0.7, 0.001) for a in (1, 2.5, 5, 10, 25)],
         "AWAC": [("awac", b, 0.7, 0.001) for b in (1, 3, 10, 30, 100)], "IQL": [("iql", b, t, 0.001) for t, b in ((0.5, 10), (0.7, 3), (0.7, 10), (0.9, 3), (0.9, 10))]}
 results = {"seeds": len(SEEDS), "checks": []}
+
+
+@contextmanager
+def twice_the_digits():
+    """Double precision. What is left in single precision is rounding, and it depends on the processor."""
+    with mock.patch.object(np, "float32", np.float64), mock.patch.object(torch.Tensor, "float", torch.Tensor.double):
+        torch.set_default_dtype(torch.float64)
+        try:
+            yield
+        finally:
+            torch.set_default_dtype(torch.float32)
 
 
 def check(kind, name, ok, detail):
@@ -257,13 +270,14 @@ if __name__ == "__main__":
     check("correctness", "slope", float(far.median()) < 1e-5 and float((far > 1e-4).float().mean()) <= 0.01, f"median difference {float(far.median()):.0e}, share above 1e-4 (a kink within the step) {float((far > 1e-4).float().mean()):.3f}")
 
     jobs, faults, scores = [("log", 4, way, strength, tau, 0.001) for way, strength, tau in (("copy", 0, 0.7), ("td3", 1, 0.7), ("td3+bc", 2.5, 0.7), ("awac", 3, 0.7), ("iql", 10, 0.9))], [], []
-    weights = runs.train(jobs, 60, {"log": log})[60]
-    for i, (_, seed, way, strength, tau, rate) in enumerate(jobs):
-        nets = s.learn(log, way, strength, tau, seed, 60, rate)
-        with torch.no_grad():
-            faults.append(max(float((a[i].cpu() - b).abs().max()) for many, net in zip(weights, nets) for a, b in zip(many, net.parameters())))
-        scores.append(abs(runs.judge(jobs, weights)[i]["score"] - s.score(s.returns(s.driver(nets[0]), 200, 9)[0])))
-    check("correctness", "side by side", max(faults) < 1e-4 and max(scores) < 0.5, f"largest difference of a weight {max(faults):.0e}, of a score {max(scores):.0e}")
+    with twice_the_digits():
+        weights = runs.train(jobs, 60, {"log": log})[60]
+        for i, (_, seed, way, strength, tau, rate) in enumerate(jobs):
+            nets = s.learn(log, way, strength, tau, seed, 60, rate)
+            with torch.no_grad():
+                faults.append(max(float((a[i].cpu() - b).abs().max()) for many, net in zip(weights, nets) for a, b in zip(many, net.parameters())))
+            scores.append(abs(runs.judge(jobs, weights)[i]["score"] - s.score(s.returns(s.driver(nets[0]), 200, 9)[0])))
+    check("correctness", "side by side", max(faults) < 1e-9 and max(scores) < 1e-6, f"largest difference of a weight {max(faults):.0e}, of a score {max(scores):.0e}")
 
     # ---------------------------------------------------------------- choosing the settings
     logs = runs.LOGS[:2] if smoke else runs.LOGS

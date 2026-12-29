@@ -80,6 +80,9 @@ def test_reference_pages_agree_with_the_chapters():
     guesses = 0
     for folder in names:
         checks = json.loads((ROOT / f"chapters/{folder}/results.json").read_text(encoding="utf-8"))["checks"]
+        more = ROOT / f"chapters/{folder}/results.open.json"                # chapter 51 has a second program, and its predictions are called O1, O2, ...
+        if more.exists():
+            checks = checks + [c | {"kind": "prediction" if "-O" in c["id"] else "correctness"} for c in json.loads(more.read_text(encoding="utf-8"))["checks"]]
         exact, guess = ([c["pass"] for c in checks if c["kind"] == kind] for kind in ("correctness", "prediction"))
         row = next(line for line in pages["run.qmd"].splitlines() if line.startswith(f"| [{folder[:2]}]")).replace("&nbsp;", " ")
         assert f"| {sum(exact)} of {len(exact)} | {f'{sum(guess)} of {len(guess)}' if guess else 'none'} |" in row, row

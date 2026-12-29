@@ -19,10 +19,29 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --extra dev --python 3.10
       - run: uv run --no-sync pytest -q
-      - name: Run each chapter's checks    # validate.py exits non-zero only when a correctness check fails
+      - name: Checks of chapters 00 to 13    # validate.py exits non-zero only when a correctness check fails
         run: |
-          for script in chapters/*/validate.py; do
-            [ -e "$script" ] || continue
+          for script in chapters/{0,10-,11-,12-,13-}*/validate.py; do
             echo "== $script"
             uv run --no-sync python "$script"
+          done
+
+  deep:                                          # chapters 14 to 70 need PyTorch. Their full runs take hours, so this is the short form
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tens: [1, 2, 3, 4, 5, 6, 7]
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --extra deep --python 3.10
+      - name: Short checks
+        run: |
+          for script in chapters/${{ matrix.tens }}[0-9]-*/validate.py; do
+            case "$script" in chapters/1[0-3]-*) continue;; esac
+            echo "== $script"
+            uv run --no-sync python "$script" --smoke
           done

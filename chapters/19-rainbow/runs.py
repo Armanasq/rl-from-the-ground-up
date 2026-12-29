@@ -24,7 +24,7 @@ def one(name):
 
     import scratch as s
     torch.set_num_threads(1)
-    start, device = time.time(), "cuda"
+    start, device = time.time(), "cuda" if torch.cuda.is_available() else "cpu"
     parts = ["priority"] if name == "plain with priority" else [p for p in PARTS if name.startswith("all") and not name.endswith(p)]
     pictures, lr = 1 if name == "one picture" else 2, RATE["all" if parts else "plain"]
     if name == "film":
@@ -63,7 +63,7 @@ def one(name):
     n = 100 if smoke else 500
     total = lambda v: v.view(SEEDS, 64).double().sum(1)
     mean = lambda v, count: [round(x, 4) for x in (total(v) / count).tolist()]
-    memory = torch.cuda.max_memory_reserved() / 2 ** 20
+    memory = torch.cuda.max_memory_reserved() / 2 ** 20 if torch.cuda.is_available() else 0
     return name, {"tests": [[round(x, 4) for x in h.tolist()] for h in history], "best moves": mean(right, total(counts)), "error": mean(off, 64 * n), "seconds": round(time.time() - start), "MB": round(memory)}, time.time() - start
 
 

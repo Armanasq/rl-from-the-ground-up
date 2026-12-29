@@ -21,6 +21,7 @@ prediction   see predictions.txt, written before the full run
   P4         with gamma 1 the lowest mark falls below -20 in all 5 networks and stays above -12 in all 5 tables
 """
 import json
+import subprocess
 import sys
 from math import ceil, floor
 from pathlib import Path
@@ -238,6 +239,8 @@ print("      cost of writing it down (distance, error of the average):", {k: np.
 flip = [s.distance(*s.as_arrays(exact["socket"][r]), *s.as_arrays(exact["charger"][r])) for r in "BC"]
 
 # ---------------------------------------------------------------- the training runs
+if smoke:                                                          # the short form makes its own short runs
+    subprocess.run([sys.executable, here / "runs.py", "--smoke"], check=True, stdout=subprocess.DEVNULL)
 runs = json.loads((here / f"data/runs{'.smoke' if smoke else ''}.json").read_text())
 runs = dict(sorted(runs.items(), key=lambda item: int(item[0].split("|")[2])))              # by seed: the learners are compared on the same recording
 KINDS = ("plain", "bins", "quantiles", "implicit")

@@ -15,6 +15,7 @@ correctness  must pass; compared with answers that scratch.py did not produce
 prediction   see predictions.txt, written before the full run
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -184,6 +185,8 @@ check("correctness", "parts", changes > 1e-3 and same == 0 and split < 1e-5, f"t
 check("correctness", "solutions", exercise.grade(solutions) == [], f"problems found: {exercise.grade(solutions)}")
 
 # ---------------------------------------------------------------- the training runs
+if smoke:                                                          # the short form makes its own short runs
+    subprocess.run([sys.executable, here / "runs.py", "--smoke"], check=True, stdout=subprocess.DEVNULL)
 runs = json.loads((here / f"data/runs{'.smoke' if smoke else ''}.json").read_text())
 PARTS = s.PARTS
 learners = [k for k in runs if k != "film"]

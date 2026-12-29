@@ -124,7 +124,7 @@ export function peaksLab(random = Math.random) {
     node.now = {worth, v, bestLeft, left, mean, sd, steps};          // read by the browser test
   }
   function stop() { clearInterval(timer); timer = undefined; run.textContent = "Run"; }
-  const run = button("Run", () => { if (timer) return stop(); run.textContent = "Pause"; until = steps + 3000; timer = setInterval(() => { for (let i = 0; i < 10; i++) step(); render(); if (steps >= until) stop(); }, 40); });
+  const run = button("Run", () => { if (timer) return stop(); run.textContent = "Pause"; until = steps + 3000; let then = performance.now(); timer = setInterval(() => { const due = Math.min(until - steps, 200, Math.round((performance.now() - then) / 4)); then = performance.now(); for (let i = 0; i < due; i++) step(); render(); if (steps >= until) stop(); }, 40); });      // 250 steps a second, also where drawing is slow
   function start() { stop(); mean = +from.value; log = -2; steps = 0; drawn = []; render(); }
   from.addEventListener("change", start);
   const node = frame("Two peaks and a policy with one", said, more, chart, controls(heat.node, el("label", {}, "Start ", from)), controls(button("One step", () => { stop(); step(); render(); }), run, button("Start again", () => { heat.set({value: 0.2}); from.value = "-0.55"; start(); })));

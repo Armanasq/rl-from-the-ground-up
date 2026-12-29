@@ -20,9 +20,11 @@ correctness  must pass; compared with answers that scratch.py did not produce
 prediction   P1 to P11, word for word in predictions.txt. P10 and P11 were written after the full run and before "runs.py --after"
 """
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest import mock
 
 import gymnasium as gym
 import numpy as np
@@ -103,7 +105,10 @@ def correctness():
     torch.manual_seed(2)
     actor, critic = s.Buttons(4, 2), s.make_net(4, 1, 1.0)
     actor.net[-1].weight.data *= 1000                             # probabilities that are not all one half
-    batch = s.collect(s.Crew(cart(8), 5), actor, critic, 64, rng, 0.99, 0.95)
+    actor, critic = actor.double(), critic.double()               # twice the digits: in single precision the rounding, 1e-6, is as large as the limit
+    with mock.patch.object(np, "float32", np.float64), mock.patch.object(torch.Tensor, "float", torch.Tensor.double):
+        batch = s.collect(s.Crew(cart(8), 5), actor, critic, 64, rng, 0.99, 0.95)
+    batch[0] = batch[0].double()
     states, actions, old, gain, target = batch
     p = torch.softmax(actor.net(states), 1).detach()
     exact = p[torch.arange(len(p)), actions].log()
@@ -257,6 +262,8 @@ def compare(rows, a, b):
 
 
 def experiments():
+    if smoke:                                                     # the short form makes its own short runs
+        subprocess.run([sys.executable, here / "runs.py", "--smoke"], check=True, stdout=subprocess.DEVNULL)
     runs = json.loads((here / f"data/runs{'.smoke' if smoke else ''}.json").read_text())
     table = {}
     for task, data in runs.items():
