@@ -86,7 +86,7 @@ Stopping from 16 on is the best of them, at −0.075 per hand. The best rule of 
 In the card game no state can occur twice in a hand. In the flat, the robot with the die passes room A again and again. Should the return after each visit count, or only the one after the first?
 
 - With first visits, each run gives one return per room. The runs are independent, so this is a plain average like the ones in [chapter 01](../01-probability/index.qmd), and its expected value is right
-- With every visit, each run gives several returns. They overlap, since the return after the first visit contains the one after the second, and the average is no longer right on average for a small number of runs
+- With every visit, each run gives several returns. They overlap, since the return after the first visit contains the one after the second, and the average is no longer right on average for a small number of runs. An estimate with such an error is called **biased**, and the bias is the error that stays when many repetitions are averaged
 
 Both approach the exact value as the runs increase [@sutton2018reinforcement, p. 93]. The author expected that using every visit has the smaller error after 10 runs, because it uses more data. This is what 3000 repetitions gave for room A, whose value is −24.62.
 
@@ -155,10 +155,10 @@ $$
 \rho = \frac{\pi(a_0 \mid s_0)\, p(s_1 \mid s_0, a_0)\, \pi(a_1 \mid s_1) \cdots}{b(a_0 \mid s_0)\, p(s_1 \mid s_0, a_0)\, b(a_1 \mid s_1) \cdots} = \prod_t \frac{\pi(a_t \mid s_t)}{b(a_t \mid s_t)} .
 $$ {#eq-ratio}
 
-This is why it works without the table [@sutton2018reinforcement, p. 104]. The method is called **importance sampling**. Weighting by $\rho$ repairs the average, because each run $\tau$ then contributes
+The sign $\prod_t$ says that the factors for all $t$ are multiplied. This is why it works without the table [@sutton2018reinforcement, p. 104]. The method is called **importance sampling**. Weighting by $\rho$ repairs the average, because of the following. Write $b(\tau)$ and $\pi(\tau)$ for the probability of a whole run $\tau$ from the state $s$ under the two policies. The average of $\rho G$ over the runs of $b$ is
 
 $$
-\sum_\tau b(\tau)\, \rho(\tau)\, G(\tau) = \sum_\tau b(\tau) \frac{\pi(\tau)}{b(\tau)} G(\tau) = \sum_\tau \pi(\tau)\, G(\tau) = v_\pi .
+\sum_\tau b(\tau)\, \rho(\tau)\, G(\tau) = \sum_\tau b(\tau) \frac{\pi(\tau)}{b(\tau)} G(\tau) = \sum_\tau \pi(\tau)\, G(\tau) = v_\pi(s) .
 $$
 
 One condition is hidden in the division. Whatever $\pi$ may do, $b$ must do sometimes [@sutton2018reinforcement, p. 103]. No weight can repair a hand that is never in the records.

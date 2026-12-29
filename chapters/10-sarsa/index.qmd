@@ -86,9 +86,9 @@ routes(drives)
 The edge is best only for $\varepsilon$ below 0.0076, the middle row up to 0.157, and the top row above that. (The author had guessed 0.008 for the first.) At $\varepsilon = 0.1$ the best policy brings −20.7 on average, and it uses the middle row.
 
 So the learner with $\alpha = 0.1$ in the film was right. The other one was not unlucky. Of 100 learners with $\alpha = 0.5$, 85 ended on the top row after 500 episodes, and of 100 with $\alpha = 0.1$ it was one, while 93 used the middle row. Textbooks and lessons show the top row and explain it by the caution of an exploring learner. Caution explains why Sarsa leaves the edge.
-It does not explain the last row up, which comes from the large step size.
+It does not explain why the learner goes on from the middle row to the top row. That comes from the large step size.
 
-Does Sarsa find the exact values, too? With steps that shrink as $n^{-0.7}$, where $n$ counts the visits of a pair, and with starts in all fields, the learned values along the route were at most 0.06 from @eq-soft after three million steps.
+Does Sarsa find the exact values, too? With step sizes that shrink as $n^{-0.7}$, where $n$ counts the visits of a pair, and with starts in all fields, the learned values along the route were at most 0.06 from @eq-soft after three million steps.
 
 ## Expected Sarsa {#sec-expected}
 
@@ -147,8 +147,8 @@ The theorem is not violated. "Infinitely often" is a statement about the limit, 
 1. In the example with the values −8, −10, −12 and −110, compute the target of Expected Sarsa for $\varepsilon = 0$ and for $\varepsilon = 1$
 2. In the robot's flat of [chapter 05](../05-decisions/index.qmd) the floor is slippery, so slips come from the environment. Does Sarsa with $\varepsilon = 0$ learn to avoid the stairs there?
 3. Show that @eq-soft with $\varepsilon = 1$ gives the action values of a random walk
-4. Fill in the two functions in `exercise.py` and run it. The second one is the average for a policy that prefers better actions gradually, called softmax
-5. Run Expected Sarsa on the cliff with the softmax policy. A fall is much worse than the other actions. Which route do you expect, and why?
+4. Fill in the two functions in `exercise.py` and run it. The second one is the average for a policy that prefers better actions gradually, called softmax. It takes an action with the value $x$ with a probability proportional to $e^{x/T}$, and $T$ is its temperature
+5. Run Expected Sarsa on the cliff with the softmax policy and the temperature 1. A fall is much worse than the other actions. Which route do you expect, and why?
 6. Estimate by hand at which $\varepsilon$ the edge stops being the best route. The edge has 10 fields above the cliff, and a random move goes down in one of four cases
 7. Change the penalty to −10. Which route is best at $\varepsilon = 0.1$ now? Use `best_soft`
 
@@ -173,7 +173,7 @@ def softmax_value(values, temperature):
     return sum(w * x for w, x in zip(weights, values)) / sum(weights)
 ```
 
-5. The edge, if the temperature is about 1. An action that is worse by 100 is then practically never taken, so the player is on-policy and still does not slip into the cliff. The detour of Sarsa comes from slips that don't care about the damage
+5. The edge. An action that is worse by 100 is then practically never taken, so the player is on-policy and still does not slip into the cliff. The detour of Sarsa comes from slips that don't care about the damage
 6. A trip along the edge falls with a probability of about $10 \cdot \varepsilon/4$ and loses a little more than 100 each time, so about $250\,\varepsilon$ to $300\,\varepsilon$. The middle row costs 2 moves more. They are equal near $\varepsilon = 2/270 \approx 0.007$. The exact value is 0.0076
 7. Still the middle row. The three simple routes bring −20.2, −17.7 and −19.6. A fall costs only 10, but the robot also has to begin again
 :::

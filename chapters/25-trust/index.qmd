@@ -27,7 +27,7 @@ page = FileAttachment("data/trust.json").json()
 howFar()
 ```
 
-With a size of 0.01 the robot needs 38 steps, with 0.03 it needs 10 and with 0.05 only 4. Larger is better, so try 0.1. The first step takes the robot across the valley to a share of 0.990, and a walk now takes 214 moves. The slope is steep there as well. The second step ends at a robot that practically never moves left, and no further step brings it back.
+With a size of 0.01 the robot needs 38 steps to come within 0.1 of the best value, with 0.03 it needs 10 and with 0.05 only 4. Larger is better, so try 0.1. The first step takes the robot across the valley to a share of 0.990, and a walk now takes 214 moves. The slope is steep there as well. The second step ends at a robot that practically never moves left, and no further step brings it back.
 
 A size of 0.1 is harmless near the best policy, where the slope is small. At the start the slope is 75.9, and 0.1 times that is a step of 7.6. No slope can tell this. It describes the return at one point and says nothing about how soon the ground begins to bend.
 
@@ -166,7 +166,7 @@ How often does a step hurt? We drew 2000 batches of 10 runs and made one step fr
 
 : One step from the policy after 300 exact steps. Average change of the value and share of the steps that hurt, with slopes from 10 runs, and the change with the exact slope {#tbl-trust-edge}
 
-The loss is not in the share that hurts, which is close to one half for a very noisy slope anyway. It is in the size. A good step can gain at most 0.48 here, since the policy is almost the best, and the worst of the steps with a divergence of 1 lost 303. The even policy is the opposite case. It is so bad that none of 2000 steps with a divergence of 0.1 did harm.
+The share of harmful steps says little, since it is close to one half for a very noisy slope anyway. What matters is how much they lose. A good step can gain at most 0.48 here, since the policy is almost the best, and the worst of the steps with a divergence of 1 lost 303. The even policy is the opposite case. It is so bad that none of 2000 steps with a divergence of 0.1 did harm.
 
 ![Average change of the value after one step from the policy after 300 exact steps. The vertical scale is cut at −8.](figures/edge.svg){#fig-trust-edge}
 
@@ -253,7 +253,7 @@ What the natural gradient has for certain is that it does not depend on how the 
 
 A policy network with two layers of 64 units has about 4600 weights, so $\mathbf F$ would have 21 million entries. We do not need them. We need the solution of $\mathbf F \mathbf x = \mathbf g$, and there is a method that only asks for products $\mathbf F \mathbf v$, the **conjugate gradient** method.
 
-Solving $\mathbf A \mathbf x = \mathbf b$ is the same as finding the bottom of the bowl $\frac12 \mathbf x^\top \mathbf A \mathbf x - \mathbf b^\top \mathbf x$, as its slope is $\mathbf A \mathbf x - \mathbf b$. Walk downhill, and at each turn go exactly to the lowest point along your direction. With the plain slopes this walk zigzags, because a later step spoils what an earlier one had achieved. The repair is to choose directions $\mathbf d_i$ with $\mathbf d_i^\top \mathbf A\, \mathbf d_j = 0$. Then a step along one leaves the bowl at its lowest along the other. In $n$ dimensions there is room for only $n$ such directions, so after at most $n$ steps we are at the bottom, apart from rounding.
+Solving $\mathbf A \mathbf x = \mathbf b$ is the same as finding the bottom of the bowl $\frac12 \mathbf x^\top \mathbf A \mathbf x - \mathbf b^\top \mathbf x$, as its slope is $\mathbf A \mathbf x - \mathbf b$. Walk downhill, and at each turn go exactly to the lowest point along your direction. With the plain slopes this walk zigzags, because a later step spoils what an earlier one had achieved. The repair is to choose directions $\mathbf d_i$ with $\mathbf d_i^\top \mathbf A\, \mathbf d_j = 0$ for $i \ne j$. Then a step along one leaves the bowl at its lowest along the other. In $n$ dimensions there is room for only $n$ such directions, so after at most $n$ steps we are at the bottom, apart from rounding.
 
 ![Two ways to the bottom of the bowl $\frac12 x^2 + \frac92 y^2$, both starting at the top right. The first step is the same.](figures/bowl.svg){#fig-trust-bowl}
 
@@ -349,7 +349,7 @@ Look at what the line search can see and what it cannot. It uses the old runs, s
 
 Two things are gone compared with the bound in @eq-trust-bound. The penalty has become a limit $\delta$ that we choose, and the largest divergence over all states has become an average. With the average there is no guarantee any more. A room that the old policy never visits counts nothing in it, and there the new policy may do anything [@agarwal2026reinforcement, p. 148].
 
-The loop around it is the one of chapter 22, with whole runs until 1000 moves are collected and returns that the critic continues if the clock stopped the run. The policy takes one step per batch, the critic 20 steps of Adam.
+The loop around it is the one of chapter 22, with whole runs until 1000 moves are collected and returns that the critic continues if the clock stopped the run. The policy takes one step per batch, the critic 20 steps of Adam with a step size of 0.01. The discount is 0.99, and both networks are those of chapter 21, with one layer of 64 units. If ten halvings do not help, the old policy stays.
 
 ## On the cart {#sec-trust-cart}
 
@@ -383,7 +383,7 @@ What does the line search contribute? With $\delta = 0.1$ it rejected 30 % of th
 
 We wrote five predictions down before the full runs, after pilots with a few other seeds. Two were wrong.
 
-"A forecast of 1 makes them at least 80 moves shorter on average. With 10 no learner keeps a third of its length." The forecast is the divergence that was asked for, and "them" are the runs. @tbl-trust-cart shows +26, and four of the ten kept a third. The pilot had only four carts, and they had lost 170 moves on average with a divergence of 1.
+"A forecast of 1 makes them at least 80 moves shorter on average. With 10 no learner keeps a third of its length." Here "forecast" meant the divergence that was asked for, and "them" are the runs. @tbl-trust-cart shows +26, and four of the ten kept a third. The pilot had only four carts, and they had lost 170 moves on average with a divergence of 1.
 
 "Without the line search the runs end at least 100 moves longer than with it", for a divergence of 0.1. The pilot had said so with three seeds, 371 against 166, and we had noted that we knew no reason for it. With ten seeds it is the other way round. Three seeds had shown us an effect of 200 moves with the wrong sign.
 :::
@@ -431,7 +431,7 @@ def line_search(try_step, delta, tries=10):
 
 4. $\sqrt{2 \times 0.01 / (0.05 \times 0.95)} = 0.649$ and $\sqrt{0.02 / 0.25} = 0.283$. Near the end the same change of the probabilities needs a longer way of the knob
 5. There is none. The flat is a table and the slope is exact, so no room contributes a loss, as shown in [the section about steps that cannot hurt](#sec-trust-safe)
-6. Dividing all advantages by the same number divides $\mathbf g$ by it. The length of the step in TRPO is set by $\delta$ alone, so nothing changes. A plain step becomes shorter or longer by this factor. Subtracting the average is another matter, a baseline, which changes the noise of both
+6. Dividing all advantages by the same number divides $\mathbf g$ by it. The length of the step in TRPO is set by $\delta$ alone, so nothing changes. A plain step becomes shorter or longer by this factor. Subtracting the average is another matter. It is almost a baseline and changes the noise of both. It contains the move itself, so it also shortens the slope a little, as in chapter 21
 7. Nothing. The average divergence and the forecast run over the visited states, and H is not among them. In a table the slope for H would be 0 and H would stay as it is. In a network a step for the other rooms can change H too, and nobody notices
 8. There is no solution here. @tbl-trust-edge and the test with the rare rooms are a place to start
 :::

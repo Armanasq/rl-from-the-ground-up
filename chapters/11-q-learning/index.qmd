@@ -118,7 +118,7 @@ With step sizes that shrink with the number $n$ of updates of the entry, the err
 - each pair is tried again and again without end
 - the step sizes of each pair add up to infinity while their squares have a finite sum
 
-[@watkins1992q, pp. 3-4]. The third condition is about the behaviour, and the only one. The fourth allows $1/n$ and $n^{-0.7}$ alike, but in the figure they are far apart. With $1/n$ all early targets, computed from a table that was still wrong, keep their full weight in the average. After 100 000 moves its error is still 1.1 against 0.18. A theorem about the limit does not
+[@watkins1992q, pp. 3-4]. The third condition is about the behaviour, and the only one. The fourth allows $1/n$ and $n^{-0.7}$ alike, but in the figure they are far apart. With $1/n$ all early targets, computed from a table that was still wrong, keep their full weight in the average. After 100 000 moves the error is still 1.1 with $1/n$, and 0.18 with $n^{-0.7}$. A theorem about the limit does not
 choose the step size for you.
 
 Our flat has $\gamma = 1$, which this version of the theorem does not cover. The figure shows what happened here and is no proof.
@@ -183,7 +183,7 @@ At the worst point 94 % of the Q-learners walk into B. They have seen a few luck
 
 ### A second opinion {#sec-double}
 
-The cure is in the game, too. Let one set of plays choose the machine and another set judge it. **Double Q-learning** keeps two tables. For each update a coin decides which one learns. This table chooses the best next action, and the other one says what it is worth [@hasselt2010double, p. 4]:
+The cure is in the game, too. Let one set of plays choose the machine and another set judge it. **Double Q-learning** keeps two tables. For each update a coin decides which one learns. This table chooses the best next action, and the other one says what it is worth [@hasselt2010double, p. 4]. If the first table learns, this is
 
 $$
 \begin{aligned}
@@ -192,7 +192,7 @@ Q_1(S_t, A_t) &\leftarrow Q_1(S_t, A_t) + \alpha \bigl[ R_{t+1} + \gamma\, Q_2(S
 \end{aligned}
 $$ {#eq-double}
 
-It needs twice the memory and the same computation per step. In the example the learners now avoid B from the start.
+If the coin picks the second table, 1 and 2 change places. For its moves the robot adds the two tables and is ε-greedy with the sums. All this needs twice the memory and the same computation per step. In the example the learners now avoid B from the start.
 
 Is the second opinion correct on average? If all machines are equal, yes. If one of them is really better, no. Take one machine that pays 0.5 and nine that pay 0. The highest average is 0.80, too high. The second opinion is 0.19, too low, since the first five plays often choose one of the nine, and the second opinion is honest about them. So the double estimate can be too low
 [@hasselt2010double, p. 2]. It exchanges one bias for another, which is often harmless because a value that is too low does not attract the learner.

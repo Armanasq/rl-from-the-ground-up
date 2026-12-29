@@ -64,7 +64,7 @@ How much does it help? @fig-replay-spread shows two answers.
 
 ![Replayed steps until the corridor is learned, for 2 to 10 rooms. The bands hold 80 % of the repeats. With step size 1 priorities help little, with a small step size a lot. Knowing the errors of this moment would be far better than both.](figures/spread.svg){#fig-replay-spread}
 
-With step size 1 the priorities save little. For ten rooms it is about 3100 steps in place of 4200. Every step has to be looked at once before the errors say anything, and after that they are out of date.
+With step size 1 the priorities save little. For ten rooms it is about 3100 steps in place of 4200. Both are averages of a simulation, and the exact number for chance was 4088. Every step has to be looked at once before the errors say anything, and after that they are out of date.
 
 With step size $\tfrac14$ one look is not enough. The step with the treasure has to be replayed 11 times until its error is below 0.05, and by chance each time costs as many draws as there are steps. After the first look the priorities know this step and return to it. Now it is 4800 steps against 30 600, when we stop as soon as all values are within 0.05. A network learns in small steps, so this is the case that matters to us.
 
@@ -140,7 +140,7 @@ The weights are divided by the largest of them, so that they can only make steps
 
 ## With a network {#sec-replay-network}
 
-In the memory of chapter 15 three things change. A new step enters the tree with the highest priority, `sample` draws from the tree and computes the weights, and after the update the new errors are written back.
+In the memory of chapter 15 three things change. A new step enters the tree with the highest priority, `sample` draws from the tree and computes the weights, and after the update the new errors are written back. The loss is the mean of the squared errors, each multiplied by its weight.
 
 ```{.python filename="chapters/17-replay/scratch.py"}
     def sample(self, batch, rng):
@@ -204,7 +204,7 @@ $$
 \varepsilon_{ij} = f(\varepsilon_i)\, f(\varepsilon_j) .
 $$ {#eq-replay-factor}
 
-If the numbers of an input and an output are 4 and −9, the noise of their weight is $2 \cdot (-3) = -6$. A layer with 512 inputs and 18 outputs has 9234 weights and biases. It learns 18 468 numbers and draws 530.
+If the numbers of an input and an output are 4 and −9, the noise of their weight is $2 \cdot (-3) = -6$. A layer with 512 inputs and 18 outputs has 9234 weights and biases. It learns 18 468 numbers and draws 530. The bias of an output has only the noise $f(\varepsilon_j)$ of this output. In the code it is the last column. The averages start at random between $-1/\sqrt p$ and $1/\sqrt p$, and every spread starts at $0.5/\sqrt p$ [@fortunato2018noisy, p. 6].
 
 ```{.python filename="chapters/17-replay/scratch.py"}
     def new_noise(self):
@@ -266,7 +266,7 @@ All values up to now were averages. The [next chapter](../18-distributions/index
 3. A state ends the run with 0 in three stored steps and with 4 in one. What is it worth, and what does a learner with $\kappa = 1$ and $\beta = 0$ believe?
 4. Fill in the three functions in `exercise.py` and run it
 5. With a batch of one step, divide its weight by the largest weight in the batch. What is left of the correction? What follows for small batches?
-6. With step size 1 all priorities are 0 except $\epsilon$ once every step was seen. What happens to the last unlearned room if $\epsilon = 0$?
+6. With step size 1, a step whose error was 0 when it was last seen has only $\epsilon$ as its priority. Suppose every step was seen once. What happens to the last unlearned room if $\epsilon = 0$?
 7. A robot presses the right button with a chance of 0.309 whenever it draws a new random number. In a corridor of 8 rooms it draws one every 4 rooms and keeps it in between. How many runs does it need on average?
 8. Research question. The rewards of the corridor become random, so that some errors never go away. From which size of the noise on does prioritised replay need more updates than plain replay? Change `all_runs` and `practise`, and write down first how you expect $\kappa$ to matter
 

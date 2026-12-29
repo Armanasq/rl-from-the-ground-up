@@ -30,7 +30,7 @@ balance()
 
 This is CartPole from the collection Gymnasium [@towers2024gymnasium]. The state consists of four numbers, the position and the speed of the cart, and the angle of the pole and how fast it turns. They can take any value, so a table with one row per state is impossible. We could cut each number into boxes, as in chapter 13. Here a network does it.
 
-A warning before we start. The task is easy. A rule with four numbers that we chose by hand, push right if $0.05\,x + 0.1\,\dot x + \theta + \dot\theta > 0$, keeps up every one of 5000 poles for all 500 moves. We use the pole because it takes minutes instead of days, and because we can check everything. If the learner below does worse than this rule, that tells you something about the learner.
+A warning before we start. The task is easy. A rule with four numbers that we chose by hand, push right if $0.05\,x + 0.1\,\dot x + \theta + \dot\theta > 0$, with the position $x$ of the cart, the angle $\theta$ of the pole and a dot for the speed of each, keeps up every one of 5000 poles for all 500 moves. We use the pole because it takes minutes instead of days, and because we can check everything. If the learner below does worse than this rule, that tells you something about the learner.
 
 ## One network for all states {#sec-dqn-network}
 
@@ -50,7 +50,7 @@ $$
 Q(s, a) \leftarrow Q(s, a) + \alpha \bigl[\, r + \gamma \max_{a'} Q(s', a') - Q(s, a) \,\bigr] .
 $$
 
-With weights we do what we did in chapter 13. The target is a number, and the network should come closer to it. As a loss, with $\theta$ for all weights of the network,
+With weights we do what we did in chapter 13. The target is a number, and the network should come closer to it. As a loss, where $\theta$ now stands for all weights of the network,
 
 $$
 \begin{aligned}
@@ -125,7 +125,7 @@ A memory does not make the data complete. If the cart was hardly ever near the e
 
 The second remedy is a copy. Besides the network that learns there is a second one with older weights, the **target network**, and only it is used for the targets. After every 500 moves it gets the present weights [@mnih2015human, p. 7]. Between two copies the targets do not move, and we have an ordinary problem of the kind in chapter 14, fit these inputs to these numbers.
 
-This has a price that is easy to compute. At first the network says about 0 everywhere, so all targets are 1. If learning between two copies were perfect, the network would say 1 before the second copy. The targets are then $1 + 0.99 \cdot 1$. With each copy the network looks one move further ahead, and after $k$ copies the value of a pole that never falls is
+This has a price that is easy to compute. At first the network says about 0 everywhere, so all targets are 1. If learning between two copies were perfect, the network would say 1 before the first copy. After it the targets are $1 + 0.99 \cdot 1$. With each copy the network looks one move further ahead, and after $k$ copies the value of a pole that never falls is
 
 $$
 1 + \gamma + \dots + \gamma^{k-1} = \frac{1 - \gamma^k}{1 - \gamma} .
@@ -175,7 +175,7 @@ The first 1000 moves only fill the memory. The lines before the loop make the tw
 
 {{< video media/poles.mp4 title="Four networks from the same training, all starting from the same state, without random moves. Untrained, the pole falls after 9 moves. After 5000 and 20 000 moves of training it stays up while the cart drifts slowly to the left. The last network does the same more slowly" >}}
 
-Here are the networks of the film, and one more, to try out. Look at the two values. Near the middle they hardly differ, since one wrong push can be repaired by the next. Knock the pole, and look again.
+Here are five networks from this training to try out. Look at the two values. Near the middle they hardly differ, since one wrong push can be repaired by the next. Knock the pole, and look again.
 
 ```{ojs}
 //| echo: false
@@ -205,9 +205,9 @@ What do these numbers allow us to say?
 - After 100 000 moves we cannot tell any of the others from the learner with both parts. We had computed before that ten networks of each kind can show a difference of about 75 moves. The three differences to it are smaller, and two of them point in the wrong direction. Only "no copy" and "no memory" are further apart, by 100 moves, the opposite of the second expectation
 - Early in training a network without the memory is worse. That was noticed afterwards, so it is something to test with new runs, and no result yet
 - The target network does its work, only elsewhere. Without it, all ten networks gave values above 100, which no state can be worth. The median of the highest was 251. With it none did. The choice between left and right survived this, because it needs only the difference
-- The obvious program is worse than all others. It differs from "neither" in learning from one move at a time and not from 128. Those 128 moves are already a small memory
+- The obvious program is worse than all others. It differs from "neither" in three ways. It learns from one move at a time and not from 128, it does so after every move and not after every fourth, and it does not wait 1000 moves before it begins. The 128 moves are already a small memory
 
-Why does "both" improve so slowly in the middle of @fig-removal? Watch the network with 20 000 moves of training above. The pole stands well, and the cart rolls off the track. We let the networks of the film move 1000 poles each. After 20 000, 40 000 and 60 000 moves of training, between 98.9 and 99.8 % of the runs ended at the edge of the track and none with a fall. The drift takes about 250 moves. After 20 000 moves there have been 40 copies, so the network can look 40 moves ahead, and until shortly before the edge nothing seems wrong. This is the price of @eq-dqn-horizon.
+Why does "both" improve so slowly in the middle of @fig-removal? Watch the network with 20 000 moves of training above. The pole stands well, and the cart rolls off the track. We let networks from this training move 1000 poles each. After 20 000, 40 000 and 60 000 moves of training, between 98.9 and 99.8 % of the runs ended at the edge of the track and none with a fall. The drift takes about 250 moves. After 20 000 moves there have been 40 copies, so the network can look 40 moves ahead, and until shortly before the edge nothing seems wrong. This is the price of @eq-dqn-horizon.
 
 ![Left, how long the poles stay up, averages over 10 networks with one standard error. Right, the largest value that the networks give on the moves they met last. The dotted line is @eq-dqn-horizon for a copy after every 500 moves.](figures/removal.svg){#fig-removal}
 

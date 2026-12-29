@@ -34,7 +34,7 @@ This is an old worry in learning with networks. [Chapter 15](../15-dqn/index.qmd
 
 ## What a batch is worth {#sec-parallel-worth}
 
-Take $T$ numbers $X_1, \dots, X_T$ from moves in a row, all with the variance $\sigma^2$. Let $\rho_k$ be the correlation between two numbers that are $k$ moves apart, which is 1 for identical numbers and 0 for unrelated ones. The variance of their average is a sum over all pairs. There are $T$ pairs of a number with itself and $2(T - k)$ pairs at distance $k$:
+Take $T$ numbers $X_1, \dots, X_T$ from moves in a row, all with the variance $\sigma^2$. Let $\rho_k$ be the correlation between two numbers that are $k$ moves apart. This is their covariance divided by $\sigma^2$, which is 1 for identical numbers and 0 for unrelated ones. The variance of their average is a sum over all pairs. There are $T$ pairs of a number with itself and $2(T - k)$ pairs at distance $k$:
 
 $$
 \operatorname{Var}\Bigl( \frac1T \sum_{i} X_i \Bigr) = \frac{1}{T^2} \sum_{i, j} \sigma^2 \rho_{|i - j|} = \frac{\sigma^2}{T} \Bigl[ 1 + 2 \sum_{k=1}^{T-1} \Bigl( 1 - \frac kT \Bigr) \rho_k \Bigr] .
@@ -48,7 +48,7 @@ $$ {#eq-parallel-worth}
 
 independent ones. If neighbours have the correlation 0.8, two moves are worth $2 / (1 + 0.8) = 1.1$.
 
-The flat gives an exact answer. A robot that starts again after every run makes a chain of rooms as in [chapter 04](../04-markov/index.qmd), and the powers of its matrix say where it is $k$ moves later. The chance to be in the same room again, beyond what is expected by chance, takes the place of $\rho_k$.
+The flat gives an exact answer. A robot that starts again after every run makes a chain of rooms as in [chapter 04](../04-markov/index.qmd), and the powers of its matrix say where it is $k$ moves later. The chance to be in the same room again, beyond what is expected by chance, takes the place of $\rho_k$ after it is divided by its value for $k = 0$.
 
 ```{.python filename="chapters/23-parallel/scratch.py"}
 def worth_of_batch(chain, share, moves):
@@ -344,13 +344,13 @@ The number 5 for the length of a rollout was a choice. With a longer one the tar
 
 ## Exercises
 
-1. A robot makes three moves with rewards 1, 0, 2. The critic gives 3, 1, 4, 2 to the four states. Compute the three targets with $\gamma = 1$, once if the run goes on, once if it ended in the last move and once if the clock stopped it after the second move and the third row is a new start
+1. A robot makes three moves with rewards 1, 0, 2. The critic gives 3, 1, 4, 2 to the four states. Compute the three targets with $\gamma = 1$, once if the run goes on, once if it ended in the last move and once if the clock stopped it after the second move and the third row is a new start with reward 0
 2. The robot that moves at random makes 27.5 moves per run. Which share of the rows of a long log are new starts?
 3. Fill in the three functions in `exercise.py` and run it
 4. In a world every move is like the one before it with the correlation 0.8, and 0.64 for two moves apart, and so on. You may take 100 moves in a row, or 25 robots with 4 moves each. How much are the two batches worth?
 5. Your crew uses `AutoresetMode.SAME_STEP`. Which of the three signs of a row do you still need, and what has to change in `n_step_returns`?
 6. In the table on workers, four of them miss 2.8 updates on average and eight miss 6.8. Why is it almost the number of the others, and why can the average not be larger than that?
-7. Set `mistake="resets"` for CartPole with `max_episode_steps=20` in `crowd.py`. Before you run it, compute how many of 100 rows are new starts now
+7. Stop the runs of CartPole after 20 moves in place of 500. How many of 100 rows are new starts now? Compute it before you count them with `Crew`
 8. Research question. Robots that start together stay in step, and so do their stops by the clock. Does it help the learner to start them at different moments? Think of a measure other than the return, and of the number of seeds you need
 
 ::: {.callout-tip collapse="true"}

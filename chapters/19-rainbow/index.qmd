@@ -28,7 +28,7 @@ import {catchGame, filters, news} from "./rainbow.js"
 catchGame(await FileAttachment("data/best.json").json())
 ```
 
-You cannot catch them all. The paddle moves one column at a time, and the next ball may land too far away. How many can be caught at best? The game has 5 phases, 10 places of the paddle and 20 states for each ball, its column and its direction. These are 20 000 states, and value iteration from [chapter 07](../07-solving/index.qmd#sec-optimality) solves them in seconds. The best player catches 84.7 % of the balls. A paddle that moves at random catches 10 %.
+You cannot catch them all. The paddle moves one column at a time, and the next ball may land too far away. How many can be caught at best? The game has 5 phases, which are the rows that the upper of the two balls can be in, 10 places of the paddle and 20 states for each ball, its column and its direction. These are 20 000 states, and value iteration from [chapter 07](../07-solving/index.qmd#sec-optimality) solves them in seconds. The best player catches 84.7 % of the balls. A paddle that moves at random catches 10 %.
 
 This number is what we need. On Atari nobody knows the best score, and a network is compared with a human tester or with another network. Here we can say how much is missing.
 
@@ -40,7 +40,7 @@ We could use the network of chapter 15 and connect every point with every unit. 
 
 A **filter** is a unit that sees only a small window, here 3 by 3 points. It multiplies the nine numbers by nine weights, adds a constant, and puts the sum through the ReLU of [chapter 14](../14-networks/index.qmd#sec-networks-units). Then the window moves by one point and the same filter answers again, with the same weights. The answers form a new, smaller picture. A layer with several filters is called a **convolution**.
 
-Below, the filter looks at two pictures at once, the one before and the one now. It has nine weights for each. The second filter is made by hand. Slide it to the two balls and compare. Why does it answer for one of them only?
+Below, the filter looks at two pictures at once, the one before and the one now. It has nine weights for each. The filters here are made by hand. Take "Ball that moves right", slide it to the two balls and compare. Why does it answer for one of them only?
 
 ```{ojs}
 //| echo: false
@@ -107,7 +107,7 @@ where $q'$ is the copy. The figure has one ball that falls towards the paddle, a
 news()
 ```
 
-It takes nine copies, three, and one. Now let half of the recordings hold a wrong move in row 5. After this move the ball is lost, for the player in the recording. The target of one step does not care. It asks for the best action in the next state, whatever was done there. The longer target contains the rewards of the wrong move, although our player would not make it. With $n = 3$, the values of the rows 3 and 4 become half as large, and later the rows that build on them. With $n = 9$ all rows above the mistake suffer.
+It takes nine copies, three, and one. The last of them carries the finished value into the copy. Now let half of the recordings hold a wrong move in row 5. After this move the ball is lost, for the player in the recording. The target of one step does not care. It asks for the best action in the next state, whatever was done there. The longer target contains the rewards of the wrong move, although our player would not make it. With $n = 3$, the values of the rows 3 and 4 become half as large, and later the rows that build on them. With $n = 9$ all rows above the mistake suffer.
 
 So the actions inside the target belong to the policy of the recording. Chapter 08 had a [remedy](../08-runs/index.qmd#sec-off-policy) with weights, and Q(λ) in chapter 12 stops at the first such action. Rainbow uses neither. It takes $n = 3$, the best of the tested values 1, 3 and 5 [@hessel2018rainbow, p. 4], and lives with the error. In a memory with old moves or many random ones the error is larger.
 
@@ -142,7 +142,7 @@ flowchart TB
 
 Three questions have to be answered when they meet.
 
-What is the error of a step if the network gives a distribution? Priority needs one number per step. Rainbow takes the loss itself, the distance between the wanted and the given probabilities [@hessel2018rainbow, p. 3]. Dueling with bins adds value and advantage for each atom, before the softmax. And the best action is always the one with the highest average.
+What is the error of a step if the network gives a distribution? Priority needs one number per step. Rainbow takes the loss itself, the cross-entropy of the wanted and the given probabilities, less the smallest value that it can have [@hessel2018rainbow, p. 3]. Dueling with bins adds value and advantage for each atom, before the softmax. And the best action is always the one with the highest average.
 
 ```{.python filename="chapters/19-rainbow/scratch.py"}
     best = averages(q_new, atoms).argmax(1)
@@ -156,11 +156,11 @@ Here `discount` is $\gamma^n$ and `q_new` is the network itself for Double, else
 
 The game never ends, so there is no `terminated`. All $\gamma$ are 0.95 and the values lie below $1 / (1 - 0.95^5) = 4.4$, one ball in every fifth move. The atoms go from 0 to 5.
 
-Our learner differs from the published one in many settings. It has 16 games at once, one update after every move of all of them, 32 000 moves in the memory, and an update uses 128 of them.
+Our learner differs from the published one in many settings. It has 16 games at once, one update after every move of all of them, 32 000 moves in the memory, and an update uses 128 of them. The first 200 moves of each game only fill the memory. Without noisy layers the share of random moves falls from 1 to 0.02 in the first 980 moves of each game. The priority is the square root of the error, and $\beta$ grows from 0.4 to 1.
 
 ## Is anything missing? {#sec-rainbow-plain}
 
-First the plain DQN, without any of the six parts. Ten networks start from different random numbers and make 3000 updates each, which is 51 200 moves in 16 games. The step size is the best of five in a pilot with other random numbers.
+First the plain DQN, without any of the six parts. Ten networks start from different random numbers and make 3000 updates each. With the first 200 moves of each game that is 51 200 moves in 16 games. The step size is the best of five in a pilot with other random numbers.
 
 {{< video media/learning.mp4 title="The same network after 250, 1000 and 3000 updates, on the same balls. The numbers below are its values for the three moves." >}}
 
@@ -268,7 +268,7 @@ This chapter ends the family of learners that choose the action with the highest
 
 1. A filter has the weights 1, 1, 1 in its upper row, −1, −1, −1 in its lower row and 0 in between, and the constant 0. It looks at one picture. Where does it answer if the picture holds a single ball at row 4, column 4? What does it see that the filter "Any ball" does not?
 2. A picture of 64 by 64 points goes through filters of 8 points that move by 4, and then through 32 filters of 3 points that move by 1. How large is the output? How many weights has the second layer if the first has 16 filters?
-3. Fill in the three functions in `exercise.py` and run it
+3. Fill in the three functions in `exercise.py` and run it. `visible` is for a study with a single question, so its limit is two standard errors in place of three. With the 0.84 from above that is about 2.8
 4. A ball needs nine moves from the top row to the lowest. The copy is renewed every 100 updates. How many updates does it take at least until the top row can know about a reward, with one and with three rewards in the target?
 5. How many networks per learner would be needed to find an effect of 0.02 with the rule of @eq-rainbow-visible?
 6. Someone reports that a learner reaches 400 % of the human score on one game and 20 % on seven others. Compute mean, median and IQM. Which one would you print?

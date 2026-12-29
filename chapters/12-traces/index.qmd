@@ -104,7 +104,7 @@ The factor $1 - \lambda$ makes the weights add up to 1. All weight that would be
 
 With $\lambda = 0.5$ the three answers for room 17 get the weights 0.5, 0.25 and 0.25. The mixture is $0.15 + 0.15 + 0.25 = 0.55$. With $\lambda = 0$ only the first answer counts, which is TD. With $\lambda = 1$ only the last one counts, which is Monte Carlo.
 
-Nobody has to add up all lengths. From the back, each target follows from the one after it:
+Nobody has to add up all lengths. From the back, each target follows from the one after it. Every length begins with the reward $R_{t+1}$. The shortest one, with the weight $1 - \lambda$, then trusts the table. All longer ones go on like the lengths of the next step, and together they have the weight $\lambda$.
 
 $$
 G_t^\lambda = R_{t+1} + \gamma \bigl[ (1 - \lambda) V(S_{t+1}) + \lambda G_{t+1}^\lambda \bigr] .
@@ -124,7 +124,7 @@ def lambda_targets(v, run, lam, gamma=1):
     return targets[::-1]
 ```
 
-The same loop returns in the planned part on policies made of neural networks.
+The same loop returns in [chapter 24](../24-gae/index.qmd), for policies made of neural networks.
 
 ## The same without waiting {#sec-backward}
 
@@ -144,7 +144,7 @@ To see why, write $\delta_t = R_{t+1} + \gamma V(S_{t+1}) - V(S_t)$ and subtract
 
 So a room that was visited $k$ steps ago needs the present error, multiplied by $(\gamma\lambda)^k$. The robot does not have to look ahead. When an error occurs, it is sent back to the rooms already visited. Each room keeps one number that says how strongly it takes part. This number is the **eligibility trace** of the room. A visit adds 1 to it, and each step multiplies it by $\gamma\lambda$ [@sutton2018reinforcement, p. 292].
 
-Go through a walk step by step. The first walks are often silent, because all values are 0 until the robot leaves through the right exit.
+Go through a walk step by step. The corridor here has 9 rooms, the right exit pays 1, the left one 0, and $\gamma = 1$. The first walks are often silent, because all values are 0 until the robot leaves through the right exit.
 
 ```{ojs}
 //| echo: false
@@ -200,7 +200,7 @@ Here are 20 learners per row, with $\alpha = 0.3$ and $\varepsilon = 0.05$.
 
 One success now teaches a piece of the route, and the next run only has to find that piece. The traces do not make the first success come sooner. That run is the same in all rows, because nothing can be learned before the first reward.
 
-Does a method without traces only need another step size? No. With any $\alpha$ from 0.1 to 0.9 the moves in both the first row and the row of $\lambda = 0.9$ stay within 3 % of the table. The robot looks only at which value of a room is the largest, and here the step size hardly changes that order. At $\alpha = 1$ both get worse, 69 300 moves without traces and 8200 with them.
+Does a method without traces only need another step size? No. With any $\alpha$ from 0.1 to 0.9 the number of moves, without traces and with $\lambda = 0.9$, stays within 3 % of the number in @tbl-floor. The robot looks only at which value of a room is the largest, and here the step size hardly changes that order. At $\alpha = 1$ both get worse, 69 300 moves without traces and 8200 with them.
 
 The task was chosen to show the effect clearly. One reward, far away, is the best case for traces. An earlier version of this experiment, in which the open stairs cost points, was thrown away. There the long traces led the robot quickly to the stairs, and the number of moves measured two things at once.
 

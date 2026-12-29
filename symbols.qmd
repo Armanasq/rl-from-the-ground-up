@@ -37,6 +37,12 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\delta$ | the limit on the average KL divergence of a step. With an index, $\delta_t$ is the TD error | [25](chapters/25-trust/index.qmd#eq-trust-natural) |
 | $r_t$ | in chapter 26 the probability of a move now, divided by its probability when it was made | [26](chapters/26-ppo/index.qmd#eq-ppo-ratio) |
 | $\varepsilon$ | in chapter 25 the largest advantage, in chapter 26 the clip range, and elsewhere the share of random moves | [26](chapters/26-ppo/index.qmd#eq-ppo-clip) |
+| $\mu(s)$, $\sigma$ | mean and spread of a policy that draws numbers | [27](chapters/27-continuous/index.qmd#sec-continuous-density) |
+| $u$ | the number that was drawn, before it is cut off or squashed. In chapter 39 the largest damage of one wrong action | [27](chapters/27-continuous/index.qmd#sec-continuous-range) |
+| $\alpha$ in chapter 30 | the temperature, the worth of one unit of entropy. It is a step size elsewhere | [30](chapters/30-sac/index.qmd#sec-sac-one) |
+| $\bar H$ | the goal for the entropy of a policy | [30](chapters/30-sac/index.qmd#sec-sac-temperature) |
+| $\mu(s)$ in chapter 28 | the one action that a policy without noise names | [28](chapters/28-ddpg/index.qmd#sec-ddpg-theorem) |
+| $\varepsilon$, $e$ in chapter 29 | random slope of a critic's error and its spread. Elsewhere $\varepsilon$ is the share of random actions or the range of a clip | [29](chapters/29-td3/index.qmd#sec-td3-one) |
 
 ## Learning {.unnumbered}
 
@@ -51,6 +57,11 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $p_i$, $P_i$, $w_i$ | priority of a stored step, its chance to be drawn, and the weight that corrects for it | [17](chapters/17-replay/index.qmd#sec-replay-surprise) |
 | $\kappa$, $\beta$ | how much priorities count, and how much of the bias the weights remove. The papers write $\alpha$ for $\kappa$ | [17](chapters/17-replay/index.qmd#sec-replay-bias) |
 | $\tau_i$, $\theta_i$ | level and place of a quantile. In other chapters $\tau$ is a whole run | [18](chapters/18-distributions/index.qmd#sec-distributions-quantiles) |
+| $\mu'$, $q'$ | the slow copies of actor and critic | [28](chapters/28-ddpg/index.qmd#sec-ddpg-copies) |
+| $\tau$ in chapter 28 | the share by which a slow copy follows its network at every step | [28](chapters/28-ddpg/index.qmd#sec-ddpg-copies) |
+| $\hat P$, $\hat q$ | the shares and the best values of a recorded world | [31](chapters/31-efficient/index.qmd#sec-efficient-memory) |
+| $N$, $M$ in chapter 31 | the number of critics, and how many of them are asked for a target | [31](chapters/31-efficient/index.qmd#sec-efficient-networks) |
+| $q_1$, $q_2$ | two critics of the same policy, with a prime for the slow copies | [29](chapters/29-td3/index.qmd#sec-td3-two) |
 
 ## Mathematics {.unnumbered}
 
@@ -61,6 +72,7 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $X^\top$, $M^{-1}$, $I$ | a transposed matrix, an inverse, and the matrix that changes nothing | [04](chapters/04-markov/index.qmd#sec-visits) |
 | $W(F, G)$ | the distance of two distributions, the area between their curves | [18](chapters/18-distributions/index.qmd#sec-distributions-distance) |
 | $\mathbf F$ | the Fisher information matrix, the second derivatives of the KL divergence at a step of 0 | [25](chapters/25-trust/index.qmd#eq-trust-bowl) |
+| $\Phi(x)$ | the share of a normal distribution with mean 0 and spread 1 below $x$ | [31](chapters/31-efficient/index.qmd#sec-efficient-networks) |
 
 ## Terms {.unnumbered}
 
@@ -127,6 +139,9 @@ certainty-equivalence estimate
 clip range
 :   how far the ratio of new to old probability may move before the push ends, often 0.2. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-cases)
 
+clipped double Q-learning
+:   the lower of two critics is used in the target. Chapter [29](chapters/29-td3/index.qmd#sec-td3-two)
+
 clipped error
 :   an error whose slope is never larger than 1, as in the Huber loss. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-clip)
 
@@ -163,6 +178,12 @@ dead unit
 deadly triad
 :   function approximation, bootstrapping and off-policy data together. The weights can then grow without limit. Chapter [13](chapters/13-features/index.qmd#sec-triad)
 
+density
+:   how thickly the probability lies at a number. It can be larger than 1. Chapter [27](chapters/27-continuous/index.qmd#sec-continuous-density)
+
+deterministic policy gradient
+:   the slope of the value for a policy that names one action. It passes through the critic. Chapter [28](chapters/28-ddpg/index.qmd#sec-ddpg-theorem)
+
 discount
 :   the factor $\gamma$ by which a reward loses weight with every step of delay. Chapter [06](chapters/06-values/index.qmd#sec-discount)
 
@@ -177,6 +198,9 @@ Double Q-learning
 
 DQN
 :   Q-learning with a neural network, a memory and a target network. Short for deep Q-network. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-program)
+
+dropout
+:   deleting random numbers in a network while it learns. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-remedies)
 
 dueling network
 :   a network whose last layer is split into a value of the state and one number per action. Chapter [16](chapters/16-double/index.qmd#sec-double-dueling)
@@ -256,6 +280,9 @@ KL divergence
 layer
 :   units that work side by side on the same inputs. It is hidden if its values are neither data nor answer. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
 
+layer normalisation
+:   bringing the numbers of one layer to mean 0 and spread 1 for each input. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-remedies)
+
 line search
 :   trying a step and cutting it in half until it keeps what was asked of it. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
 
@@ -295,11 +322,17 @@ noise of an estimate
 noisy network
 :   a network with learned noise in its weights, which takes the place of random moves. Chapter [17](chapters/17-replay/index.qmd#sec-replay-noisy)
 
+normal distribution
+:   the bell-shaped distribution, given by its mean and its spread. Chapter [27](chapters/27-continuous/index.qmd#sec-continuous-density)
+
 normalised advantages
 :   the advantages of a minibatch, shifted to the average 0 and scaled to the standard deviation 1. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-loss)
 
 off-policy, on-policy
 :   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+overestimation
+:   the promise of a critic minus the true value, at the actions that the policy takes. Chapter [29](chapters/29-td3/index.qmd#sec-td3-measure)
 
 performance difference lemma
 :   the gain of a new policy is the sum of the old advantages along the walks of the new one. Chapter [25](chapters/25-trust/index.qmd#sec-trust-lemma)
@@ -343,6 +376,9 @@ regret
 REINFORCE
 :   the policy gradient method that uses the return of a finished run. Chapter [21](chapters/21-reinforce/index.qmd#sec-one-run)
 
+reparameterisation
+:   drawing the noise first and computing the action from it, so that a slope can pass through the action. Chapter [30](chapters/30-sac/index.qmd#sec-sac-slope)
+
 replay ratio
 :   the number of updates per move. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-fewer)
 
@@ -367,8 +403,20 @@ Sarsa
 semi-gradient
 :   a gradient that treats the target as fixed, although it depends on the weights too. Chapter [13](chapters/13-features/index.qmd#sec-half)
 
+slow copy
+:   a target network that follows by a small share at every step. Chapter [28](chapters/28-ddpg/index.qmd#sec-ddpg-copies)
+
+soft actor-critic (SAC)
+:   an off-policy learner that is paid for reward and for entropy. Chapter [30](chapters/30-sac/index.qmd#sec-sac-method)
+
+soft maximum
+:   the worth of a choice between payments if entropy is paid too. It is a little above the largest payment. Chapter [30](chapters/30-sac/index.qmd#sec-sac-one)
+
 softmax
 :   the function that turns any list of numbers into probabilities, by taking powers of $e$ and dividing by their sum. Chapter [20](chapters/20-policies/index.qmd#sec-knobs)
+
+squashing
+:   bending any number into the range between −1 and 1 with the function tanh. Chapter [27](chapters/27-continuous/index.qmd#sec-continuous-squash)
 
 standard error
 :   the standard deviation of an average, which shrinks with the square root of the number of samples. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
@@ -391,11 +439,17 @@ target
 target network
 :   a copy of the network with older weights, used only to compute the targets. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-target)
 
+target policy smoothing
+:   a little noise on the action in the target. Chapter [29](chapters/29-td3/index.qmd#sec-td3-smooth)
+
 TD error
 :   the target after one step minus the present estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
 
 TD fixed point
 :   the weights at which the average TD update is zero. Chapter [13](chapters/13-features/index.qmd#sec-settle)
+
+temperature
+:   the price of entropy in units of the reward. Chapter [30](chapters/30-sac/index.qmd#sec-sac-play)
 
 temporal-difference learning
 :   learning a value from the next reward and the next value, without waiting for the end. Short: TD. Chapter [09](chapters/09-errors/index.qmd#sec-td)
@@ -420,6 +474,9 @@ UCB
 
 unit
 :   a weighted sum of the inputs plus a bias, bent by a simple function. Networks are built from units. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
+
+update-to-data ratio
+:   the number of updates per move. Chapter 19 calls it replay ratio. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-play)
 
 value
 :   the expected return from a state, or from an action in a state. Chapter [06](chapters/06-values/index.qmd#sec-price)

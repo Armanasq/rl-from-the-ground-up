@@ -1,0 +1,17 @@
+chen2021randomized	redq-2021	2	each Q-function randomly and independently initialized but updated with the same target	N critics learn one target, M = 2 of them are asked, G is much larger than 1
+chen2021randomized	redq-2021	5	SAC with a UTD ratio of 20 performs poorly for the most challenging environments Ant and Humanoid	SAC with 20 updates per move learns poorly on two robots, and its bias goes up and down
+chen2021randomized	redq-2021	6	does not depend on	The average error of the target does not depend on N
+hiraoka2022dropout	droq-2022	4	Layer normalization (Ba et al., 2016) is applied after dropout	Dropout, then layer normalisation
+hiraoka2022dropout	droq-2022	5	DroQ is faster due to the reduction in the number of Q-function updates	Two critics in place of ten
+hiraoka2022dropout	droq-2022	6	Process times (in msec) per overall loop	910, 2328 and 948 ms per loop on Hopper, almost the same performance as REDQ
+bhatt2024crossq	crossq-2024	4	SAC without BatchNorm in the critic	Joint pass, no slow copies, and why two separate batches do not fit together
+bhatt2024crossq	crossq-2024	4	whereas the common choice of relu without normalization diverges	SAC without copies and without normalisation diverges
+bhatt2024crossq	crossq-2024	6	CrossQ matches or outperforms the best baseline in all the presented environments except on Ant	CrossQ at one update against REDQ and DroQ at 20, six robots, ten seeds
+bhatt2024crossq	crossq-2024	6	roughly 4× faster wallclock speeds	Four times less waiting
+bhatt2024crossq	crossq-2024	7	the relationship between performance and estimation bias is complex	CrossQ has larger errors than REDQ and is not worse
+kuznetsov2020controlling	tqc-2020	2	dropping several of the topmost atoms	TQC drops the highest of many guesses, about 8 percent
+lee2025hyperspherical	simbav2-2025	1	SimbaV2 achieves 0.848 normalized return with an update-to-data	SimbaV2 at one update, 57 tasks, 1 million moves
+lee2025hyperspherical	simbav2-2025	8	Average final performance after 1M environment steps	PPO 0.447, SAC 1.092, TD3 1.000 on five MuJoCo tasks, from Table 1
+patterson2024empirical	empirical-design-2024	23	At a minimum, you should ensure all algorithms have the same number of hyperparameter settings that are tested	Same number of settings for every method
+bhatt2024crossq	crossq-2024	8	SAC does not benefit from simply widening critic layers to 2048	Width of 2048 in the critics of CrossQ
+chen2021randomized	redq-2021	22	the number of policy updates is always one for each data point collected	One step of the actor per move, however many updates of the critics

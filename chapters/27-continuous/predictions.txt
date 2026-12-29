@@ -1,0 +1,8 @@
+Written on 2026-12-29 before the runs they speak about. Pilots seen before: right density with seeds 0 to 2, clipped number stored with seeds 1 to 3, squashed with seeds 0 to 2, half the torque with seeds 1 and 2, all with a smaller learning rate or fewer rounds. No pilot of the wrong shape.
+The returns of trained policies scattered by about 14 between seeds in the pilots. With ten seeds each, a difference of 18 can be seen (2.8 standard errors of a difference).
+P1  Pendulum, 60 rounds, ten seeds: storing the clipped number with the density of the normal distribution costs less than 18 points of return without noise. The slopes for one decision say that a good critic hides most of this mistake.
+P2  Pendulum, 60 rounds, ten seeds: squashing and cutting off differ by less than 18 points.
+P3  Pendulum, 60 rounds, ten seeds: a program that forgets to stretch the action from -1 ... 1 to the range of the motor ends at least 200 points lower.
+P4  Pendulum, 60 rounds, five seeds: with a ratio of shape (B, 1) and an advantage of shape (B,) the return stays below -900.
+
+Added after the first full run. P1, P2 and P4 held, P3 failed (156 +- 13). On the rail the average k was 0.480, and longer training did not bring it closer to 0.5 (0.472 +- 0.005 with six other seeds). One cause was a mistake of ours: the world and the policy used the same seed, so the noise in the pushes and the gusts were the same random numbers in the first round of PPO. The check "first step" was written then. With separate seeds the average is 0.492 +- 0.006 (twelve seeds, 100 rounds). The seeds were separated and everything was run again, with the predictions unchanged.

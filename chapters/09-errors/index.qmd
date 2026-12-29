@@ -119,7 +119,7 @@ one step.
 
 With $\alpha = 0.1$, after 300 walks, $V(3)$ scatters over many learners with a standard deviation of 0.23 for Monte Carlo and 0.07 for TD. In this task the calmer target gives a calmer estimate. This is not a law, because the TD target moves whenever its neighbours move. Measure it in your own task.
 
-TD pays for this with a **bias**. As long as $V$ of the next room is wrong, the target is wrong on average too. Monte Carlo returns are right on average from the first run. You can see the bias while testing the last section of this chapter. There the exact value of a room is −24.6 and the table starts at 0. With $\alpha = 0.005$ the expected estimate of TD is still −17.6 after 5000 runs. The author's first test stopped
+TD pays for this with a **bias**. As long as $V$ of the next room is wrong, the target is wrong on average too. Monte Carlo returns are right on average from the first run. You can see the bias in the experiment of @sec-clock. There the exact value of a room is −24.6 and the table starts at 0. With $\alpha = 0.005$ the expected estimate of TD is still −17.6 after 5000 runs. The author's first test stopped
 there, and reported an error in the program that was no error.
 
 ## Everything there is in a few runs {#sec-batch}
@@ -189,7 +189,7 @@ There is also something in between, with targets that look several steps ahead. 
 3. Watch both learners at $\alpha = 0.5$ for 100 walks. Which one suffers more, and why?
 4. Fill in the two functions in `exercise.py` and run it
 5. The game's eight runs get a ninth: A pays 0, then B pays 1. Give both answers for A, and for B
-6. Use the `Corridor` you wrote in [chapter 05](../05-decisions/index.qmd) and estimate its three values with TD. What are the exact ones?
+6. Use the `Corridor` you wrote in [chapter 05](../05-decisions/index.qmd). Let a coin choose left or right in every room and estimate the three values with TD. What are the exact ones?
 7. A colleague trains with a limit of 200 steps per run and sets the next value to 0 at the limit, since "the episode is over". For which tasks is this right?
 
 ::: {.callout-tip collapse="true"}
@@ -213,6 +213,6 @@ def errors(v, steps, gamma):
 ```
 
 5. B has now paid in 7 of 9 runs, so both say $7/9 = 0.78$ for B. For A Monte Carlo says $1/2$ and TD says $7/9$
-6. They are $\tfrac{1}{4}$, $\tfrac{1}{2}$ and $\tfrac{3}{4}$, by the same argument as in the corridor with five rooms
+6. They are $\tfrac{1}{4}$, $\tfrac{1}{2}$ and $\tfrac{3}{4}$, the chances to leave on the right, as in the corridor with five rooms
 7. If the limit belongs to the task, for example because the battery is empty after 200 steps. Then the number of remaining steps has to be part of the state. If the limit only serves the training, it is wrong
 :::

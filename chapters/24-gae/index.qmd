@@ -228,7 +228,7 @@ You can now judge the moves of a policy with a chosen mixture of noise and bias.
 1. A run has the rewards −1, −1, 10 and ends. The critic gave 3, 5 and 6 to its three states. Compute the TD errors, the credits and the targets of the critic with $\gamma = 1$ and $\lambda = 0.5$. What changes if the clock stopped the run after the third move, in a state that is worth 8?
 2. With $\gamma = 0.99$ and $\lambda = 0.95$, after how many steps has the weight of a surprise fallen below 1 %?
 3. Fill in the three functions in `exercise.py` and run it. The second one is a test for leaks, and it has to find two broken programs
-4. A critic is wrong by the same number $k$ in every room and right at the ends, and $\gamma = 1$. By how much is the credit of a move wrong that is $j$ steps before the end of its run? For which $\lambda$ does this do no harm on average?
+4. A critic is wrong by the same number $k$ in every room and right at the ends, and $\gamma = 1$. By how much is the credit of a move wrong that comes $j$ moves before the last one of its run? For which $\lambda$ does this do no harm on average?
 5. A crew has 128 robots and makes rollouts of 16 steps. You double the length of the rollouts and halve the number of robots. Use @tbl-gae-cut and [chapter 23](../23-parallel/index.qmd#sec-parallel-slope) to say what gets better and what gets worse
 6. In the part with the two errors, take the policy after 300 steps, 1000 runs and a critic that knows half. Which $\lambda$ is best, and what are the errors at the two ends?
 7. A program computes the credits, divides them by their scatter and adds the values to get targets for the critic. What is wrong?

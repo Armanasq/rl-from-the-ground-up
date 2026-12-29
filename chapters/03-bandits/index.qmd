@@ -190,8 +190,7 @@ def ucb(c):
 ### Where the square root comes from {#sec-hoeffding}
 
 The standard error of an average is $\sigma/\sqrt n$, which explains the $\sqrt{N(a)}$ below the line. The logarithm comes
-from asking for more and more certainty. Hoeffding's inequality bounds the chance that an average of $n$ rewards
-between 0 and 1 lies more than $b$ below its expectation by $e^{-2nb^2}$. Put in the doubt with $c = \sqrt 2$:
+from asking for more and more certainty. Hoeffding's inequality is about an average of $n$ rewards between 0 and 1. The chance that it lies more than $b$ below its expectation is at most $e^{-2nb^2}$. Put in the doubt with $c = \sqrt 2$:
 
 $$
 b = \sqrt{\frac{2 \ln t}{n}}
@@ -201,7 +200,7 @@ $$
 
 With this constant, the chance that the score of a socket lies below its true value is at most $t^{-4}$ for a given number of
 visits, and that vanishes quickly. (The proof cited below uses the same inequality for rewards between −1 and 1, on p. 65.) If the score of the best socket is never below 0.8, a worse socket is chosen only
-while its own score is above 0.8. For that its doubt has to be larger than its gap, and this ends after a number
+while its own score is above 0.8. Its own average is hardly ever more than one doubt too high, by the same inequality on the other side. So its doubt has to be at least half of its gap, and this ends after a number
 of visits that grows with $\ln t$. From an argument of this kind it follows that the regret of UCB grows only like
 the logarithm of the number of visits, with a proof in @agarwal2026reinforcement [pp. 64-66] for a close variant.
 ε-greedy with a fixed ε grows in proportion to the visits.
@@ -212,15 +211,14 @@ The third idea keeps more than a score. It keeps, for each socket, a distributio
 
 Before the first visit every chance $q$ between 0 and 1 is equally plausible, which is the constant density 1. Now the
 socket charges. By the rule for [conditional probability](../01-probability/index.qmd#sec-given), each candidate $q$ is
-weighted by how well it predicted this, and it predicted it with probability $q$. After one charge the density is therefore
-proportional to $q$. A failure multiplies by $1 - q$. After $m$ charges and $n$ failures,
+weighted by how well it predicted this, and it predicted it with probability $q$. After one charge the density is therefore proportional to $q$. This way of turning a rule around, from the chance of a charge given $q$ to the density of $q$ given a charge, is **Bayes' rule**. A failure multiplies by $1 - q$. After $m$ charges and $n$ failures,
 
 $$
 f(q) \propto q^{m} (1 - q)^{n} .
 $$ {#eq-beta}
 
 This is the **Beta distribution** with parameters $1 + m$ and $1 + n$ [@murphy2025reinforcement, p. 179]. After 3 charges
-and 1 failure it is $20\, q^3 (1 - q)$, with the mean $4/6$.
+and 1 failure it is $20\, q^3 (1 - q)$. The 20 makes the area under the curve 1, and the mean is the first parameter divided by the sum of both, here $4/6$.
 
 **Thompson sampling** draws one number from the curve of each socket and visits the socket with the highest draw
 [@murphy2025reinforcement, p. 177]. A socket with a wide curve sometimes draws a high number and gets its trial. One
@@ -328,7 +326,7 @@ Sutton and Barto give two reasons why UCB is hard to carry over, changing reward
 4. Fill in the two functions in `exercise.py` and run it. The first starts every average with a high value, called
    optimistic initial values [@sutton2018reinforcement, p. 34], and the second is Bayes' rule for a socket whose chance is
    one of a few values
-5. Use your `optimistic` as a third argument to `best_of` and let it play 2000 visits against `greedy`. How often does it lose
+5. Write a `choose` function that gives the result of your `optimistic` to `best_of` as the scores, and let it play 2000 visits against `greedy`. How often does it lose
    the best socket with a start value of 1?
 6. The sockets now charge with 0.80 and 0.79. Which of the five methods do you expect to have the largest regret after 2000
    visits, and does it matter?

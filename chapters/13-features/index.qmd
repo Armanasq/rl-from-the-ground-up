@@ -18,7 +18,7 @@ You need TD from [chapter 09](../09-errors/index.qmd#sec-td), gradients from [ch
 
 ## No place is visited twice {#sec-no-table}
 
-Take the rooms out of the corridor. The position of the robot is now any number between 0 and 1. It starts at 0.5, and each step moves it by a random distance of up to 0.2 to the left or to the right. The left end pays −1 and the right end 1.
+Take the rooms out of the corridor. The position of the robot is now any number between 0 and 1. It starts at 0.5, and each step moves it by a random distance of up to 0.2 to the left or to the right. The left end pays −1 and the right end 1. We call this the long corridor.
 
 How large must the table be? In 200 runs with 4586 steps the robot stood in 4387 different places. Only the start came up more than once. A table would have 4387 entries, almost all with a single observation, and for the next position it would have none.
 
@@ -57,7 +57,7 @@ def tiles(grids, width):
     return features
 ```
 
-Which features learn fastest? In this game the learner gets lessons. Each one tells it the right value of a random place, and the weights that are active there move half of the way. The curve is good enough when it is nowhere wrong by more than 0.15. Find the features that need the fewest lessons.
+Which features learn fastest? In this game the learner gets lessons. Each one tells it the right value of a random place, and the weights that are active there move until the learned value has gone half of the way to it. The curve is good enough when it is nowhere wrong by more than 0.15. Find the features that need the fewest lessons.
 
 ```{ojs}
 //| echo: false
@@ -66,7 +66,7 @@ page = FileAttachment("data/corridor.json").json()
 lessonsGame(page)
 ```
 
-One grid with pieces of 1/5 never gets there. Within a piece the value cannot change, so the ends of the piece stay wrong. Pieces of 1/50 could be very exact, but each of the 50 needs its own lessons, and that takes 368 in the middle. Large pieces share more, small pieces can show more. Shifted grids separate the two. The length of a piece says how far a lesson reaches, and the number of grids says how fine the steps of the curve are. With 8 grids and pieces of 1/2, 57 lessons are enough.
+One grid with pieces of 1/5 never gets there. Within a piece the value cannot change, so the ends of the piece stay wrong. Pieces of 1/50 could be very exact, but each of the 50 needs its own lessons. That takes 368 of them, the median of 60 tries. Large pieces share more, small pieces can show more. Shifted grids separate the two. The length of a piece says how far a lesson reaches, and the number of grids says how fine the steps of the curve are. With 8 grids and pieces of 1/2, 57 lessons are enough.
 
 ## The update {#sec-weights-update}
 
@@ -119,7 +119,7 @@ $$
 \mathbf{A} = \mathbb{E}\bigl[ \mathbf{x}(S)\, (\mathbf{x}(S) - \gamma\, \mathbf{x}(S'))^\top \bigr], \qquad \mathbf{b} = \mathbb{E}\bigl[ R\, \mathbf{x}(S) \bigr] .
 $$ {#eq-ab}
 
-To see it, put $R + \gamma \mathbf{w}^\top \mathbf{x}(S') - \mathbf{w}^\top \mathbf{x}(S)$ into @eq-step and sort the terms. TD is at rest where $\mathbf{A}\mathbf{w} = \mathbf{b}$. This point is the **TD fixed point** [@sutton2018reinforcement, p. 206]. One can also collect $\mathbf{A}$ and $\mathbf{b}$ from recorded steps and solve the equations directly. Then there is no step size to choose.
+The average is taken over the steps of the policy, and $\mathbf{x}(S') = 0$ after the end of a run. To see it, put $R + \gamma \mathbf{w}^\top \mathbf{x}(S') - \mathbf{w}^\top \mathbf{x}(S)$ into @eq-step and sort the terms. A column $\mathbf{x}$ times a row $\mathbf{y}^\top$ is a matrix with the products $x_i y_j$, and $(\mathbf{w}^\top \mathbf{y})\,\mathbf{x}$ is the same as $(\mathbf{x}\,\mathbf{y}^\top)\,\mathbf{w}$. So $\mathbf{w}$ can be moved to the right end. TD is at rest where $\mathbf{A}\mathbf{w} = \mathbf{b}$. This point is the **TD fixed point** [@sutton2018reinforcement, p. 206]. One can also collect $\mathbf{A}$ and $\mathbf{b}$ from recorded steps and solve the equations directly. Then there is no step size to choose.
 
 ```{.python filename="chapters/13-features/scratch.py"}
             f = features(x)
@@ -143,11 +143,11 @@ The table compares the way there with the end. After 10 and after 100 runs the b
 : Typical error in the long corridor, averages over 100 learners {#tbl-features}
 
 - The author expected the shifted grids to be at least 20 % better than 10 boxes after 100 runs. They are 5 % better. At this time the noise of the runs matters more than the shape of the features. Their advantage comes later
-- The line has two weights and ends up best, since the right curve happens to be almost straight. But it learns slowly. The change of the weights in one step contains the factor $\mathbf{A}$, and for the slope this factor is only 0.0076. The middle height of the line is found quickly, the slope is not
+- The line has two weights and ends up best, since the right curve happens to be almost straight. But it learns slowly. The change of the weights in one step contains the factor $\mathbf{A}$, and in the direction of the slope this factor is only 0.0076, as the next paragraph explains. The middle height of the line is found quickly, the slope is not
 
 The rate in every direction is given by an eigenvalue of $\mathbf{A}$. A direction with eigenvalue $c$ gets closer to its goal by the factor $1 - \alpha c$ per step. Keep this in mind, and ask yourself what happens if $c$ is negative.
 
-Is the fixed point the best curve that the features allow? No. With 5 boxes, TD settles at an error of 0.127, weighted by how often a place is visited, and 0.097 would be possible. The author had expected a difference of at most 5 %. For a task that goes on for ever with $\gamma < 1$ there is a guarantee. If the states are updated as often as the policy visits them, the mean squared error at the fixed point is at most $1/(1-\gamma)$ times the smallest possible one [@sutton2018reinforcement, p. 207]. In 1000 random examples it was never broken. For $\gamma = 0.99$ the factor may be 100. The median was 2.5 and the largest value 35.
+Is the fixed point the best curve that the features allow? No. With 5 boxes, TD settles at an error of 0.127, weighted by how often a place is visited, and 0.097 would be possible. (@tbl-features counts all places alike and has 0.152.) The author had expected a difference of at most 5 %. For a task that goes on for ever with $\gamma < 1$ there is a guarantee. If the states are updated as often as the policy visits them, the mean squared error at the fixed point is at most $1/(1-\gamma)$ times the smallest possible one [@sutton2018reinforcement, p. 207]. In 1000 random examples it was never broken. For $\gamma = 0.99$ the factor may be 100. The median was 2.5 and the largest value 35.
 
 Monte Carlo has a target without $\mathbf{w}$, so it is a true gradient method and goes to the best curve. It pays with noise, as before.
 
@@ -155,7 +155,7 @@ Monte Carlo has a target without $\mathbf{w}$, so it is a true gradient method a
 
 Now decisions. A car stands in a valley and should reach the top of the right hill. Its motor is too weak for the slope. It has to drive backwards first, up the other side, and then use the swing [@sutton2018reinforcement, p. 245]. The state has two numbers, position and velocity, and there are three actions, push left, push right and do nothing. Each move costs 1.
 
-We use 8 shifted grids over the plane of position and velocity, each with 8 × 8 tiles, and one set of weights for each action. The method is Sarsa from [chapter 10](../10-sarsa/index.qmd), with @eq-step in place of the change of an entry.
+We use 8 shifted grids over the plane of position and velocity, each with 9 × 9 tiles, and one set of weights for each action. Eight tiles would cover the range in each direction, and a shifted grid needs one more. The method is Sarsa from [chapter 10](../10-sarsa/index.qmd), with @eq-step in place of the change of an entry.
 
 ```{.python filename="chapters/13-features/scratch.py"}
             a, new_active, new_value = choose(state)
@@ -170,7 +170,7 @@ There is no random exploration here at all. The weights start at 0, and since ev
 
 In 8 repetitions the first episode took between 902 and 2420 moves. In episodes 401 to 500 the average was 116. A planner that knows the physics, computed with the value iteration of [chapter 07](../07-solving/index.qmd) on a fine grid, needs 98.
 
-The learner has 1944 weights. It has never seen most of the states it drives through, and it works.
+The learner has $8 \cdot 9 \cdot 9 \cdot 3 = 1944$ weights. It has never seen most of the states it drives through, and it works.
 
 ## Two rooms, one weight {#sec-explode}
 
@@ -183,9 +183,9 @@ An update in the first room has the target $\gamma \times 2w$. For $\gamma = 0.9
 twoRooms()
 ```
 
-One update in the first room multiplies $w$ by $1 + \alpha(2\gamma - 1) = 1.08$, one in the second by $1 - 4\alpha = 0.6$. The product of six and one is $1.08^6 \times 0.6 = 0.95$. With seven it is 1.03, and the weight grows. A smaller step size does not help. With $\alpha = 0.01$ six updates are already too many. It only takes longer until you notice.
+With $\alpha = 0.1$, one update in the first room multiplies $w$ by $1 + \alpha(2\gamma - 1) = 1.08$, one in the second by $1 - 4\alpha = 0.6$. The product of six and one is $1.08^6 \times 0.6 = 0.95$. With seven it is 1.03, and the weight grows. A smaller step size does not help. With $\alpha = 0.01$ six updates are already too many. It only takes longer until you notice.
 
-The matrix $\mathbf{A}$ of this example is a single number. If the first room has $k$ updates for each one in the second, it is $\bigl[k(1 - 2\gamma) + 4\bigr] / (k + 1)$. For $\gamma = 0.9$ it is negative for all $k > 5$. A negative eigenvalue means that each step leads away from the fixed point. No step size can repair a wrong direction.
+The matrix $\mathbf{A}$ of this example is a single number. If the first room has $k$ updates for each one in the second, it is $\bigl[k(1 - 2\gamma) + 4\bigr] / (k + 1)$. For $\gamma = 0.9$ it is negative for all $k > 5$. A negative eigenvalue means that each step, taken on average, leads away from the fixed point. No step size can repair a wrong direction. That the weight still shrinks for $k = 6$ and $\alpha = 0.1$ is an effect of the large steps, and it is gone with $\alpha = 0.01$.
 
 When the updates follow the policy that is being evaluated, this cannot happen. Whoever enters the second room has to leave it again, and then the promise is checked [@sutton2018reinforcement, p. 261].
 
@@ -203,7 +203,7 @@ This is the **deadly triad** [@sutton2018reinforcement, p. 264]. We took out one
 
 ![Baird's example with all three parts, and with one part removed. All four learners start with the same values.](figures/triad.svg){#fig-triad}
 
-If any one of them is missing, nothing grows. The smallest eigenvalue says the same without running anything. With all three parts its real part is −0.24, and in the other cases it is not negative. The table comes down so slowly because $\gamma = 0.99$ and because $\alpha$ is small.
+If any one of them is missing, nothing grows. The smallest eigenvalue says the same without running anything. With all three parts it is −0.24, and in the other cases it is not negative. (Eigenvalues can be complex numbers. Then the real part decides, and it is the one given here.) The curve of the learner with a table comes down so slowly because $\gamma = 0.99$ and because $\alpha$ is small.
 
 The danger is not a law. In @sec-car all went well with two of the three parts, and many programs work with all three. Q-learning with weights has all three, since its target belongs to a policy that is not the one that moves the robot. Nothing in the theory promises that it will settle. The networks of part III use exactly this combination, and much of what is added to them serves to keep it under control.
 

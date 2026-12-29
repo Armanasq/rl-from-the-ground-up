@@ -134,6 +134,8 @@ $$
 N_{ij} = \mathbb 1\{i = j\} + \sum_{k \text{ a room}} P_{ik} N_{kj} .
 $$
 
+The sign $\mathbb 1\{i = j\}$ is 1 if $i = j$ and 0 otherwise.
+
 With $Q$ for the part of $P$ that leads from rooms to rooms and $I$ for the matrix with ones on the diagonal, this is
 $N = I + QN$, hence
 
@@ -246,12 +248,12 @@ the present one, and every formula of this chapter works again.
 ![Expected total from each room on the west route, with dry and with wet wheels.](figures/wet.svg){#fig-wet}
 
 How bad is it to ignore the wheels? For an average over whole runs from A it does no harm at all. The chain fitted to the rooms
-gives 4.05 for A and the right probabilities of all three ends, exactly. The reason is @eq-fundamental, which needs only how often each
+gives 4.05 for A and the right probabilities of all three ends. Both are exact for this floor. (Without the puddle A was worth 4.12.) The reason is @eq-fundamental, which needs only how often each
 departure happens on average, and that is what the records count. The error shows up elsewhere:
 
 - the fitted chain gives E a value of 3.39, while it is 6.77 with dry and −0.06 with wet wheels
 - the variance of the total comes out as 17.2 instead of 20.9, so results look steadier than they are
-- the best action in E depends on the wheels. With wet wheels, pushing left against the wall is worth 4.29, because the robot cannot fall
+- the best action in E depends on the wheels. With wet wheels, pushing left against the wall once and then going on is worth 4.29, because the robot cannot fall
   and has a good chance to dry. Going down is worth −0.06. An agent that sees only the room can never find this out
 
 Real robots always leave something out. The present camera image does not show how fast a door is moving, and two images in a row do.
@@ -275,8 +277,7 @@ $$
 \mu = \mu P .
 $$ {#eq-stationary}
 
-A distribution with this property is **stationary**. If from some time on every state can be reached from every other in the same
-number of moves, the chain has exactly one, and $\mu_t$ approaches it from any start [@grinstead1997introduction, pp. 433-434].
+A distribution with this property is **stationary**. Suppose there is a number of moves after which the robot can be in any state, wherever it started. Then the chain has exactly one, and $\mu_t$ approaches it from any start [@grinstead1997introduction, pp. 433-434].
 By @eq-stationary, $\mu$ is an eigenvector of $P^\top$ with eigenvalue 1, in the terms of
 [chapter 02](../02-descent/index.qmd#sec-valley).
 
@@ -304,8 +305,7 @@ a decision process. @eq-reward-chain stays with us, and in [chapter 07](../07-so
    to the middle. Find the stationary distribution. Does $\mu_t$ approach it from every start?
 6. The robot's battery may be low, and then it moves only every second time. Which of these must be part of the state so that the
    Markov property holds: the room, the battery level, the number of moves so far, whether it moved last time?
-7. Fit a matrix with your `fit` to 100 simulated runs of `wet_chain` that record only the room, and to 100 that record the room and
-   the wheels. Which one predicts better what happens in E? Which one has more numbers to estimate from the same data?
+7. Fit a matrix with your `fit` to 100 simulated runs of `wet_chain` that record only the room, and to 100 that record the room and the wheels. (`wet_chain` returns the matrices. Draw each move with the probabilities in the row of the present state, until the draw is one of the three ends.) Which one predicts better what happens in E? Which one has more numbers to estimate from the same data?
 
 ::: {.callout-tip collapse="true"}
 ## Solutions

@@ -249,7 +249,7 @@ Now the networks. We record 200 000 steps in the flat, with random rooms and ran
 
 The numbers behind ± are standard errors over the ten recordings. All learners found the best action in all rooms, except the bins, which missed it once in 80 cases.
 
-The distances were still falling a little at the end. Bins and quantiles come out equally close. We had expected the bins to be closer, and wrote down that ten recordings might not show it. They do not. One of the ten runs with bins ended at 0.45, and this run alone decides the order of the two means. The network with the level as an input is clearly further away. Its two draws of levels make the target noisier, and it has no fixed marks to learn by heart. We did not test which of the two matters.
+The distances were still falling a little at the end. Bins and quantiles come out equally close. We had expected the bins to be closer, and wrote down that ten recordings might not show it. They do not. One of the ten runs with bins ended at 0.45, and this run alone hides a difference. Without it the averages would be 0.22 for the bins and 0.26 for the quantiles. We saw this afterwards, so it is something to test with new runs and no result. The network with the level as an input is clearly further away. Its two draws of levels make the target noisier, and it has no fixed marks to learn by heart. We did not test which of the two matters.
 
 Part of every distance has nothing to do with the network. The recording has its own luck, and even a perfect learner would copy it.
 
@@ -285,7 +285,7 @@ With networks it is different, because the loss is different. On Atari the repor
 
 Why the networks gain is not settled. The authors of C51 give several possible reasons, among them that the many probabilities are a richer lesson for the network than one number, and that the cross-entropy is an easy loss to minimise [@bellemare2017distributional, p. 8]. Lyle and co-authors conclude from their experiments that the gain comes from the interplay with the network, since without one they find none [@lyle2019comparative, p. 5].
 
-In our flat there is no gain either. After the same training the averages of the plain network were off by 0.08, those of the three others by 0.10 to 0.13. This is a small world with a known best policy, and all four learners get it right, so it cannot show what a richer lesson is worth in a large one. We did not repeat the comparison on the pole of chapter 15. There the results of ten runs differ so much that only gains of about 75 moves would be visible.
+In our flat there is no gain either. After the same training the averages of the plain network were off by 0.08, those of the three others by 0.10 to 0.13. This is a small world with a known best policy, and the four learners get it right in 319 of 320 cases, so it cannot show what a richer lesson is worth in a large one. We did not repeat the comparison on the pole of chapter 15. There the results of ten runs differ so much that only gains of about 75 moves would be visible.
 
 ## Choosing by the worst runs {#sec-distributions-risk}
 
@@ -305,7 +305,7 @@ The Bellman equation holds for the whole return. Its distribution can be compute
 
 ## Exercises
 
-1. A room pays 0 and leads with equal chances to an end that pays 2 or to one that pays 6. Another room pays 0 and leads to an end that pays 4. Compute the distance of the two distributions. What is it if the second end pays 5?
+1. A room pays 0 and leads with equal chances to an end that pays 2 or to one that pays 6. Another room pays 0 and leads to an end that pays 4. Compute the distance of the two distributions. What is it if the end of the other room pays 5?
 2. The atoms are −10, 0 and 10, a step pays −3 and ends the run. Which probabilities should the network learn? What does the printed algorithm give for a step that pays 0 and ends the run?
 3. Fill in the three functions in `exercise.py` and run it
 4. A total $x$ lies between two atoms with the distance $w$. Show that sharing it adds the variance $(x - l)(u - x)$, and that this is at most $w^2/4$. What does this say about the blur in @fig-distributions-costs?

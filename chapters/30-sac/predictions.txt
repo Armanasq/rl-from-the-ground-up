@@ -1,0 +1,10 @@
+Written on 2026-12-29 before the full run. Seen before: the rail with 20 learners of another seed (19 of 20 near the best rule), and pilots on the pendulum with 5 learners of seed 100 and 5000 moves for each setting, except the clock and a temperature fixed at 1.
+Pilot scatter of the final return between learners: about 5 for the settings that work, about 100 without the correction. Ten learners per setting can then show differences of 6 and of 90.
+P1  Rail, entropy goal -1, 5000 moves, new seed: at least 18 of 20 learners end with a rule within 0.05 of 0.5, and the average temperature of these is within 10 % of 0.0507.
+P2  The learners that miss the rule once stood at a far position, whose square rules the loss. If the clock also stops a run beyond a position of 20, all 20 learners end within 0.05 of 0.5.
+P3  Pendulum, 6000 moves: a temperature fixed at 0.1 ends within 20 of the automatic one, a temperature fixed at 1 ends at least 500 below it.
+P4  Rewards a tenth as large, automatic temperature: at least 500 below the usual one after 6000 moves, because Adam moves ln(alpha) by at most about 0.001 per step and has to go from 0 to about -5.
+P5  The temperature loss with the wrong sign ends at a return that is no more than 10 below the right one, and at a temperature below 0.01.
+P6  Without the correction for tanh the return is at least 50 lower.
+P7  Taking the clock for an end changes the return by less than 20, because only 1 move in 200 is affected.
+P8  The loss with ln(alpha) in place of alpha ends at a lower temperature and within 25 of the return of the usual one.

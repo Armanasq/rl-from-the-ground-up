@@ -107,7 +107,7 @@ Is it a mistake to use 12 tries up completely? We let 4000 robots play, with pay
 
 : Average payment per press, with 200 passes over each batch. The best button pays 2. The last column counts the robots that press B with a probability below 0.1 after 20 batches {#tbl-ppo-machines}
 
-After a single batch the bold robots are far ahead. Most batches show that B is the best button, and then it is right to press it as often as possible. But in one case of nine the batch misleads them so badly that they hardly ever press B again. Without new tries of B they cannot find out. They stay at 1.86 for all the batches that follow. The robots with clipping need six batches to catch up, and in the end all of them press B.
+After a single batch the bold robots are far ahead. Most batches show that B is the best button, and then it is right to press it as often as possible. But in one case of nine the batch misleads them so badly that they hardly ever press B again. Without new tries of B they cannot find out. The average of all bold robots stays at 1.86 for all the batches that follow. The robots with clipping need six batches to catch up, and in the end all of them press B.
 
 So the clipping costs speed at first. What it buys is that no single batch decides for good.
 
@@ -218,7 +218,7 @@ The step size falls on a straight line. It changes once per rollout and not once
 
 `clip_grad_norm_` has nothing to do with the clipping of the ratio. If the slope of the loss, as one long vector, is longer than 0.5, it is shortened to 0.5 and keeps its direction. The slope $(3, 4)$ of length 5 becomes $(0.3, 0.4)$.
 
-One more detail is hidden in the networks. The weights start as **orthogonal matrices**, whose columns are perpendicular to each other and equally long. No direction of the input is lost or stretched more than another. In the last layer of the actor they are multiplied by 0.01, so the first policy is nearly even in every state.
+One more detail is hidden in the networks. The weights start as **orthogonal matrices**. Their rows are perpendicular to each other and equally long, or their columns if there are fewer of these. So no direction is stretched more than another. In the last layer of the actor they are multiplied by 0.01, so the first policy is nearly even in every state.
 
 ```{.python filename="chapters/26-ppo/scratch.py"}
     for layer, stretch in zip(layers, (2 ** 0.5, 2 ** 0.5, last)):

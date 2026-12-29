@@ -273,7 +273,7 @@ $$
 
 with the discount, and $1 - 2 + 3 = 2$ without one. Button 2 gives 0 both ways. So button 1 is better whichever way you count.
 
-Now the slopes for the shared preference of button 1, when both buttons have probability 0.5. With the factor it is $0.25 \times 0.308 = 0.077$, uphill. Without it, the loss in the eleventh room is no longer reduced by $0.9^{10}$, and the parcel is still reduced by $0.9^{60}$ inside $q$. That gives $0.25 \times (1 + 0.005 - 2) = -0.249$. The program learns to press button 2.
+Now the slopes for the shared preference of button 1, when both buttons have probability 0.5. The buttons differ only in the first room, by $1 + 0.005$, and in the eleventh, by $-2$. The slope of a softmax with two equal buttons is $0.5 \times 0.5 = 0.25$ times such a difference. With the factor $0.9^{10}$ in the eleventh room the sum is $0.25 \times 0.308 = 0.077$, uphill. Without it, the loss in the eleventh room is no longer reduced by $0.9^{10}$, and the parcel is still reduced by $0.9^{60}$ inside $q$. That gives $0.25 \times (1 + 0.005 - 2) = -0.249$. The program learns to press button 2.
 
 ![The share of button 1 in the corridor with the parcel, with exact slopes and steps of 0.5. The two programs differ in the factor alone.](figures/parcel.svg){#fig-parcel}
 
@@ -299,7 +299,7 @@ Two warnings hold for all of them. The runs must come from the policy whose slop
 4. In the part "Uphill in the flat", choose room D and the even policy. "Down" is the best move there, yet its slope is much smaller than that of "right" in A. Which of the three factors is responsible?
 5. A colleague has a policy that goes left with probability $\theta$ and right with $1 - \theta$. What is $\partial \ln \pi(\text{left}) / \partial \theta$? What goes wrong when it is used for learning?
 6. In the proof, where was it used that the world has no knobs? Think of a robot whose opponent watches it and adapts
-7. Change `parcel` so that the toll is in the third room. Does the program without $\gamma^t$ still learn the wrong button? Answer before you run it
+7. Change `parcel` so that the toll is in the third room. Does the program without $\gamma^t$ still learn another button than the one with it? Answer before you run it
 8. Research question. In which tasks with a network does the factor $\gamma^t$ change the final policy? Write down how you would build a series of tasks between the corridor and the parcel, and what you would measure
 
 ::: {.callout-tip collapse="true"}

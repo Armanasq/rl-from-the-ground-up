@@ -1,0 +1,14 @@
+Written on 2026-12-29 before the full run. Seen before: pilots on the pendulum with 5 learners of seed 100 (1500 moves with 1, 4, 16 and 32 updates, and extras at 16 or 32 updates), chapter 30's results, and smoke tests that are too short to learn anything.
+Pilot scatter of the last exam between learners at 16 updates: about 10 for plain and about 30 for layer norm. Ten learners per setting can then show differences of about 13 to 28. The spread of the critics' errors differed between learners by about 0.25, so ten learners can show differences of about 0.3.
+Networks, 10 learners of seed 310, 1500 moves, reward in the last exam:
+P1  Plain: 16 updates per move end at least 500 above 1 update.
+P2  Plain: 32 updates end within 25 of 16 updates.
+P3  At 16 updates none of ten critics, dropout and layer norm ends more than 25 above plain.
+P4  At 16 updates plain without slow copies ends at least 50 below plain, and batch normalisation does not repair this (less than 50 better).
+P5  At 16 updates the spread of the critics' errors with ten critics is at most 0.8 of plain's.
+P6  Ten critics take at least twice the processor time of plain at 16 updates.
+P7  At 1 update and 4000 moves, batch normalisation without copies ends at least 50 above no copies.
+Contest on the pendulum, setting chosen with 5 learners each, then 20 new learners, 6400 moves:
+P8  PPO ends at least 500 below TD3 and SAC.
+P9  TD3 and SAC end within 20 of each other.
+P10 PPO with 192 000 moves (the setting of chapter 27) ends within 30 of SAC and takes less processor time than one SAC learner alone.

@@ -64,7 +64,7 @@ $$ {#eq-optimality}
 This is the **Bellman optimality equation** [@sutton2018reinforcement, p. 63]. The sign $\max_a$ stands for the largest of the numbers obtained for the different actions $a$. The average over the policy has become a maximum, and no policy appears in it any more. Once $v_*$ is known, a best policy is easy to read off. In each state take an
 action that reaches the maximum. Such a policy is called **greedy** with respect to $v_*$.
 
-Look at E. The values of H and E are 9.36 and 6.21. For going down the sum is
+Look at E. The values of H, E and C are 9.36, 6.21 and 4.71. For going down the sum is
 
 $$
 0.8\,(-1 + 9.36) + 0.1\,(-1 + 6.21) + 0.1 \times (-10) = 6.21 ,
@@ -155,7 +155,7 @@ $$ {#eq-stop}
 
 With $\gamma = 0.9$ and $\delta = 0.001$ the error is at most 0.009. How bad is it really? Let the robot patrol for ever, as in [chapter 04](../04-markov/index.qmd#sec-patrol), carried back to A after each end, and stop as soon as no value changes by more than 0.001.
 
-| $\gamma$ | Sweeps | Value of A | True error | Bound |
+| $\gamma$ | Sweeps | Exact value of A | True error | Bound |
 |--:|--:|--:|--:|--:|
 | 0.9 | 61 | 2.6 | 0.0088 | 0.009 |
 | 0.99 | 645 | 61.2 | 0.0984 | 0.099 |

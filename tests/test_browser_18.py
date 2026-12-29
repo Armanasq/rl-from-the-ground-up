@@ -28,7 +28,7 @@ def test_routes(page):
         game.get_by_text("200 robots down").click()
     text = game.inner_text()
     assert "2001 runs to the socket" in text and "2000 runs to the charger" in text
-    averages = [float(v.replace("−", "-")) for v in re.findall(r"average (−?[\d.]+\d)", text)]
+    averages = [float(v.replace("−", "-")) for v in re.findall(r"average (−?\d+(?:\.\d+)?)", text)]
     assert abs(averages[0] - 4.91) < 0.25 and abs(averages[1] - 4.93) < 0.7            # five standard errors
     game.get_by_text("Show the exact numbers").click()
     assert "Exact averages: 4.91 and 4.93" in game.inner_text()

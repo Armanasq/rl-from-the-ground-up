@@ -96,7 +96,7 @@ GRIDS = np.arange(8)
 
 
 def car_tiles(state):
-    """The active tile in each of 8 shifted grids of 8 x 8 tiles."""
+    """The active tile in each of 8 shifted grids of 9 x 9 tiles, 8 for the range and one for the shift."""
     x, v = 8 * (state[0] + 1.2) / 1.7, 8 * (state[1] + 0.07) / 0.14
     return GRIDS, (x + GRIDS / 8).astype(int), (v + GRIDS * 3 % 8 / 8).astype(int)
 

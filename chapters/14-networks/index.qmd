@@ -89,7 +89,7 @@ $$ {#eq-chain-rule}
 
 The curly $\partial$ says that all other weights stay as they are. For $w_2$ the first factor is the same, $\frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial w_2} = 4 \cdot h = 4$.
 
-The product can be computed from either end. From the end of the chain it is cheaper. The slope of the loss for $y$ is needed by both weights, and we compute it once. Going back, every number of the computation receives the slope of the loss for itself, from which the next ones follow. This is **backpropagation** [@sutton2018reinforcement, p. 225]. Guess the slope of $w_1$ before each last step below, and test it at the end by moving $w_1$ a little.
+The product can be computed from either end. From the end of the chain it is cheaper. The slope of the loss for $y$ is needed by both weights, and we compute it once. Going back, every number of the computation receives the slope of the loss for itself, from which the next ones follow. This is **backpropagation** [@sutton2018reinforcement, p. 225]. In the part below, guess the slope of $w_1$ before you take the last step, and test it at the end by moving $w_1$ a little.
 
 ```{ojs}
 //| echo: false
@@ -199,7 +199,7 @@ The examples drawn for one step are called a **minibatch**. Their average slope 
 
 ### Adam {#sec-networks-adam}
 
-`optimiser` is the part that turns slopes into steps. Plain descent takes $\alpha$ times the slope. With thousands of weights one step size rarely suits all of them, since some slopes are a thousand times larger than others. **Adam** [@kingma2015adam, p. 2] keeps two running averages for each weight, of the slope $g$ and of its square, and divides:
+`optimiser` is the part that turns slopes into steps. It is made before the loop, with `optimiser = torch.optim.Adam(net.parameters(), lr=0.01)`. Plain descent takes $\alpha$ times the slope. With thousands of weights one step size rarely suits all of them, since some slopes are a thousand times larger than others. **Adam** [@kingma2015adam, p. 2] keeps two running averages for each weight, of the slope $g$ and of its square, and divides:
 
 $$
 \begin{aligned}
@@ -223,7 +223,7 @@ Nobody told the network where the heap is. The units went there, because that is
 
 It does not always go so well. We repeated the training with ten different random starts. In six of them the mean squared error ended between 0.0004 and 0.002, in four it stayed between 0.007 and 0.016. In these four the heap of the network is about 1.0 high, and the right one 1.35. The slope of the loss leads downhill from where the weights are. With another start it leads to another place. **Two runs with the same data and different random numbers can end far apart**, which will matter for every comparison from now on.
 
-The position was given to the network as a number from −1 to 1. With inputs from 0 to 1 the median error was 0.012 instead of 0.002. The reason is that of [chapter 02](../02-descent/index.qmd). Inputs around 0 make the loss rounder.
+The position was given to the network as a number from −1 to 1. (The demonstration in `scratch.py` keeps 0 to 1.) With inputs from 0 to 1 the median error was 0.012 instead of 0.002. The reason is that of [chapter 02](../02-descent/index.qmd). Inputs around 0 make the loss rounder.
 
 ## Is it worth it? {#sec-networks-worth}
 
@@ -268,7 +268,7 @@ It swings for ever. With a smaller step size it swings more slowly and just as f
 
 ### Dead units {#sec-networks-dead}
 
-A unit whose input is negative for every example gives 0 everywhere and gets the slope 0. It is **dead**, and descent cannot bring it back. With one input and the usual random start about a quarter of the units begin like this. In our ten runs it was 8.1 of 32 on average, and 10.7 after training. With a step size ten times as large 26.2 of the 32 units were dead at the end, because a large step can push a unit so far that no example reaches it any more. The remaining six had to do all the work.
+A unit whose input is negative for every example gives 0 everywhere and gets the slope 0. It is **dead**, and descent cannot bring it back. With one input and the usual random start about a quarter of the units begin like this. In our ten runs it was 8.1 of 32 on average, and 10.7 after training. With a step size of 0.1 in place of 0.01, 26.2 of the 32 units were dead at the end, because a large step can push a unit so far that no example reaches it any more. The remaining six had to do all the work.
 
 ### Forgetting {#sec-networks-forget}
 

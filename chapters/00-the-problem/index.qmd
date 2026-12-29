@@ -232,6 +232,11 @@ One more ingredient is needed, and the next section shows what happens without i
 the learner ignores its memory and presses a random button.
 
 ```{.python filename="chapters/00-the-problem/scratch.py"}
+def total(history):
+    return sum(reward for _, _, reward in history)
+```
+
+```{.python filename="chapters/00-the-problem/scratch.py"}
 def learn(episodes, explore, seed):
     rng = random.Random(seed)
     # the sum and the count for every room and action
@@ -305,8 +310,7 @@ episode with the same weight as the latest one. Whether that is the reason is Ex
 
 ## A reward that asks for the wrong thing {#sec-wrong-reward}
 
-The reward is the only description of the task that the agent gets. Suppose you want the robot to pass through room B and
-pay it 2 for every visit. It can now walk from A to B and back. Fifty moves between them collect
+The reward is the only description of the task that the agent gets. Suppose you want the robot to pass through room B, and a move into B brings 2 instead of −1. It can now walk from A to B and back. Fifty moves between them collect
 $25 \times 2 - 25 \times 1 = 25$, far more than the 6 of the best honest route, and the battery is never charged. The
 robot has done exactly what it was paid for.
 
@@ -357,7 +361,7 @@ The learner itself comes back in [chapter 08](../08-runs/index.qmd) under the na
    your rewards while the drivers are worse off
 6. At 10 % exploration, one learner in five still prefers the socket after 5000 episodes. One possible reason is that
    the average never forgets its early episodes. Change `remember` so that recent episodes count more, write down what you
-   expect, and test it on at least 200 seeds
+   expect, and test it on at least 200 seeds. A seed is the number that starts the random numbers, so each one gives another run
 
 ::: {.callout-tip collapse="true"}
 ## Solutions
