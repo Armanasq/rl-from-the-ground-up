@@ -1,0 +1,303 @@
+---
+description: "A network that looks at pictures, six improvements of DQN in one program, and what ten runs can say about each of them"
+---
+
+# From pixels, all together {#sec-rainbow .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- compute by hand what a filter of a convolution answers, and count its weights
+- say why one picture is often not enough, and what is stacked
+- write targets that use several rewards, and say what goes wrong with them
+- put six improvements into one learner that can be tested part by part
+- compute before an experiment which differences it can show, and read the published tables with this in mind
+:::
+
+You need DQN from [chapter 15](../15-dqn/index.qmd), its parts from chapters [16](../16-double/index.qmd), [17](../17-replay/index.qmd) and [18](../18-distributions/index.qmd), and targets of $n$ steps from [chapter 12](../12-traces/index.qmd#sec-n-step).
+
+## A hundred points and no words {#sec-rainbow-game}
+
+Two balls fall over a field of 10 by 10 points and bounce off the sides. The paddle in the lowest row moves left, stays or moves right. A caught ball pays 1. The balls are five rows apart, so there is a landing in every fifth move. Then the ball starts again at the top, in a random column.
+
+Play. The arrow keys work as well, once you have pressed a button.
+
+```{ojs}
+//| echo: false
+import {catchGame, filters, news} from "./rainbow.js"
+catchGame(await FileAttachment("data/best.json").json())
+```
+
+You cannot catch them all. The paddle moves one column at a time, and the next ball may land too far away. How many can be caught at best? The game has 5 phases, 10 places of the paddle and 20 states for each ball, its column and its direction. These are 20 000 states, and value iteration from [chapter 07](../07-solving/index.qmd#sec-optimality) solves them in seconds. The best player catches 84.7 % of the balls. A paddle that moves at random catches 10 %.
+
+This number is what we need. On Atari nobody knows the best score, and a network is compared with a human tester or with another network. Here we can say how much is missing.
+
+The learner gets no columns and no directions. It gets the hundred numbers of the picture, 0 for an empty point, 1 for a ball and 0.5 for the paddle.
+
+## Filters {#sec-rainbow-filters}
+
+We could use the network of chapter 15 and connect every point with every unit. But then the network would have to learn what a ball is in each of the hundred places again. A ball looks the same everywhere.
+
+A **filter** is a unit that sees only a small window, here 3 by 3 points. It multiplies the nine numbers by nine weights, adds a constant, and puts the sum through the ReLU of [chapter 14](../14-networks/index.qmd#sec-networks-units). Then the window moves by one point and the same filter answers again, with the same weights. The answers form a new, smaller picture. A layer with several filters is called a **convolution**.
+
+Below, the filter looks at two pictures at once, the one before and the one now. It has nine weights for each. The second filter is made by hand. Slide it to the two balls and compare. Why does it answer for one of them only?
+
+```{ojs}
+//| echo: false
+filters()
+```
+
+A ball that moves right was one row higher and one column further left in the picture before. The filter has a weight of 1 at that place, a weight of 1 for the ball now, and the constant −1. Both weights meet a ball, the sum is $1 + 1 - 1 = 1$. For the other ball only one of them does, and the sum is 0.
+
+We do not make the filters by hand. They are weights like all others, and the slopes of [chapter 14](../14-networks/index.qmd#sec-networks-backward) find them. A weight that is used at 64 places gets the sum of 64 slopes.
+
+### Sizes and counts {#sec-rainbow-sizes}
+
+A window of 3 points fits into 10 points at $10 - 3 + 1 = 8$ places. In general, a window of $k$ points that moves by $s$ points over $n$ gives
+
+$$
+\left\lfloor \frac{n - k}{s} \right\rfloor + 1
+$$ {#eq-rainbow-size}
+
+places in each direction. The second layer of filters looks at the 8 by 8 answers of the first and leaves 6 by 6. Behind it stand two ordinary layers.
+
+```{.python filename="chapters/19-rainbow/scratch.py"}
+        self.look = nn.Sequential(nn.Conv2d(pictures, 16, 3), nn.ReLU(), nn.Conv2d(16, 32, 3), nn.ReLU(), nn.Flatten())
+        self.think = nn.Sequential(layer(32 * 6 * 6, hidden), nn.ReLU())
+```
+
+| layer | output | weights |
+|---|---|---|
+| two pictures | 2 × 10 × 10 | |
+| 16 filters | 16 × 8 × 8 | $16 \cdot (2 \cdot 9 + 1) = 304$ |
+| 32 filters | 32 × 6 × 6 | $32 \cdot (16 \cdot 9 + 1) = 4640$ |
+| 128 units | 128 | $128 \cdot (1152 + 1) = 147\,584$ |
+| 3 actions | 3 | $3 \cdot (128 + 1) = 387$ |
+
+: The network of this chapter. A filter of the second layer has nine weights for each of the 16 pictures below it. {#tbl-rainbow-sizes}
+
+The first layer makes 1024 numbers from 200 with 304 weights. If each of the 1024 had its own connections, there would be 205 824. Nearly all weights of the network are in the first ordinary layer, where the places no longer share anything.
+
+The network for Atari is built in the same way. It takes four pictures of 84 by 84 points and has filters of 8, 4 and 3 points that move by 4, 2 and 1 [@mnih2015human, p. 6]. By @eq-rainbow-size the sizes are 20, 9 and 7.
+
+## What one picture hides {#sec-rainbow-stack}
+
+A photograph of a flying ball does not say where it flies. Two situations with the same picture need different moves, and a network that sees only this picture must give them the same value. Chapter 62 treats this problem [in general](../62-memory/index.qmd#sec-memory-alias). For games a simple remedy is common. The network gets the last few pictures together, as if they were the colours of one picture. DQN stacks four of them on Atari [@mnih2015human, p. 6].
+
+We stack two. This shows every direction except that of a ball which has just started in the top row. Does it matter? The player of @sec-rainbow-game knew all directions. We can also compute the best player who sees two pictures. In the phase with a new ball it has to take the mean over both directions before it chooses. It catches 84.7 % as well. In the first of nine moves the direction is not yet needed.
+
+With a single picture the network has to guess. In the row above the paddle a ball has two ways to go, unless it stands at the side.
+
+![Balls caught in tests without random moves, means of ten networks each. The bands are one standard error wide on each side.](figures/stack.svg){#fig-rainbow-stack}
+
+After 3000 updates the learner with one picture catches 38 % of the balls, the same learner with two pictures 84 %.
+
+## Several rewards in the target {#sec-rainbow-steps}
+
+A ball needs nine moves from the top to the paddle. With the target of chapter 15, only the last row learns something from the reward at first. The row above learns it after the next copy of the network, and so on. The target of $n$ steps from [chapter 12](../12-traces/index.qmd#sec-n-step) takes more rewards at once,
+
+$$
+R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n \max_a q'(S_{t+n}, a) ,
+$$ {#eq-rainbow-steps}
+
+where $q'$ is the copy. The figure has one ball that falls towards the paddle, and learning between two copies is perfect. How many copies does it take with 1, 3 and 9 moves in the target?
+
+```{ojs}
+//| echo: false
+news()
+```
+
+It takes nine copies, three, and one. Now let half of the recordings hold a wrong move in row 5. After this move the ball is lost, for the player in the recording. The target of one step does not care. It asks for the best action in the next state, whatever was done there. The longer target contains the rewards of the wrong move, although our player would not make it. With $n = 3$, the values of the rows 3 and 4 become half as large, and later the rows that build on them. With $n = 9$ all rows above the mistake suffer.
+
+So the actions inside the target belong to the policy of the recording. Chapter 08 had a [remedy](../08-runs/index.qmd#sec-off-policy) with weights, and Q(λ) in chapter 12 stops at the first such action. Rainbow uses neither. It takes $n = 3$, the best of the tested values 1, 3 and 5 [@hessel2018rainbow, p. 4], and lives with the error. In a memory with old moves or many random ones the error is larger.
+
+## Six changes, one program {#sec-rainbow-program}
+
+In 2018 Hessel and co-authors put six improvements of DQN into one learner and called it **Rainbow** [@hessel2018rainbow, pp. 2-4]. You know five of them from the chapters before.
+
+::: {.cb-rows}
+| part | what it changes | where |
+|---|---|---|
+| Double | the network chooses the next action, the copy judges it | [chapter 16](../16-double/index.qmd#sec-double-second) |
+| Priority | surprising steps are drawn more often, with weights that correct part of the bias | [chapter 17](../17-replay/index.qmd#sec-replay-surprise) |
+| Dueling | the last layer is split into the value of the state and the advantage of each action | [chapter 16](../16-double/index.qmd#sec-double-dueling) |
+| Steps | three rewards in the target | [above](#sec-rainbow-steps) |
+| Bins | a distribution for every action | [chapter 18](../18-distributions/index.qmd#sec-distributions-bins) |
+| Noisy | noise in the weights in place of random moves | [chapter 17](../17-replay/index.qmd#sec-replay-noisy) |
+:::
+
+Each part changes a different line, so they fit together with few surprises.
+
+```{mermaid}
+%%| label: fig-rainbow-parts
+%%| fig-cap: "Where each of the six parts acts. Everything else is the DQN of chapter 15."
+flowchart TB
+  A["last two<br>pictures"] --> B["network<br>dueling, noisy"]
+  B -->|"best action"| C["game"]
+  C -->|"picture, reward"| D["memory<br>priority"]
+  D -->|"batch"| E["target<br>double, steps, bins"]
+  E -->|"loss"| B
+  B -->|"copy"| E
+```
+
+Three questions have to be answered when they meet.
+
+What is the error of a step if the network gives a distribution? Priority needs one number per step. Rainbow takes the loss itself, the distance between the wanted and the given probabilities [@hessel2018rainbow, p. 3]. Dueling with bins adds value and advantage for each atom, before the softmax. And the best action is always the one with the highest average.
+
+```{.python filename="chapters/19-rainbow/scratch.py"}
+    best = averages(q_new, atoms).argmax(1)
+    if atoms is None:
+        return (reward + discount * q_copy[row, best, 0] - q[row, action, 0]) ** 2
+    wanted = dist.project(reward[:, None] + discount * atoms, q_copy[row, best].softmax(1), atoms)
+    return (torch.xlogy(wanted, wanted) - wanted * q[row, action].log_softmax(1)).sum(1)       # 0 if both agree
+```
+
+Here `discount` is $\gamma^n$ and `q_new` is the network itself for Double, else the copy. The first term of the last line does not depend on the network. It only makes sure that the loss is 0 when the network is right, so that such a step is not drawn again and again.
+
+The game never ends, so there is no `terminated`. All $\gamma$ are 0.95 and the values lie below $1 / (1 - 0.95^5) = 4.4$, one ball in every fifth move. The atoms go from 0 to 5.
+
+Our learner differs from the published one in many settings. It has 16 games at once, one update after every move of all of them, 32 000 moves in the memory, and an update uses 128 of them.
+
+## Is anything missing? {#sec-rainbow-plain}
+
+First the plain DQN, without any of the six parts. Ten networks start from different random numbers and make 3000 updates each, which is 51 200 moves in 16 games. The step size is the best of five in a pilot with other random numbers.
+
+{{< video media/learning.mp4 title="The same network after 250, 1000 and 3000 updates, on the same balls. The numbers below are its values for the three moves." >}}
+
+At the end the networks catch 83.6 % of the balls, with a standard error of 0.2 %, and the best possible share is 84.7 %. We can also compare every move with the exact table. Often all three moves are equally good. In the states where they are not, the networks choose a best one in 99.8 % of the cases.
+
+The values are not as good. On average they are off by 0.78, where the exact values are 3.39 on average. For this we have an explanation. A target with one reward carries the news one move further with each copy, and 3000 updates have 30 copies. What lies more than 30 moves ahead is not in the values yet, and this is the part $0.95^{30} = 21\,\%$, or 0.73. The network of the film agrees with this. Its values are too low, 2.62 on average. For the choice it does not matter, because nearly the same amount is missing for all three moves.
+
+## What could ten networks show? {#sec-rainbow-question}
+
+Now the question of this chapter. Which of the six parts does the work? The usual experiment takes one part out and measures what is lost. Before we run it, we compute what it could find.
+
+As the measure of a learner we take the mean share of caught balls over the twelve tests during training. It is high if a network learns fast. In the pilot, with five networks per learner, this mean scattered by 0.025 from network to network. For two learners with ten networks each, the standard error of the difference is
+
+$$
+0.025 \cdot \sqrt{\tfrac{2}{10}} = 0.011 .
+$$
+
+Six parts are six questions. If we call everything above two standard errors a finding, one question in twenty gives a false alarm. With six questions the chance of at least one is up to $1 - 0.95^6 = 26\,\%$, see [chapter 57](../57-statistics/index.qmd#sec-statistics-many). So we ask for three standard errors. A true difference of exactly this size would pass the limit in only half of all studies. To find it in eight of ten, it has to be larger by another 0.84 standard errors, for the reason given in [chapter 56](../56-design/index.qmd#sec-design-runs). The smallest effect that we can expect to see is
+
+$$
+(3 + 0.84) \cdot 0.011 = 0.043 .
+$$ {#eq-rainbow-visible}
+
+This is about 7 % of the score during training. If the removal of a part costs less, this study will probably miss it.
+
+The score at the end is no better as a measure. In the pilot both learners ended between 0.82 and 0.84, and the best possible share is 0.847. So at most 0.03 can be gained there, whatever the parts are worth.
+
+So we do not ask how the six parts rank. We ask which of them changes the speed of learning in this game by 0.043 or more. Before the run we wrote down that Steps and Priority would, because they were the most important parts on Atari.
+
+## One part at a time {#sec-rainbow-parts}
+
+![All six parts, all without one, and the plain learner. Means of ten networks each, the bands are one standard error wide on each side. The dashed line is the best possible share.](figures/parts.svg){#fig-rainbow-ablation}
+
+::: {.cb-rows}
+| learner | mean during training | change by the removal | last test |
+|---|---|---|---|
+| all six parts | 0.632 ± 0.006 | | 0.830 ± 0.002 |
+| without Double | 0.649 ± 0.007 | +0.017 ± 0.010 | 0.831 ± 0.002 |
+| without Priority | 0.516 ± 0.009 | −0.116 ± 0.011 | 0.817 ± 0.004 |
+| without Dueling | 0.641 ± 0.009 | +0.009 ± 0.011 | 0.827 ± 0.004 |
+| without Steps | 0.660 ± 0.008 | +0.028 ± 0.010 | 0.837 ± 0.002 |
+| without Bins | 0.633 ± 0.025 | +0.000 ± 0.026 | 0.798 ± 0.027 |
+| without Noisy | 0.620 ± 0.008 | −0.012 ± 0.010 | 0.830 ± 0.002 |
+| plain | 0.659 ± 0.011 | | 0.836 ± 0.002 |
+:::
+
+One change is larger than three standard errors. Without Priority the learner is much slower, as we had predicted.
+
+Our prediction about Steps was wrong. Removing Steps does no harm here, and the measured change is a gain of 0.028. That is just below our limit, so we do not call it a finding. But a loss of 0.043 can be excluded. Long targets help where rewards are rare. Here a ball lands in every fifth move, and the targets contain the wrong moves of @sec-rainbow-steps. We have not tested whether this is the reason.
+
+For Bins our plan was too hopeful. Two of the ten networks without Bins learned slowly, and one of them caught only 55 % at the end. The scatter is three times as large as in the pilot, and only a change of 0.10 would have been visible. Perhaps Bins protect against such failures. Two networks are not enough to say so. The same network makes our prediction wrong that all learners end above 0.80.
+
+About Double, Dueling and Noisy the study says only that none of them is worth 0.043 or more in this game, together with the others and with this step size.
+
+Now look at the last row. The plain learner is without Priority too, and it is not slower than the learner with all six parts. After we had seen this, we trained one more learner, the plain one with Priority added. Before the run we wrote down that the addition would change less than 0.043. It gained 0.041 ± 0.014, just below both of our limits.
+
+So the same part is worth 0.116 if we remove it from six, and 0.041 if we add it to none. The two numbers differ by 0.075 ± 0.017, more than four standard errors. Priority has to make up for something that the others bring with them. And the learner with Priority alone has a mean of 0.700, which is 0.068 ± 0.010 above the learner with all six parts. In this game the other five together slow the learning down.
+
+This last comparison was not planned, and we looked at it because it was large. It would have to be repeated with new random numbers before anyone relies on it. Which of the five is to blame we do not know. Finding out takes a study of pairs, and exercise 8 asks for its design.
+
+## What Atari says {#sec-rainbow-atari}
+
+On 57 Atari games Rainbow reached a median of 223 % of the human score with the best network of each run, where DQN had 79 % [@hessel2018rainbow, p. 5]. After 7 million frames it was as good as DQN after 200 million. When the parts were removed one at a time, priority and steps were missed most. Without either of them the scores were lower in 53 of 57 games. Bins came next. Noisy layers helped in some games and did harm in others, and without Dueling or Double the median changed little [@hessel2018rainbow, p. 6].
+
+How much computing is behind these sentences? Obando-Ceron and Castro put it at 34 200 GPU hours, for 57 games with five runs each and five days per run [@obandoceron2021revisiting, p. 3]. They repeated the study on small problems, with 100 runs per learner on four of them and 10 runs on five small games that are also drawn on 10 by 10 points. All parts together were best on the whole there too, and the value of each part changed from game to game. Bins alone, added to DQN, sometimes did harm [@obandoceron2021revisiting, p. 4].
+
+So nobody has shown that a certain part is the important one. It was important for a set of games, at a budget, together with five others. [Chapter 58](../58-ablations/index.qmd#sec-ablations-removing) explains why the sum of what each removal costs is no account of who did the work.
+
+## Two hours of play {#sec-rainbow-fewer}
+
+Rainbow saw 200 million frames per game, about 38 days of play [@mnih2015human, p. 6]. A person needs minutes to understand most of these games. Since 2019 a harder question is asked on 26 of them. How far does a learner come with 100 000 moves, which is just under two hours [@schwarzer2021spr, p. 7]? This benchmark is called Atari 100k.
+
+::: {.cb-rows}
+| learner | what is new | IQM |
+|---|---|---|
+| DER | Rainbow with more updates per move | 0.183 |
+| DrQ(ε) | pictures shifted by a few points at random | 0.280 |
+| SPR | the network also predicts its own features of later pictures | 0.337 |
+| SR-SPR | many updates per move, parts of the network are reset now and then | 0.631 |
+| EfficientZero | a learned model and tree search, chapter 36 | 1.020 |
+| BBF | SR-SPR with a much larger network and further changes | 1.045 |
+:::
+
+The numbers are copied from one table [@schwarzer2023bbf, p. 14]. Here 0 is a player who presses buttons at random and 1 is a human tester. IQM is the interquartile mean. Sort the results of all games and runs, leave out the lowest and the highest quarter, and take the mean of the rest [@agarwal2021precipice, p. 7]. By hand, the scores 0, 0.2, 0.4, 0.6, 0.8, 1, 2 and 10 have the mean 1.88, the median 0.7 and the IQM 0.7. A single game with a score of 10 moves the mean and nothing else. [Chapter 57](../57-statistics/index.qmd#sec-statistics-average) shows when the IQM hides something you need.
+
+Three ideas are behind most of this progress.
+
+The first is a second lesson. A reward is rare, but every picture is there. SPR lets the network predict its own features up to five moves ahead, given the actions, and compares them with the features that a slowly moving copy computes from the real pictures [@schwarzer2021spr, pp. 3-4]. The slopes of this loss teach the filters, although no reward is involved. Without it, BBF is clearly worse [@schwarzer2023bbf, p. 6].
+
+The second is to learn more from each move. The **replay ratio** is the number of updates per move. It is 0.25 for DQN and Rainbow, 1 for DER, up to 16 for SR-SPR and 8 for BBF [@schwarzer2023bbf, p. 5]. Many learners cannot use a higher ratio without further changes [@schwarzer2023bbf, p. 7]. Nikishin and co-authors give one reason. The network fits the first moves so closely that it learns badly from the later ones [@nikishin2022primacy, p. 1].
+
+The third idea follows from that. **Reset** the last layers of the network to random weights every now and then, and keep the memory. The scores fall for a moment and end up higher. For SPR on the 26 games, resetting only the last layer raised the IQM from 0.380 to 0.478, with intervals from 20 runs per game that do not overlap [@nikishin2022primacy, p. 4]. The 0.380 is not the 0.337 of the table, although both are called SPR. We do not know the reason, and it is another warning against comparing across papers.
+
+What became of Rainbow's six parts? SPR is a loss added to Rainbow [@schwarzer2021spr, p. 3], and BBF grew out of it. Its authors changed two of the parts. The target has 10 moves after each reset and falls to 3. The noisy layers were dropped, because they did not help and needed 2.5 times as many operations [@schwarzer2023bbf, pp. 5-6].
+
+BBF needed 10 hours on half of a large GPU for one run of one game [@schwarzer2023bbf, p. 7]. The two hours of play became cheaper to collect and more expensive to learn from. These numbers are from 2023, and [chapter 36](../36-muzero/index.qmd) has the story of the learners with a model.
+
+## What you have now {#sec-rainbow-end}
+
+A network can learn from pictures with the same update as before. Filters share their weights over all places, and two pictures together show where things move. Six improvements fit into one program, because each changes another line. What each of them is worth depends on the game, on the budget and on the other five. If you can compute the best possible score of a small problem, do it, because then you know how much there is to gain before you add the next part.
+
+This chapter ends the family of learners that choose the action with the highest value. [Chapter 20](../20-policies/index.qmd) starts again from the other end, and learns the choice itself.
+
+## Exercises
+
+1. A filter has the weights 1, 1, 1 in its upper row, −1, −1, −1 in its lower row and 0 in between, and the constant 0. It looks at one picture. Where does it answer if the picture holds a single ball at row 4, column 4? What does it see that the filter "Any ball" does not?
+2. A picture of 64 by 64 points goes through filters of 8 points that move by 4, and then through 32 filters of 3 points that move by 1. How large is the output? How many weights has the second layer if the first has 16 filters?
+3. Fill in the three functions in `exercise.py` and run it
+4. A ball needs nine moves from the top row to the lowest. The copy is renewed every 100 updates. How many updates does it take at least until the top row can know about a reward, with one and with three rewards in the target?
+5. How many networks per learner would be needed to find an effect of 0.02 with the rule of @eq-rainbow-visible?
+6. Someone reports that a learner reaches 400 % of the human score on one game and 20 % on seven others. Compute mean, median and IQM. Which one would you print?
+7. In our game the paddle can only be moved by one column. Change `Catch` so that it moves by up to two. What happens to the best possible share, and does the network need more or fewer updates? Predict both before you run it
+8. Research question. The removal of one part shows what is lost when the other five are there. Design a study that shows which pairs of parts can stand in for each other in this game, with at most twice our computing time. How many networks per learner can you afford, and which effect could you still see?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The filter answers 1 at row 4 in the columns 2, 3 and 4, where the ball is in its upper row. At row 2 the ball is in the lower row, the sum is −1 and the ReLU makes 0 of it. The filter sees a ball with nothing two rows below. If the paddle stands there, the answer is only 0.5. The filter "Any ball" looks at one point and knows nothing about the others
+2. The first layer gives $(64 - 8)/4 + 1 = 15$ places in each direction, the second $15 - 3 + 1 = 13$. The output has $32 \cdot 13 \cdot 13 = 5408$ numbers. The second layer has $32 \cdot (16 \cdot 9 + 1) = 4640$ weights, as in our network. The size of the picture does not matter
+3. One way to write them is
+
+```{.python filename="chapters/19-rainbow/solutions.py"}
+def long_target(rewards, last_value, gamma):
+    total = last_value
+    for reward in reversed(rewards):
+        total = reward + gamma * total
+    return total
+
+
+def visible(scatter, runs):
+    return 2.8 * scatter * (2 / runs) ** 0.5
+```
+
+   The function `slide` is in the same file
+4. Before the first copy only the row above the paddle learns from the reward. Each copy passes it on by one row, and the top row is eight rows higher. That takes eight copies or 800 updates. With three rewards, three rows learn it before the first copy, and two copies or 200 updates are enough. Real networks need longer, because they do not learn perfectly between two copies
+5. The effect has to be 3.84 standard errors, so $0.025 \sqrt{2/n} = 0.02 / 3.84$. This gives $n = 2\,(3.84 \cdot 0.025 / 0.02)^2 = 46.1$, so 47 networks for each of the learners
+6. The mean is 67.5 %, the median and the IQM are 20 %. Print all eight scores. The mean hides that seven games failed, and the other two hide that one did not
+7. Two landings are five moves apart, and in five moves the paddle now crosses up to ten columns. The field has ten, so it can always be in time and the best possible share is 100 %. For the second question we have no answer. The paddle has five moves to choose from, which is harder to learn, and more ways to repair a mistake
+8. There is no solution here. If four networks are left per learner, @eq-rainbow-visible gives 0.068
+:::

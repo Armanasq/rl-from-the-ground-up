@@ -23,6 +23,8 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $v_*$, $q_*$, $\pi_*$ | the values of the best policy, and a best policy | [07](chapters/07-solving/index.qmd#sec-optimality) |
 | $V(s)$, $Q(s, a)$ | learned estimates of the values, kept in a table | [09](chapters/09-errors/index.qmd#sec-td) |
 | $\varepsilon$ | the share of moves drawn at random | [00](chapters/00-the-problem/index.qmd#sec-explore) |
+| $Z(s)$ | the return as a random quantity. Its average is $v(s)$ | [18](chapters/18-distributions/index.qmd#sec-distributions-equation) |
+| $V(s)$, $A(s, a)$ in a dueling network | two streams of one network. $V$ is the mean of its Q values, and $A$ is not the advantage of chapter 20 | [16](chapters/16-double/index.qmd#sec-double-dueling) |
 
 ## Learning {.unnumbered}
 
@@ -34,6 +36,9 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $n$ | the number of samples or visits, and in chapter 12 the number of steps before the estimate is used | [12](chapters/12-traces/index.qmd#sec-n-step) |
 | $\lambda$ | the trace parameter, 0 for one step and 1 for whole runs. In chapter 02 $\lambda$ is an eigenvalue | [12](chapters/12-traces/index.qmd#sec-mixture) |
 | $\mathbf{x}(s)$, $\mathbf{w}$ | the features of a state and the weights that turn them into a value | [13](chapters/13-features/index.qmd#sec-shared) |
+| $p_i$, $P_i$, $w_i$ | priority of a stored step, its chance to be drawn, and the weight that corrects for it | [17](chapters/17-replay/index.qmd#sec-replay-surprise) |
+| $\kappa$, $\beta$ | how much priorities count, and how much of the bias the weights remove. The papers write $\alpha$ for $\kappa$ | [17](chapters/17-replay/index.qmd#sec-replay-bias) |
+| $\tau_i$, $\theta_i$ | level and place of a quantile. In other chapters $\tau$ is a whole run | [18](chapters/18-distributions/index.qmd#sec-distributions-quantiles) |
 
 ## Mathematics {.unnumbered}
 
@@ -42,6 +47,7 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\mathbb{E}[X]$, $\operatorname{Var}(X)$, $\sigma$ | expectation, variance and standard deviation | [01](chapters/01-probability/index.qmd#sec-expectation) |
 | $\nabla L$ | the gradient, the slopes of $L$ for all weights | [02](chapters/02-descent/index.qmd#sec-gradient) |
 | $X^\top$, $M^{-1}$, $I$ | a transposed matrix, an inverse, and the matrix that changes nothing | [04](chapters/04-markov/index.qmd#sec-visits) |
+| $W(F, G)$ | the distance of two distributions, the area between their curves | [18](chapters/18-distributions/index.qmd#sec-distributions-distance) |
 
 ## Terms {.unnumbered}
 
@@ -51,8 +57,14 @@ absorbing state
 action
 :   what the agent chooses. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
 
+Adam
+:   a way to turn slopes into steps, with a running average of the slope divided by its typical size. Chapter [14](chapters/14-networks/index.qmd#sec-networks-adam)
+
 agent
 :   whatever chooses the actions. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+backpropagation
+:   computing the slope of a loss for all weights in one pass from the loss back to the inputs. Chapter [14](chapters/14-networks/index.qmd#sec-networks-backward)
 
 bandit
 :   a problem with a single state and several actions of unknown worth. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
@@ -69,11 +81,23 @@ Bellman optimality equation
 bias
 :   the part of an error that does not disappear when many repetitions are averaged. Chapter [09](chapters/09-errors/index.qmd#sec-noise)
 
+bias of a unit
+:   the number a unit adds to its weighted sum. It has nothing to do with the bias of an estimate. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
+
+bootstrapped DQN
+:   several Q-functions, of which one is followed for a whole run. Chapter [17](chapters/17-replay/index.qmd#sec-replay-deep)
+
 bootstrapping
 :   building an estimate on another estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
 
+C51
+:   a DQN that learns probabilities for 51 fixed totals. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-bins)
+
 certainty-equivalence estimate
 :   the exact values of the table counted from the data. Chapter [09](chapters/09-errors/index.qmd#sec-batch)
+
+clipped error
+:   an error whose slope is never larger than 1, as in the Huber loss. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-clip)
 
 condition number
 :   the largest eigenvalue divided by the smallest. Large numbers make gradient descent slow. Chapter [02](chapters/02-descent/index.qmd#sec-valley)
@@ -87,8 +111,14 @@ contraction
 covariance
 :   a measure of whether two random variables tend to be large together. Chapter [01](chapters/01-probability/index.qmd#sec-luck)
 
+cross-entropy
+:   a loss for probabilities, smallest when the given ones equal the wanted ones. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-loss)
+
 curse of dimensionality
 :   the number of states grows exponentially with the number of quantities that describe them. Chapter [07](chapters/07-solving/index.qmd#sec-curse)
+
+dead unit
+:   a unit that is 0 for every example, so that it gets no slope and cannot learn. Chapter [14](chapters/14-networks/index.qmd#sec-networks-dead)
 
 deadly triad
 :   function approximation, bootstrapping and off-policy data together. The weights can then grow without limit. Chapter [13](chapters/13-features/index.qmd#sec-triad)
@@ -99,8 +129,17 @@ discount
 distribution
 :   the list of outcomes with their probabilities. Chapter [01](chapters/01-probability/index.qmd#sec-move)
 
+Double DQN
+:   DQN in which the network chooses the next action and the target network gives its value. Chapter [16](chapters/16-double/index.qmd#sec-double-second)
+
 Double Q-learning
 :   Q-learning with two tables, where one picks the action and the other gives its value. Chapter [11](chapters/11-q-learning/index.qmd#sec-double)
+
+DQN
+:   Q-learning with a neural network, a memory and a target network. Short for deep Q-network. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-program)
+
+dueling network
+:   a network whose last layer is split into a value of the state and one number per action. Chapter [16](chapters/16-double/index.qmd#sec-double-dueling)
 
 dynamic programming
 :   computing values and policies from a known table of the world. Chapter [07](chapters/07-solving/index.qmd#sec-part-end)
@@ -123,6 +162,9 @@ expectation
 Expected Sarsa
 :   Sarsa with the average over the policy's next actions in place of the one drawn. Chapter [10](chapters/10-sarsa/index.qmd#sec-expected)
 
+experience replay
+:   learning from steps drawn at random from a memory of past steps. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-memory)
+
 exploitation
 :   choosing what looks best so far. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
 
@@ -131,6 +173,9 @@ exploration
 
 features
 :   the numbers that describe a state to a function. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+filter
+:   a unit that looks at a small window of a picture and is used at every place with the same weights. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-filters)
 
 generalisation
 :   an update in one state changes the values of similar states. Chapter [13](chapters/13-features/index.qmd#sec-shared)
@@ -144,8 +189,14 @@ gradient descent
 greedy
 :   choosing the action with the highest estimated value. Chapter [03](chapters/03-bandits/index.qmd#sec-greedy)
 
+implicit quantile network
+:   a network that gets the level as an input and answers with the total. Short IQN. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-implicit)
+
 importance sampling
 :   reweighting data from one policy so that it speaks about another. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+layer
+:   units that work side by side on the same inputs. It is hidden if its values are neither data nor answer. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
 
 loss
 :   a number for how wrong a prediction is, to be made small. Chapter [02](chapters/02-descent/index.qmd#sec-loss)
@@ -159,11 +210,17 @@ Markov property
 maximisation bias
 :   the largest of several noisy estimates is on average too high. Chapter [11](chapters/11-q-learning/index.qmd#sec-maximum)
 
+minibatch
+:   the few examples drawn for one step of descent. Chapter [14](chapters/14-networks/index.qmd#sec-networks-torch)
+
 Monte Carlo method
 :   learning values as averages of complete returns. Chapter [08](chapters/08-runs/index.qmd#sec-predict)
 
 n-step method
 :   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
+
+noisy network
+:   a network with learned noise in its weights, which takes the place of random moves. Chapter [17](chapters/17-replay/index.qmd#sec-replay-noisy)
 
 off-policy, on-policy
 :   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
@@ -180,11 +237,23 @@ policy iteration
 potential-based shaping
 :   an extra reward from the difference of two potentials, which leaves the best policy as it was. Chapter [05](chapters/05-decisions/index.qmd#sec-shaping)
 
+prioritised replay
+:   drawing stored steps with a large TD error more often. Chapter [17](chapters/17-replay/index.qmd#sec-replay-surprise)
+
 Q-learning
 :   a TD method whose target uses the best next action, whatever the agent does next. Chapter [11](chapters/11-q-learning/index.qmd#sec-target)
 
+quantile
+:   the total below which a given share of the runs lies. The share is its level. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-quantiles)
+
+Rainbow
+:   DQN with six improvements in one program. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-program)
+
 regret
 :   the reward given away by not always choosing the best action. Chapter [03](chapters/03-bandits/index.qmd#sec-regret)
+
+replay ratio
+:   the number of updates per move. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-fewer)
 
 return
 :   the sum of the rewards after a moment, discounted if there is a discount. Chapter [00](chapters/00-the-problem/index.qmd#sec-return)
@@ -210,11 +279,17 @@ state
 step size
 :   the fraction of an error that is corrected in one update, also called learning rate. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
 
+sum tree
+:   a tree of sums that finds a step in proportion to its priority in a few comparisons. Chapter [17](chapters/17-replay/index.qmd#sec-replay-tree)
+
 sweep
 :   one update of every state. Chapter [07](chapters/07-solving/index.qmd#sec-sweeps)
 
 target
 :   the number towards which an estimate is moved. Chapter [09](chapters/09-errors/index.qmd#sec-td)
+
+target network
+:   a copy of the network with older weights, used only to compute the targets. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-target)
 
 TD error
 :   the target after one step minus the present estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
@@ -237,6 +312,9 @@ tile coding
 UCB
 :   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)
 
+unit
+:   a weighted sum of the inputs plus a bias, bent by a simple function. Networks are built from units. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
+
 value
 :   the expected return from a state, or from an action in a state. Chapter [06](chapters/06-values/index.qmd#sec-price)
 
@@ -245,3 +323,6 @@ value iteration
 
 variance
 :   the expected squared distance from the expectation. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
+
+Wasserstein distance
+:   the least work that turns one distribution into the other, as if probability were sand. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-distance)

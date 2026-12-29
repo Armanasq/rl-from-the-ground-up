@@ -1,0 +1,342 @@
+---
+description: "Q-learning with a neural network on a pole that has to be kept up, what each part of the method does, and how it fails"
+---
+
+# Q-learning with a network {#sec-dqn .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write Q-learning with a network, called DQN, in about a hundred lines
+- explain the memory and the target network, and say what each of them can and cannot do
+- compute the target of any step by hand, also at an end and at a time limit
+- test such a program against exact answers
+- recognise values that run away, and know one cause of it
+:::
+
+You need Q-learning from [chapter 11](../11-q-learning/index.qmd), the deadly triad from [chapter 13](../13-features/index.qmd) and networks from [chapter 14](../14-networks/index.qmd).
+
+## A pole on a cart {#sec-dqn-pole}
+
+A pole stands on a cart, held only by a hinge at its foot. Fifty times a second the cart is pushed to the left or to the right, always with the same force. The game is over when the pole tilts by more than 12 degrees or the cart leaves the track, and it is stopped after 500 moves. Each move earns 1.
+
+Try it. The state is written below the picture.
+
+```{ojs}
+//| echo: false
+import {balance, watch, tug} from "./dqn.js"
+balance()
+```
+
+This is CartPole from the collection Gymnasium [@towers2024gymnasium]. The state consists of four numbers, the position and the speed of the cart, and the angle of the pole and how fast it turns. They can take any value, so a table with one row per state is impossible. We could cut each number into boxes, as in chapter 13. Here a network does it.
+
+A warning before we start. The task is easy. A rule with four numbers that we chose by hand, push right if $0.05\,x + 0.1\,\dot x + \theta + \dot\theta > 0$, keeps up every one of 5000 poles for all 500 moves. We use the pole because it takes minutes instead of days, and because we can check everything. If the learner below does worse than this rule, that tells you something about the learner.
+
+## One network for all states {#sec-dqn-network}
+
+In chapter 11 the table $Q(s, a)$ had a row for each state and a column for each action. The network replaces the table. The four numbers go in, and two come out, the value of pushing left and the value of pushing right. One pass gives the values of all actions [@mnih2013playing, p. 5], and the largest one names the action.
+
+```{.python filename="chapters/15-dqn/scratch.py"}
+def make_q(inputs, actions, hidden=64):
+    """One input per number of the state, one output per action."""
+    return nn.Sequential(nn.Linear(inputs, hidden), nn.ReLU(),
+                         nn.Linear(hidden, hidden), nn.ReLU(),
+                         nn.Linear(hidden, actions))
+```
+
+The table was changed with the rule
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha \bigl[\, r + \gamma \max_{a'} Q(s', a') - Q(s, a) \,\bigr] .
+$$
+
+With weights we do what we did in chapter 13. The target is a number, and the network should come closer to it. As a loss, with $\theta$ for all weights of the network,
+
+$$
+\begin{aligned}
+L(\theta) &= \bigl( y - Q_\theta(s, a) \bigr)^2 \\
+y &= \begin{cases} r & \text{at an end} \\ r + \gamma \max_{a'} Q(s', a') & \text{otherwise.} \end{cases}
+\end{aligned}
+$$ {#eq-dqn-loss}
+
+$y$ is computed from the network too. The slope must not go through it, since the step should move the prediction towards the target and leave the target alone. In PyTorch this is what `no_grad` is for.
+
+```{.python filename="chapters/15-dqn/scratch.py"}
+def targets(target_net, reward, next_state, terminated, gamma):
+    with torch.no_grad():
+        best = target_net(next_state).max(1).values
+    return reward + gamma * (1 - terminated) * best
+
+
+def dqn_loss(net, target_net, batch, gamma):
+    state, action, reward, next_state, terminated = batch
+    q = net(state)[torch.arange(len(action)), action]
+    error = targets(target_net, reward, next_state, terminated, gamma) - q
+    return (error ** 2).mean()
+```
+
+Ignore for now that the target comes from something called `target_net`. For the moment it is the same network.
+
+Let us do one step by hand. The network says 5 for the action that was taken, the reward is 1, and in the next state the network says 3 and 8. With $\gamma = 0.99$ the target is $1 + 0.99 \cdot 8 = 8.92$, the error is 3.92 and the loss $3.92^2 = 15.37$. If the pole fell in this step, the target is 1, whatever the network says about the state after it. The loss is then 16 and pulls in the other direction.
+
+Only the output of the action that was taken gets a slope. About the other action this step says nothing.
+
+What should come out in the end? With 1 for each move and $\gamma = 0.99$, a pole that stays up for ever is worth $1 + 0.99 + 0.99^2 + \dots = 100$. No state can be worth more. Keep this number in mind.
+
+## The obvious program {#sec-dqn-naive}
+
+Now replace the table in the program of chapter 11 by the network. Make a move, compute the loss for this one step, take a step with Adam, make the next move. The random moves start at 100 % and fall to 5 % during the first 20 000 moves.
+
+We trained ten networks like this, with 40 000 moves each. To test a network we let it move 50 poles without random moves, and average how long they stay up. In the tests between 20 000 and 40 000 moves of training, the ten networks kept them up for 169 moves on average, the worst for 92 and the best for 283. Random pushing lasts 22 moves. So it learns something, but it is far from the 500 moves of our rule with four numbers.
+
+Three things are different from the table, and we have met all of them.
+
+- The examples come in a bad order. One move lasts 0.02 seconds, so a state looks almost like the one before. For a while the pole leans to the left in all of them, and then to the right. This is the training on one half and then on the other from [chapter 14](../14-networks/index.qmd), where the first half was forgotten
+- The target moves. A step that raises $Q(s, a)$ also raises the values of similar states, and the next state is as similar as it gets. So the target runs away from the prediction that follows it
+- The data depend on the network. When the largest value changes from left to right, the cart drives somewhere else, and all later examples come from there
+
+The third one belongs to the problem, and it stays. For the first two there are remedies [@mnih2015human, p. 1].
+
+## A memory {#sec-dqn-memory}
+
+Do not learn from the step that just happened. Write it into a memory, and learn from steps drawn at random from the memory. This is called **experience replay** and was first studied by Lin in 1992 [@sutton2018reinforcement, p. 440].
+
+![Left, the last 128 moves of a trained network. Right, 128 moves drawn at random from the last 10 000. Each point is one move, given by two of the four numbers of its state.](figures/memory.svg){#fig-memory}
+
+The last 128 moves show one stretch of one or two runs. The 128 drawn ones come from many runs, and an average over them says something about the whole region where the cart drives.
+
+A move costs time in the world, and in a table each one was used once. Here we draw 128 moves after every four new ones, so each move is used 32 times on average before it is overwritten.
+
+May we do that? The old moves were chosen by an older network. For Sarsa this would be wrong, because its target contains the action of the present policy. Q-learning takes the maximum instead, so it does not matter who chose the action. This is why the method has to be off-policy [@mnih2013playing, p. 5].
+
+```{.python filename="chapters/15-dqn/scratch.py"}
+    def add(self, state, action, reward, next_state, terminated):
+        i = self.count % self.size
+        self.state[i], self.action[i], self.reward[i] = state, action, reward
+        self.next_state[i], self.terminated[i] = next_state, terminated
+        self.count += 1
+```
+
+The memory is a set of arrays, one for each part of a step. `count % size` starts again at 0 when the memory is full, so the oldest step is overwritten.
+
+A memory does not make the data complete. If the cart was hardly ever near the edge of the track, then neither are the moves that are drawn.
+
+## A target that stands still {#sec-dqn-target}
+
+The second remedy is a copy. Besides the network that learns there is a second one with older weights, the **target network**, and only it is used for the targets. After every 500 moves it gets the present weights [@mnih2015human, p. 7]. Between two copies the targets do not move, and we have an ordinary problem of the kind in chapter 14, fit these inputs to these numbers.
+
+This has a price that is easy to compute. At first the network says about 0 everywhere, so all targets are 1. If learning between two copies were perfect, the network would say 1 before the second copy. The targets are then $1 + 0.99 \cdot 1$. With each copy the network looks one move further ahead, and after $k$ copies the value of a pole that never falls is
+
+$$
+1 + \gamma + \dots + \gamma^{k-1} = \frac{1 - \gamma^k}{1 - \gamma} .
+$$ {#eq-dqn-horizon}
+
+After 10 copies this is 9.6, after 50 it is 39.5, and after 200 it is 86.6. With a copy after every 500 moves, 200 copies take 100 000 moves. A network that is copied rarely is calm and short-sighted for a long time. This is value iteration from [chapter 07](../07-solving/index.qmd), with one sweep per copy.
+
+## The whole program {#sec-dqn-program}
+
+Both remedies together make the method that is called **DQN**, for deep Q-network.
+
+```{mermaid}
+%%| fig-cap: "The parts of DQN. The solid arrows are used for every move, the dashed ones only sometimes"
+%%| label: fig-dqn-parts
+flowchart TB
+  W[pole and cart] -->|state| N[network]
+  N -->|largest value, or a random action| W
+  W -->|step| M[(memory)]
+  M -.->|128 steps, every 4 moves| L[loss]
+  T[target network] -.->|targets| L
+  L -.->|slopes| N
+  N -.->|weights, every 500 moves| T
+```
+
+```{.python filename="chapters/15-dqn/scratch.py"}
+    for step in range(1, steps + 1):
+        if rng.random() < exploration(step):
+            action = int(rng.integers(actions))
+        else:
+            action = greedy(net, state)
+        new, reward, terminated, truncated, _ = env.step(action)
+        buffer.add(state, action, reward, new, terminated)
+        state = env.reset()[0] if terminated or truncated else new
+
+        if step > warmup and step % every == 0:
+            rows = (buffer.sample(batch, rng) if replay
+                    else buffer.latest(batch))
+            value = loss(net, target_net, rows, gamma)
+            optimiser.zero_grad()
+            value.backward()
+            optimiser.step()
+        if step % period == 0:
+            target_net.load_state_dict(net.state_dict())
+```
+
+The first 1000 moves only fill the memory. The lines before the loop make the two networks, Adam with a step size of 0.0005 and a memory for 10 000 steps.
+
+{{< video media/poles.mp4 title="Four networks from the same training, all starting from the same state, without random moves. Untrained, the pole falls after 9 moves. After 5000 and 20 000 moves of training it stays up while the cart drifts slowly to the left. The last network does the same more slowly" >}}
+
+Here are the networks of the film, and one more, to try out. Look at the two values. Near the middle they hardly differ, since one wrong push can be repaired by the next. Knock the pole, and look again.
+
+```{ojs}
+//| echo: false
+watch(await FileAttachment("data/nets.json").json())
+```
+
+In the middle of the track the larger value is 7.9 after 5000 moves of training, 36 after 20 000 and 88 after 100 000. It grows slowly, as @eq-dqn-horizon says. A network can choose well long before its values are right, because the choice only needs to know which of the two is larger.
+
+## Which part did it? {#sec-dqn-parts}
+
+We took the parts away, one at a time and both together, and trained ten networks of each kind for 100 000 moves. Without the memory, the network learns from the 128 moves that were made last. Without the copy, the weights are copied after every learning step. Everything else is the same.
+
+The author had three expectations and wrote them down before the runs. Both parts together would last at least twice as long as neither, taking away the copy would hurt more than taking away the memory, and the obvious program would stay below 100 moves. **All three were wrong.**
+
+| learner | 20 000 to 40 000 | 80 000 to 100 000 | highest value |
+|---|--:|--:|--:|
+| both parts | 267 ± 9 | 348 ± 24 | 79 |
+| no copy | 251 ± 17 | 412 ± 21 | 251 |
+| no memory | 191 ± 11 | 312 ± 32 | 87 |
+| neither | 242 ± 25 | 389 ± 27 | 120 |
+| the obvious program | 169 ± 19 | | 73 |
+
+: How many moves the poles stay up in the tests at two times of training, averages over ten networks with standard errors, and the median of the highest value that a network ever gave {#tbl-dqn-parts}
+
+What do these numbers allow us to say?
+
+- After 100 000 moves we cannot tell any of the others from the learner with both parts. We had computed before that ten networks of each kind can show a difference of about 75 moves. The three differences to it are smaller, and two of them point in the wrong direction. Only "no copy" and "no memory" are further apart, by 100 moves, the opposite of the second expectation
+- Early in training a network without the memory is worse. That was noticed afterwards, so it is something to test with new runs, and no result yet
+- The target network does its work, only elsewhere. Without it, all ten networks gave values above 100, which no state can be worth. The median of the highest was 251. With it none did. The choice between left and right survived this, because it needs only the difference
+- The obvious program is worse than all others. It differs from "neither" in learning from one move at a time and not from 128. Those 128 moves are already a small memory
+
+Why does "both" improve so slowly in the middle of @fig-removal? Watch the network with 20 000 moves of training above. The pole stands well, and the cart rolls off the track. We let the networks of the film move 1000 poles each. After 20 000, 40 000 and 60 000 moves of training, between 98.9 and 99.8 % of the runs ended at the edge of the track and none with a fall. The drift takes about 250 moves. After 20 000 moves there have been 40 copies, so the network can look 40 moves ahead, and until shortly before the edge nothing seems wrong. This is the price of @eq-dqn-horizon.
+
+![Left, how long the poles stay up, averages over 10 networks with one standard error. Right, the largest value that the networks give on the moves they met last. The dotted line is @eq-dqn-horizon for a copy after every 500 moves.](figures/removal.svg){#fig-removal}
+
+In the paper that made the method known, the two parts were removed as well, on five Atari games [@mnih2015human, p. 12]. Each number there is the best score seen during training with the best of three step sizes.
+
+| game | both | no copy | no memory | neither |
+|---|--:|--:|--:|--:|
+| Breakout | 316.8 | 240.7 | 10.2 | 3.2 |
+| Enduro | 1006.3 | 831.4 | 141.9 | 29.1 |
+| River Raid | 7446.6 | 4102.8 | 2867.7 | 1453.0 |
+| Seaquest | 2894.4 | 822.6 | 1003.0 | 275.8 |
+| Space Invaders | 1088.9 | 826.3 | 373.2 | 302.0 |
+
+: Scores of @mnih2015human with parts removed {#tbl-atari}
+
+There the memory is worth a lot in every game, and the copy helps in every game too. Atari is a much harder problem, a picture is not four numbers, and the training is much longer. Our result says that on the pole, with our settings, ten runs show no benefit. It does not say that the parts are useless. We also chose the settings with a few trial runs of the learner that has both parts, so if the comparison is unfair, it favours that one.
+
+What a paper shows holds under the conditions of the paper. When you add a part to your own program, take it out again once and look.
+
+## A time limit is not an end {#sec-dqn-limit}
+
+After 500 moves the game is stopped while the pole still stands. Gymnasium reports this as `truncated` and a fall as `terminated`. [Chapter 05](../05-decisions/index.qmd) introduced the two. The program above starts a new run in both cases, but only `terminated` goes into the memory. If you store the time limit as an end, you tell the network that a pole which stands perfectly is worth 1, because nothing comes after it.
+
+How much damage does this do? Take a room that pays 1 for each move, for ever, so its value is 100. A run is stopped after $n$ moves. One target in $n$ is then 1 instead of $1 + 0.99\,v$, and the average target agrees with the value where
+
+$$
+\begin{aligned}
+v &= 1 + \gamma \Bigl(1 - \frac1n\Bigr) v \\
+v &= \frac{1}{1 - \gamma (1 - 1/n)} .
+\end{aligned}
+$$ {#eq-dqn-cut}
+
+For $n = 500$ this gives 83.5, for $n = 20$ only 16.8. The states cannot be told apart by how much time is left, so the network averages over both kinds of target [@pardo2018time, p. 6]. Of the tutorials that we compared for this chapter, one stores the time limit as an end, and another never looks at `truncated` and lets its runs go on past 500 moves. Older versions of the library reported both cases with a single `done`, which made such mistakes easy.
+
+## An error that is cut off {#sec-dqn-clip}
+
+The paper from 2015 contains one more change. If an error is larger than 1, its slope is set to 1, and this "further improved the stability of the algorithm" [@mnih2015human, p. 7]. Many programs do the same with a loss called Huber loss or `smooth_l1_loss`. For the example above with an error of 3.92, the slope is then 1 in size instead of 7.84.
+
+On the pole it does the opposite. With a copy every 500 moves the clipped networks lasted 211 ± 8 moves in the tests between 20 000 and 40 000, and those with the full error 267 ± 9. With a copy at every learning step, the clipped values ran away in all ten networks. After 40 000 moves of training they were about 2.5 million, and the pole fell after 9 moves, as if one always pushed to the same side.
+
+![The largest value the networks give, with and without cutting off the errors. Medians of 10 networks. The grey line at 100 is the largest possible value.](figures/clipped.svg){#fig-clipped}
+
+Two rooms and one weight show how this can happen. The first room is worth $w$ and the second $1.1\,w$. Going from the first to the second pays 1. From the second the robot reaches the end, and that pays 1 too. In a round there are $k$ moves of the first kind and one of the second. The errors are
+
+$$
+\begin{aligned}
+\text{first room} \quad & 1 + 0.99 \cdot 1.1\,w - w = 1 + 0.089\,w \\
+\text{second room} \quad & 1 - 1.1\,w .
+\end{aligned}
+$$
+
+The first is always positive and pulls the weight up. The second pulls it down as soon as $w$ is large. It grows about twelve times as fast. So with the full errors there is a balance, for up to 13 moves of the first kind. With errors that are cut off at 1, the pull down is never more than one move's worth.
+
+```{ojs}
+//| echo: false
+tug()
+```
+
+With $k = 9$ the full errors come to rest where $9\,(1 + 0.089\,w) + 1.1\,(1 - 1.1\,w) = 0$, which is $w = 24.7$. The cut ones push with $9 - 1.1 = 7.9$ in every round, for ever.
+
+A pole that stands well falls once in hundreds of moves. That one move carries all the information that values cannot grow without end, and it has a large error, because the network expected much and got 1. Cutting off the error makes this message quiet and leaves the many small ones as they are. A copy that is made rarely hides the problem, since the values can only rise by one move per copy.
+
+This is our explanation for our runs. It does not mean that the cut is wrong everywhere. In Atari games the rewards were cut to 1 as well and the target network was copied every 10 000 updates [@mnih2015human, p. 10].
+
+## Are the values right? {#sec-dqn-right}
+
+For the pole we cannot say what the values should be. So we give the same code a problem whose answer we know, the slippery flat of [chapter 11](../11-q-learning/index.qmd). It has 8 rooms and 4 actions. A room goes into the network as 8 numbers, a 1 at the place of the room and 0 elsewhere. The memory holds 40 000 recorded steps with random rooms and actions, and `dqn_loss` is minimised as before.
+
+The network ends within 0.15 of the exact values for this recording, on a range from −6.8 to 9.4, and names the best action in all 8 rooms. The recording itself is up to 0.32 away from the true values, because chance decided how often the robot slipped in it. No learner can know more than its recording. That will be the subject of [chapter 41](../41-offline/index.qmd).
+
+Do this with every program you write, before you let it near a pole. A learner on CartPole gives you one curve that goes up or does not, and from that curve nobody can tell a wrong sign from bad luck.
+
+## From the pole to 49 games {#sec-dqn-atari}
+
+DQN became known for Atari games. The input there was four pictures of 84 by 84 points instead of four numbers, the network had layers for pictures, which [chapter 19](../19-rainbow/index.qmd) explains, and the training took 50 million frames for each game. With the same settings for all games it was better than earlier learners on 43 of 49 games, and reached more than 75 % of the score of a human tester on 29 [@mnih2015human, p. 2]. In Montezuma's Revenge it scored 0 [@mnih2015human, p. 11]. The first reward there comes after a long series of right moves, and random moves almost never find it.
+
+| | ours | Atari, 2015 |
+|---|---|---|
+| weights | 4610 | about 1.7 million |
+| memory | 10 000 moves | 1 million frames |
+| steps per draw | 128 | 32 |
+| a learning step | every 4 moves | every 4 moves |
+| target copy | every 125 learning steps | every 10 000 learning steps |
+| random moves at the end | 5 % | 10 % |
+
+: Our settings and those of @mnih2015human, p. 10 {#tbl-settings}
+
+## What you have now {#sec-dqn-end}
+
+You can now learn values for states that no table can hold. The program is Q-learning, with a loss in place of the table entry, a memory in place of the last step and a copy for the targets. You have seen each part do something, and you have seen that this something is not always a better score.
+
+Three problems are left open. The maximum over noisy values is too high, which [chapter 11](../11-q-learning/index.qmd) showed for tables, and [chapter 16](../16-double/index.qmd) looks at it for networks. The memory treats a boring move and an instructive one alike, and the random moves are blind. Both are taken up in [chapter 17](../17-replay/index.qmd). And a network gives only the average of what may happen, while [chapter 18](../18-distributions/index.qmd) lets it say more.
+
+## Exercises
+
+1. A step has the reward 0, the values of the next state are −2, 1 and 4, $\gamma = 0.9$, and the network says 3 for the action taken. Compute the target, the error, and the slope of the squared error for this output. What changes if the step ended the run?
+2. Fill in `target` and the class `Memory` in `exercise.py` and run it
+3. How many copies does a target network need until the value of a pole that never falls is above 95? How many moves is that with a copy every 500 moves, and every 10 000?
+4. A colleague forgets `torch.no_grad()` and uses one network for both roles. In the example of @sec-dqn-clip, compute the slope with respect to $w$ for the first kind of move with and without the mistake. In which direction does the weight move at $w = 1$?
+5. In the part with two pulls, how many moves of the first kind may there be for each last move until even the full errors run away? Compute it, then try it
+6. Someone uses a memory of 200 steps "to save space". What do they lose? Use @fig-memory
+7. Store the time limit as an end in `scratch.py` (one word has to change), train a network and compare its values with those of the original. What do you expect from @eq-dqn-cut, and why is the effect small early in training?
+8. Research question. Is it the rare message of the fall that keeps the values down? Draw steps that ended a run ten times as often as the others and use the clipped error with a copy at every update. Write down first what you expect, and what result would show that our explanation is wrong
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The target is $0.9 \cdot 4 = 3.6$ and the error 0.6. The loss is $(3.6 - q)^2$, so its slope at $q = 3$ is $-2 \cdot 0.6 = -1.2$. If the step ended the run, the target is 0, the error −3 and the slope 6
+2. One way to write them is
+
+```{.python filename="chapters/15-dqn/solutions.py"}
+def target(reward, next_values, terminated, gamma):
+    return reward if terminated else reward + gamma * max(next_values)
+
+
+class Memory:
+    def __init__(self, size):
+        self.size, self.list = size, []
+
+    def add(self, row):
+        self.list.append(row)
+        if len(self.list) > self.size:
+            self.list.pop(0)
+```
+
+3. $(1 - 0.99^k)/0.01 > 95$ means $0.99^k < 0.05$, so $k > \ln 0.05 / \ln 0.99 = 298.1$, that is 299 copies. These are 149 500 moves, or almost 3 million
+4. The error is $e = 1 + 1.089\,w - w = 1 + 0.089\,w$. With the target held fixed the slope of $e^2$ is $-2e$, at $w = 1$ it is −2.18, and the weight goes up. If the slope goes through the target too, it is $2e \cdot 0.089 = 0.19$, and the weight goes down. The loss gets smaller either way. One of the two is a method for finding values
+5. The weight has a resting place as long as the pull down grows faster than the pull up, $1.1 \cdot 1.1 > 0.089\,k$, so $k < 13.6$. With 13 it rests at $14.1 / 0.053 = 266$, with 14 it runs away
+6. 200 steps are one or two runs of a good policy, so what is drawn looks like the left picture. The memory then repeats a few examples and does not mix. Everything older is forgotten, falls included, as soon as the pole stays up for 200 moves
+7. `terminated` in the line with `buffer.add` becomes `terminated or truncated`. The values end lower, by at most the factor 0.835 if every run reaches the limit. Early in training no run gets that far, so nothing is changed
+8. There is no solution here. Think about what the larger share of falls does to the balance of @sec-dqn-clip, and about the slope that a run of clipped errors can still have
+:::

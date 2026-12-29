@@ -1,0 +1,12 @@
+Written 2026-12-29 02:05, before the full run of runs.py was started.
+Known then: pilots with two recordings (seeds 100 and 101, not used again) and three step sizes for each of the four learners.
+Distance to the exact distributions at the end, mean of the two recordings, step sizes 0.001, 0.003, 0.01:
+  bins 0.22, 0.23, 0.24    quantiles 0.41, 0.26, 0.24    implicit 0.85, 0.56, 0.42 (one recording)
+Error of the average, plain network: 0.09, 0.10, 0.11. Chosen: 0.001 for plain and bins, 0.01 for quantiles and implicit.
+Also known: single runs in which the lowest mark of a network with gamma 1 went to -44 after 5000 updates, and that of a table stayed at -10.
+Differences are taken between learners on the same recording. In the pilot they scatter by about 0.04 (distance) and 0.02 (average),
+so 10 recordings can show 2.8 * 0.04 / sqrt(10) = 0.035 for the distance and 0.018 for the average.
+P1  the bins end closer to the exact distributions than the quantiles (without learning the difference is 0.09, in the pilot 0.03, so this may stay undecided)
+P2  no learner of distributions has averages that are better than those of the plain network by more than 0.03
+P3  the implicit network ends at least 0.1 further away than the bins
+P4  with gamma 1 the lowest mark falls below -20 in all 5 networks and stays above -12 in all 5 tables

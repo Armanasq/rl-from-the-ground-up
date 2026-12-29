@@ -1,0 +1,282 @@
+---
+description: "Why a learner that takes the highest value believes too much, what a second network can and cannot do about it, and how to learn the worth of a state for all actions at once"
+---
+
+# Promises that are too high {#sec-double-dqn .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- compute how much too high the highest of several inexact values is, and what becomes of this error when it is handed on
+- measure whether a trained network promises more than it earns
+- write Double DQN, and say when its second opinion is worth nothing
+- split a network into the worth of a state and the differences between actions, and explain why the two parts need a rule
+- find a mistake in this split that raises no error message
+:::
+
+You need DQN from [chapter 15](../15-dqn/index.qmd). The noisy maximum was met once before, with ten machines, in [chapter 11](../11-q-learning/index.qmd#sec-maximum).
+
+A DQN writes down for every action what it is worth, and takes the highest number as its target. These numbers are promises. They can be tested, since we can let the greedy policy run and count what it earns. This chapter compares the two.
+
+## Nothing to earn {#sec-double-ring}
+
+Twelve rooms lie in a ring. In every room there are a few doors, all of them lead to the next room, and no move ever pays anything. So every value is 0, and a table that starts at 0 is right from the beginning.
+
+Now the table is learned again and again, with $\gamma = 0.99$. In a sweep every entry gets the target of [chapter 15](../15-dqn/index.qmd), 0 for the reward plus 0.99 times the highest entry of the next room. We add one imperfection. Each new entry is wrong by a random amount between −0.1 and 0.1. The errors are fair, too high as often as too low.
+
+What will the table promise after 500 sweeps with four doors per room? Set your guess, then let it run. Afterwards try one door, and ten.
+
+```{ojs}
+//| echo: false
+import {ringGame, targetDrill, sharedLesson} from "./double.js"
+ringGame()
+```
+
+With four doors it promises about 6 points, 60 times the largest error that was ever made, in a building where there is nothing. With one door it stays near 0. The small box under the sliders is the remedy, and we come to it in @sec-double-second.
+
+## How high {#sec-double-how-high}
+
+Take $m$ actions of equal worth whose entries carry independent errors, spread evenly between $-e$ and $e$. The highest entry belongs to the luckiest error. Where does it lie on average? The $m$ random points cut the stretch from $-e$ to $e$ into $m + 1$ pieces, and no piece has a reason to be longer than another. Each has an average length of $2e/(m+1)$. The highest point is one piece away from the upper end, so
+
+$$
+b = e - \frac{2e}{m+1} = e\,\frac{m-1}{m+1} .
+$$ {#eq-double-bias}
+
+This number is due to Thrun and Schwartz, and a proof is in the paper on Double DQN [@hasselt2016deep, pp. 2, 8]. With $m = 4$ and $e = 0.1$ it is 0.06.
+
+Such a small error would not matter if it were made once. But the highest entry of the next room becomes the target of this room, is discounted, and gets an error of its own. If the promise is $V$ after one sweep, it is $\gamma V + b$ after the next. Starting from 0, after $k$ sweeps it is
+
+$$
+b + \gamma b + \dots + \gamma^{k-1} b = b\,\frac{1 - \gamma^k}{1 - \gamma} .
+$$ {#eq-double-sum}
+
+With $\gamma = 0.99$ the sum tends to $100\,b$. For four doors this is 6, and 5.96 after 500 sweeps. For ten doors it is 8.13. The simulation agrees. @eq-double-sum has the same form as the value of a pole that never falls in chapter 15. A learner cannot distinguish an error that comes back in each step from a reward that comes back in each step.
+
+Two conditions are hidden in this. The actions were equally good. If one of them is better than the others by more than $2e$, no error can change the choice, the highest entry is always the entry of this action, and its error is 0 on average. And the errors were independent. If all entries of a room are wrong by the same amount, the maximum adds nothing.
+
+Is a promise that is too high harmful? If all of them are too high by the same amount, the order of the actions stays the same, and so does the policy. The trouble comes when some states are flattered more than others [@hasselt2016deep, p. 3]. Then the learner goes where the errors are large. Nor is it the useful optimism of [chapter 03](../03-bandits/index.qmd), which is high where little is known and falls with every try. This error enters with the update itself [@hasselt2016deep, p. 3].
+
+## Errors without luck {#sec-double-curves}
+
+One could think that the remedy is more data, since an average over many tries has a small error. With a network this is not enough. The next example is from the paper on Double DQN [@hasselt2016deep, pp. 3-4] and contains no randomness at all.
+
+There are 13 rooms and ten actions. In a given room all ten actions are worth the same, and the worth goes up and down along the rooms like a sine. Every action has been tried in 11 of the 13 rooms, and all results were exact. A different pair of rooms is missing for each action. Through the 11 points of each action we lay a smooth curve, a polynomial of degree 6. It plays the role of the network. It has to say something about the rooms that were not tried, and between them.
+
+![Left, the curve of one action. Middle, all ten curves and the highest of them in every place. Right, by how much the highest is too high, and what remains if the curve of another action says what the chosen one is worth.](figures/curves.svg){#fig-double-curves}
+
+The ten errors cancel, their average is 0.00. The highest curve is too high almost everywhere, by 0.61 on average and by 2.57 at the worst place. Whatever makes the values inexact, noise, too little data, or a curve that cannot bend enough, the maximum finds the errors that point upwards.
+
+There is also a lower limit. If the errors of $m$ equally good actions add up to 0 and their mean square is $C$, then the highest is too high by at least $\sqrt{C/(m-1)}$ [@hasselt2016deep, p. 2]. Take three errors 1, 1 and −2. The mean square is 2 and the limit is $\sqrt{2/2} = 1$, which is exactly what the highest error is.
+
+## A second opinion {#sec-double-second}
+
+In chapter 11 the remedy was a second table. One table chose the action, the other one said what it is worth. The luck of the first has nothing to do with the second, so the judgement is fair. Tick the box in the ring and run it again. The promise now wanders around 0.
+
+DQN has a second network already, the copy that is used for the targets. **Double DQN** gives it the role of the judge and lets the network that learns do the choosing [@hasselt2016deep, p. 4]:
+
+$$
+\begin{aligned}
+a^* &= \operatorname*{argmax}_{a} Q_{\text{net}}(s', a) \\
+y &= r + \gamma\, Q_{\text{copy}}(s', a^*) .
+\end{aligned}
+$$ {#eq-double-dqn}
+
+After an end the target is $r$, as before. Work out both targets for a few steps. The first one is worth doing on paper.
+
+```{ojs}
+//| echo: false
+targetDrill()
+```
+
+In the program one function changes. The line with `arange` picks one number from each row.
+
+```{.python filename="chapters/16-double/scratch.py"}
+def double_targets(net, target_net, reward, next_state, terminated, gamma):
+    with torch.no_grad():
+        best = net(next_state).argmax(1)
+        value = target_net(next_state)[torch.arange(len(best)), best]
+    return reward + gamma * (1 - terminated) * value
+```
+
+The loss is that of chapter 15 with this target, and `train` takes it as an argument. Each update costs one more pass through the network.
+
+## What this opinion is worth {#sec-double-worth}
+
+The copy is an older version of the network it judges. That is a strange kind of independence, and two cases can be settled without any experiment.
+
+Right after a copy the two networks are the same. The action with the highest value in one is the action with the highest value in the other, and @eq-double-dqn gives the target of DQN.
+
+Now suppose that the memory does not change any more and that training goes on until the weights rest. Then the copy equals the network again. So a point at which Double DQN rests is also a resting point of DQN, with all the errors that are in the memory.
+
+How large are these errors? We need a world with many equal actions and known values. Eight rooms lie in a row. Action 1 goes left, action 2 goes right, and all others wait. Leaving at the right end pays 1, nothing else pays, and $\gamma = 0.9$. The best values are $1, 0.9, 0.9^2, \dots$ from right to left, 0.71 on average. The robot does not see the exact rewards. A random number with average 0 is added to each.
+
+We fill a memory with 40 visits to every action in every room, with noise of standard deviation 0.5, and learn a table from it until nothing changes. DQN and Double DQN end at the same numbers, to 8 digits. For comparison, two tables share the memory. Each learns from its own 20 visits and is judged by the other.
+
+| actions | DQN | Double DQN | two tables |
+|---|---|---|---|
+| 2 | 0.11 | 0.11 | −0.10 |
+| 4 | 0.44 | 0.44 | 0.09 |
+| 10 | 0.84 | 0.84 | 0.19 |
+| 20 | 1.04 | 1.04 | 0.24 |
+
+: Promise minus best value for a fixed memory, average over the rooms and over 100 memories. The standard errors are at most 0.05 {#tbl-double-memory}
+
+With ten actions the learners promise more than twice what can be had, and there is nothing in @eq-double-dqn that could help. The two tables do much better, because their errors come from different visits. They are not at 0. Each table is built from targets that the other one supplied, so some of the errors come back.
+
+These numbers are ours. They show an extreme case, a memory that never changes. In real training new steps come in, the draws differ, and the network and its copy are never quite the same. How much of a second opinion remains then has to be measured.
+
+## Promised and earned {#sec-double-measure}
+
+We trained ten networks with each target in the corridor with ten actions, for 20 000 moves. The program is `train` from chapter 15, the memory holds the last 10 000 moves, the copy is made every 500, and the noise in the rewards has a standard deviation of 0.7. Every 1000 moves we wrote down what each network promised, and computed exactly what its greedy policy earns.
+
+| | DQN | Double DQN |
+|---|---|---|
+| too high by | 0.11 ± 0.02 | −0.04 ± 0.03 |
+| earned | 16 ± 5 % | 35 ± 2 % |
+
+: Promise minus best value, and what the policy earns as a share of the best. Averages over the last 8 of 20 looks and over ten networks, with standard errors. The best values have an average of 0.71 {#tbl-double-corridor}
+
+So here the second opinion is worth something, although it comes from a copy. We had expected that DQN's promises would be too high by at least twice as much, and this held. The second row was not planned. Both learners are poor, and DQN is worse. There is one way forward and there are eight ways to wait, and all eight take part in the maximum, so the luckiest of them often looks better than the step to the exit.
+
+{{< video media/promises.mp4 title="What the networks promise for the eight rooms during training, averages over ten networks each. The black marks are the best possible values. DQN rises above them after 4000 moves and is highest after 7000. Double DQN overshoots by less than half of that and comes back. After 20 000 moves both are right on average, but DQN is too high in the far rooms and too low near the exit" >}}
+
+Outside such a toy nobody knows the best values. What can always be measured is what the present policy earns. Let the greedy policy run, write down the highest Q of each state on the way, and compare it with the discounted sum of the rewards that really followed. The paper on Double DQN tests its networks like this [@hasselt2016deep, pp. 4-5].
+
+One detail decides whether the comparison is fair. The value counts all future moves, so the count of the rewards must not stop at the time limit of the test. We let the poles of chapter 15 run on until the rest weighs less than 1 %.
+
+```{.python filename="chapters/16-double/scratch.py"}
+    kept, following = [], np.zeros(count)
+    for was_up in reversed(alive):
+        following = was_up * (1 + gamma * following)
+        kept.append(following)
+```
+
+On CartPole with $\gamma = 0.99$ there is a second test that needs no runs at all. We know from chapter 15 that no state is worth more than 100. With a copy every 500 moves the values cannot get near this limit in a short training. By @eq-double-sum with $b = 1$ they are at most 45 after 30 000 moves, less than what the pole earns, and an excess cannot show. So we copied the network every 100 moves and trained five networks of each kind.
+
+![What the networks promise, and what their policies earn from the same states. Between 12 000 and 30 000 moves every network promises more than it earns. Thin lines are single networks, thick lines averages over five.](figures/pole.svg){#fig-double-pole}
+
+Four of the five DQNs promise more than 100 on average at some time, one of them 134, while their policies earn between 65 and 78. There is no randomness in the pole apart from its first position, and there are only two actions. In the second half of the training the promises of DQN are too high by 32.5, and those of Double DQN by 26.3 (the difference is 6.2 with a standard error of 2.3, computed from pairs with the same seed). The highest promise is lower by 10.8 with Double DQN, with a standard error of 7.6, so this may be luck.
+
+The second opinion repairs a small part here. This agrees with @sec-double-worth. With 25 updates between two copies, the judge is almost the same network as the one it judges. About the scores we can say nothing. The poles stay up for 265 and 248 moves, and with five networks we could not see differences below about 45.
+
+## What the papers found {#sec-double-papers}
+
+On 49 Atari games, with the settings chosen for DQN, the median score rose from 93.5 % to 114.7 % of a human tester [@hasselt2016deep, p. 5]. The values of DQN were too high in all 49 games [@hasselt2016deep, p. 5]. When the games started from positions of human players, the median went from 47.5 % to 88.4 %, and to 116.7 % after some settings had been adapted to the new method [@hasselt2016deep, p. 6]. One of these changes was to copy three times less often. The authors give the reason from @sec-double-worth, right after a copy both methods are the same [@hasselt2016deep, p. 6].
+
+Two years later six improvements of DQN were put into one program, this one among them, and then removed one at a time. Without the second opinion the median hardly moved, and single games became better or worse [@hessel2018rainbow, p. 6]. That program cut its values to the range from −10 to 10, and the authors suspect that this already kept the promises down. So the gain depends on what else is in the program. The measurement of the last section tells you whether there is anything to repair.
+
+## The state or the action {#sec-double-dueling}
+
+Something else can be seen in the corridor. Eight of the ten actions do the same thing, and the network has to learn each of them separately. Whether a room is close to the exit is learned ten times.
+
+A **dueling network** splits the last part in two [@wang2016dueling, p. 4]. One stream gives a single number $V(s)$ for the state. The other gives a number $A(s, a)$ for every action, called **advantage**, which says how much better or worse the action is. The sum of both is $Q$.
+
+```{mermaid}
+%%| fig-cap: "The two streams of a dueling network. Its output looks like that of any other Q-network, so it can be used with DQN and Double DQN"
+%%| label: fig-double-streams
+flowchart TB
+  S[state] --> B[common layers]
+  B --> V["V, one number"]
+  B --> A["A, one number per action"]
+  A --> M["minus the mean of A"]
+  V --> Q["Q, one number per action"]
+  M --> Q
+```
+
+Why does a mean appear? Take $Q = V + A$ without it. For $Q = (3, 1, 5)$ the network may say $V = 3$ and $A = (0, -2, 2)$, or $V = 100$ and $A = (-97, -99, -95)$. The loss sees only $Q$, so nothing in the training prefers one of them, and $V$ means nothing. The paper reports that this version works badly [@wang2016dueling, p. 4]. A rule is needed that leaves one possibility. The usual one is
+
+$$
+\begin{aligned}
+Q(s, a) &= V(s) + A(s, a) - \bar A(s) \\
+\bar A(s) &= \frac{1}{m} \sum_{a'} A(s, a') .
+\end{aligned}
+$$ {#eq-double-dueling}
+
+Now $V(s)$ is the mean of the Q values. With $V = 3$ and $A = (1, -1, 3)$, the mean of $A$ is 1 and $Q = (3, 1, 5)$. Beware of the names. The value of a state under a greedy policy is the highest Q, 5 here, and not the mean. One can subtract the highest $A$ in place of the mean, and then $V$ is this value. The authors tried it and preferred the mean because it moves less during training [@wang2016dueling, p. 5].
+
+```{.python filename="chapters/16-double/scratch.py"}
+    def forward(self, state):
+        h = self.body(state)
+        a = self.advantage(h)
+        return self.value(h) + a - a.mean(dim=1, keepdim=True)
+```
+
+### One lesson for all {#sec-double-shared}
+
+What does the split change? Look at one update. The network learns that action 1 is better than it thought, by an error of $\delta$. In a plain table only this entry moves, by $\alpha\delta$. In @eq-double-dueling the error reaches $V$ with slope 1, the advantage of action 1 with slope $1 - 1/m$, and all other advantages with slope $-1/m$. After the step
+
+- the action that was tried has moved by $\alpha\delta\,(2 - 1/m)$
+- every other action has moved by $\alpha\delta\,(1 - 1/m)$, in the same direction
+
+For five actions, $\alpha = 0.3$ and an error of 10, this is 5.4 and 2.4. A lesson about one action is taken as news about the state, and all actions get almost half of it.
+
+Below, both learners are taught the right values of five actions in one room. The plain learner has a step size of 0.54, so that the tried action moves by the same amount in both. How many lessons does each need? Then set the right value of action 5 to 0 and try again.
+
+```{ojs}
+//| echo: false
+sharedLesson()
+```
+
+If you go through the actions in order, the dueling learner needs 11 lessons and the plain one 15 as long as all actions are worth the same. If action 5 is worth nothing, it needs 25 and the plain one 14. News about action 1 is wrong news about action 5, and it has to be taken back each time.
+
+### A mean over the wrong things {#sec-double-batch}
+
+In one of the tutorials that we compared for this chapter, the last line is `value + advantage - advantage.mean()`. Without `dim=1`, PyTorch takes the mean over all numbers of the array, over the actions and over all states of the batch. Take two states with $A = (1, -1)$ and $A = (3, 5)$ and $V = 0$ in both. The right values are $(1, -1)$ and $(-1, 1)$. This line gives $(-1, -3)$ and $(1, 3)$.
+
+No error is raised, and the order of the actions in each state is right, so the greedy policy does not notice. But the value of a state now depends on the company it is in. In training it is one of 32, while acting it is alone. We let ten networks of each kind learn the values of a fixed policy in the corridor and then asked them about one room at a time. With the mistake the typical error was 0.0037, and 0.0005 without it. That is seven times as much, and still so small that nobody would look for a cause. A test with two states, as above, finds it at once.
+
+### When it helps {#sec-double-judge}
+
+The arithmetic says when to expect a gain. There must be many actions, they must be worth about the same, and most of them must be tried rarely. The authors tested this by letting networks learn the values of a fixed policy, with 5, 10 and 20 actions, where the added ones do nothing. Their policy took a random action only once in 1000 moves [@wang2016dueling, p. 5]. We did the same in our corridor, without noise, with 4 and with 20 actions. The two networks have similar numbers of weights, and each was given the better of two step sizes.
+
+![Typical error of all values against the exact ones, over the training. Averages over ten networks with one standard error.](figures/judge.svg){#fig-double-judge}
+
+With 20 actions the dueling network is clearly better. After 1000 updates its error is 0.33 and that of the plain one 0.49. With 4 actions we expected no difference and were wrong. At this time the dueling network is worse, 0.29 against 0.20, and it is better only near the end.
+
+The learned numbers explain a part of it. The step to the right, which the policy nearly always takes, is known exactly by all networks. What remains is the error of the actions that are hardly ever tried. The dueling networks give the useless actions 0.50 and 0.51 of their right value, about the half that an action gets without being tried. The plain networks give them 0.41 of it with 20 actions, and 0.88 with 4, where each of these actions had been tried about eight times, all rooms together. So the two streams supply a first guess for free. It is good if nothing better is known, and after a few real tries it is not.
+
+On 57 Atari games the median score of a dueling network was 151.5 %, against 132.6 % for a plain network with as many weights that was trained in the same way [@wang2016dueling, p. 7]. It was better in 43 of the 57 games. The plain network of the earlier paper had 117.8 %, and most of the step from there to 132.6 % came from cutting large gradients, which has nothing to do with the two streams [@wang2016dueling, p. 7]. In the program with six improvements, taking the two streams out made no significant difference on the whole [@hessel2018rainbow, p. 6].
+
+## What you have now {#sec-double-end}
+
+A maximum over inexact values is too high, and bootstrapping adds this error up along the way. Whether it matters in your problem can be measured, by comparing the promise with what the same policy earns, or with a limit that no value can exceed. Double DQN is a change of two lines that helps as far as the copy differs from the network. A dueling network lets actions learn from each other, which is good while they are alike.
+
+The next chapter changes two other parts of DQN, which steps are drawn from the memory, and how the learner explores.
+
+## Exercises
+
+1. Compute the bias of @eq-double-bias for $m = 2$ and $e = 0.5$. What does the ring promise after very many sweeps with $\gamma = 0.9$?
+2. In the ring, one door of every room leads to a dead end and is worth 0 for ever, while the other three go on as before. All entries carry errors as before. Does the promise become larger or smaller than with four equal doors, and near which value does it end?
+3. Fill in the two functions in `exercise.py` and run it
+4. Show that the target of Double DQN is never higher than the target of DQN for the same two networks. Why does this not prove that its values are too low?
+5. A dueling network says $V = 2$ and $A = (4, 0, -1)$. Compute $Q$ with the mean and with the maximum. Which version gives the value of the greedy policy in $V$?
+6. Someone reports that Double DQN improved the score on a task with two actions from 310 to 330 moves, with three seeds each. The scores of single seeds scatter by about 40 moves. What do you answer?
+7. In @tbl-double-memory the entry for two tables and two actions is negative. How can a second opinion be too low? Use the end of [chapter 11](../11-q-learning/index.qmd#sec-double)
+8. Research question. In `runs.py`, does the advantage of Double DQN in the corridor grow with the time between two copies? Write down first what @sec-double-worth lets you expect for very short and for very long periods
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $b = 0.5 \cdot 1/3 = 0.167$. The sum in @eq-double-sum tends to $b/(1 - 0.9) = 1.67$
+2. Smaller. In the first sweeps the dead end takes part in the maximum. As soon as the other three doors promise more than 0.2, no error can lift the dead end above them, and the maximum is taken over three. The bias is $0.1 \cdot 2/4 = 0.05$ and the promise ends near 5
+3. One way to write them is
+
+```{.python filename="chapters/16-double/solutions.py"}
+def double_target(network, copy, reward, terminated, gamma):
+    if terminated:
+        return reward
+    best = network.index(max(network))
+    return reward + gamma * copy[best]
+
+
+def dueling(value, advantages):
+    mean = sum(advantages) / len(advantages)
+    return [value + a - mean for a in advantages]
+```
+
+4. DQN takes the highest value of the copy, and Double DQN takes some value of the copy. Nothing in a list is higher than its highest entry. Lower than a number that is too high can still be too high, as @tbl-double-memory shows
+5. The mean of $A$ is 1, so $Q = (5, 1, 0)$. With the maximum, $Q = (2, -2, -3)$. The second version has the highest Q equal to $V$
+6. With a scatter of 40 and three seeds, the difference of two averages has a standard error of $40\sqrt{2/3} = 33$. A difference of 20 can easily be luck. And with two actions the values should be measured first, to see whether they are too high at all
+7. The first table may choose the wrong action because of its errors, and the second one honestly says that this action is worth less than the best. A maximum can only be too high here, a fair judgement of a wrong choice can only be too low
+8. There is no solution here. For a copy after every update the two targets are almost the same. For very long periods both networks have settled between two copies, and then the errors that remain in the memory are shared
+:::

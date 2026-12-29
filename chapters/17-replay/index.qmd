@@ -1,0 +1,305 @@
+---
+description: "Which stored steps are worth another look, what goes wrong when only surprises are replayed, and why trying something new needs an opinion that lasts longer than one step"
+---
+
+# What to remember and how to explore {#sec-replay .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say how many replayed steps are wasted when they are drawn by chance
+- draw steps by the size of their error, with a tree of sums that you can work by hand
+- compute what a learner believes if it looks at surprises more often, and correct it with weights
+- build a layer with noise in its weights
+- explain why eight good moves in a row need one decision and not eight
+:::
+
+You need DQN from [chapter 15](../15-dqn/index.qmd) and importance weights from [chapter 08](../08-runs/index.qmd).
+
+DQN stores every step and learns from stored steps drawn by chance. It finds new steps by pressing random buttons. Both are done blindly, and this chapter puts something better in both places. One corridor is enough to study them.
+
+## Thirty steps, four of them useful {#sec-replay-corridor}
+
+Four rooms lie in a row, and behind the last one is a treasure that pays 1. Every room has two buttons. One opens the next door, the other ends the run with nothing. The robot does not know which is which. The example is called blind cliffwalk and comes from the paper on prioritised replay [@schaul2016prioritized, pp. 2-3].
+
+Suppose that the robot has tried all 16 ways to press four buttons, once each. Half of these runs end in the first room, a quarter in the second. Only one finds the treasure. The memory now holds 30 steps, and everything that can be known about the corridor is in them.
+
+The learner has a table of zeros, $\gamma = 0.9$ and a step size of 1, so that a replayed step sets its entry to the target at once. The right buttons are worth $0.9^3 = 0.729$, 0.81, 0.9 and 1. How many steps must be replayed until the table says so? Choose the steps yourself first. Then let chance do it.
+
+```{ojs}
+//| echo: false
+import {replayGame, treeGame, doubtGame} from "./replay.js"
+replayGame()
+```
+
+Four are enough, from the last room to the first. Any other order wastes steps, because a room can only learn from a neighbour that already knows something. Chance has to wait until it draws the one step with the treasure. This takes 30 draws on average. Then it needs one of the 2 copies of the right step in room 3, which takes 15 more, then one of 4 and one of 8. The sum is
+
+$$
+30\left(1 + \tfrac12 + \tfrac14 + \tfrac18\right) = 56.25 .
+$$ {#eq-replay-wait}
+
+With $n$ rooms the memory has $N = 2^{n+1} - 2$ steps, and the draws are $N\,(2 - 2^{1-n})$, a little less than twice the memory. The best order needs $n$. For ten rooms that is 4088 against 10.
+
+## Big surprises first {#sec-replay-surprise}
+
+You chose the steps in which something was to be learned. A learner can measure this. It is the TD error $\delta$, the difference between the target and the present value. In the table of zeros one step has the error 1 and 29 have the error 0. [Chapter 32](../32-dyna/index.qmd) uses the same signal to decide where to plan.
+
+If we computed all errors before each draw and took the largest, the order would be perfect. With a million stored steps nobody can afford this. **Prioritised replay** stores with every step the error it had when it was last replayed, and draws from these old numbers [@schaul2016prioritized, pp. 3-4]. The **priority** of step $i$ and its chance to be drawn are
+
+$$
+p_i = |\delta_i| + \epsilon, \qquad P_i = \frac{p_i^\kappa}{\sum_j p_j^\kappa} .
+$$ {#eq-replay-priority}
+
+The exponent $\kappa$ says how much the priorities count. With $\kappa = 0$ all steps are equal, with $\kappa = 1$ twice the error means twice the chance. The papers call it $\alpha$, which is our step size. The small number $\epsilon$ keeps a step with error 0 in the game.
+
+Why should it stay in the game? The stored errors are old. The step in room 3 had the error 0 as long as room 4 knew nothing. The moment room 4 learns, it becomes the most useful step of all, and its stored priority does not know. It has to be drawn by luck once more. For the same reason a new step gets the highest priority that was ever given, so that everything is looked at soon.
+
+```{.python filename="chapters/17-replay/scratch.py"}
+def by_urgency(q, steps, urgency, rng, gamma, kappa=0.6, floor=1e-3):
+    p = (urgency + floor) ** kappa
+    return np.searchsorted(p.cumsum(), rng.random() * p.sum())
+```
+
+How much does it help? @fig-replay-spread shows two answers.
+
+![Replayed steps until the corridor is learned, for 2 to 10 rooms. The bands hold 80 % of the repeats. With step size 1 priorities help little, with a small step size a lot. Knowing the errors of this moment would be far better than both.](figures/spread.svg){#fig-replay-spread}
+
+With step size 1 the priorities save little. For ten rooms it is about 3100 steps in place of 4200. Every step has to be looked at once before the errors say anything, and after that they are out of date.
+
+With step size $\tfrac14$ one look is not enough. The step with the treasure has to be replayed 11 times until its error is below 0.05, and by chance each time costs as many draws as there are steps. After the first look the priorities know this step and return to it. Now it is 4800 steps against 30 600, when we stop as soon as all values are within 0.05. A network learns in small steps, so this is the case that matters to us.
+
+{{< video media/news.mp4 title="Eight rooms, 510 stored steps, step size 1/4. The bars are the learned values of the right buttons, the black marks the right ones. On the right, with priorities, all values are within 0.05 after about 1300 replayed steps, on the left after about 8300" >}}
+
+## A tree of sums {#sec-replay-tree}
+
+To draw from @eq-replay-priority one can lay the numbers $p_i^\kappa$ end to end on a line, throw a point on it and look where it lands. With a million steps, laying out the line for each draw is too slow, since the numbers change all the time.
+
+A **sum tree** keeps the partial sums. The leaves hold the numbers, and each node above holds the sum of the two below it. Take the leaves 3, 1, 4 and 2. The nodes above are 4 and 6, and the root is 10. Now throw a point, say 7. It is not below 4, the sum on the left, so go right and take off the 4. The remaining 3 is below the next left number, 4, so go left. We are at the third leaf. On the line this is the stretch from 4 to 8.
+
+```{ojs}
+//| echo: false
+treeGame()
+```
+
+If one leaf changes, only the nodes above it have to be added again. A tree with a million leaves has 20 levels, so a draw and a change cost about 20 additions each.
+
+```{.python filename="chapters/17-replay/scratch.py"}
+    def find(self, draw):
+        i = 1
+        while i < self.size:
+            left, right = 2 * i, 2 * i + 1
+            if draw < self.node[left] or self.node[right] == 0:
+                i = left
+            else:
+                draw, i = draw - self.node[left], right
+        return i - self.size
+```
+
+The second condition in the `if` is for rounding. Without it a point very close to the end could walk into a leaf that holds nothing yet.
+
+A minibatch of 32 is drawn by cutting the line into 32 equal pieces and throwing one point into each [@schaul2016prioritized, p. 4]. The chances stay the same, and the batch is more even.
+
+## What the learner believes now {#sec-replay-bias}
+
+There is a price. A state ends the run in ten stored steps, nine with the reward 0 and one with 10. It is worth 1. What does a prioritised learner believe?
+
+At its value $v$ the errors are $v$ for the nine and $10 - v$ for the one. The learner rests when the pulls cancel, each error counted with its chance to be drawn. The chances are proportional to the errors to the power of $\kappa$. This is an equation for $v$, and it can be solved:
+
+$$
+\begin{aligned}
+9\, v^{\kappa}\, v &= (10 - v)^{\kappa}\,(10 - v) \\[2pt]
+v &= \frac{10}{1 + 9^{1/(1+\kappa)}} .
+\end{aligned}
+$$ {#eq-replay-rest}
+
+For $\kappa = 0$ this is 1. For $\kappa = 1$ it is $10/(1+3) = 2.5$. The surprise is looked at more often than it happens, and the learner takes the memory for the world.
+
+The cure is known from chapter 08. A step that is drawn too often counts less. Its **importance weight** is
+
+$$
+w_i = \left(\frac{1}{N P_i}\right)^{\beta} .
+$$ {#eq-replay-weight}
+
+With $\beta = 1$ a step that is drawn five times too often counts one fifth, and the average is right again. With $\beta = 0$ nothing is corrected. In between, the exponent $\kappa$ in @eq-replay-rest is replaced by $\kappa(1 - \beta)$.
+
+| $\kappa$ | $\beta$ | resting value | learned |
+|---|---|---|---|
+| 0 | 0 | 1.00 | 1.00 |
+| 0.6 | 0 | 2.02 | 2.02 |
+| 0.6 | 0.4 | 1.66 | 1.66 |
+| 1 | 0 | 2.50 | 2.50 |
+| 1 | 1 | 1.00 | 1.00 |
+
+: The value of a state that is worth 1. The last column is the average of a learner that used the prioritised memory of `scratch.py` {#tbl-replay-rest}
+
+The third line has the settings with which the paper starts. The authors let $\beta$ grow to 1 during the training, and argue that the bias matters most at the end [@schaul2016prioritized, p. 5]. A later paper read it in another way. Drawing by error with a squared loss is on average the same as drawing by chance with a loss of a higher power, $|\delta|^{2 + \kappa - \kappa\beta}$ [@fujimoto2020equivalence, p. 5]. @eq-replay-rest is where such a loss has its lowest point.
+
+If $\beta = 1$ removes the bias, is anything gained? The average push is that of plain replay. But a rare step is now seen often with small pushes in place of once with a large one. For a network this is an advantage, since a slope is only good for a short way [@schaul2016prioritized, p. 5].
+
+The weights are divided by the largest of them, so that they can only make steps smaller. For the four leaves above the chances are 0.3, 0.1, 0.4 and 0.2. With $\beta = 1$ and after the division the weights are $\tfrac13$, 1, $\tfrac14$ and $\tfrac12$. The paper does not say whether the largest is meant in the batch or in the whole memory. We take the batch.
+
+## With a network {#sec-replay-network}
+
+In the memory of chapter 15 three things change. A new step enters the tree with the highest priority, `sample` draws from the tree and computes the weights, and after the update the new errors are written back.
+
+```{.python filename="chapters/17-replay/scratch.py"}
+    def sample(self, batch, rng):
+        total = self.tree.node[1]
+        points = (np.arange(batch) + rng.random(batch)) * total / batch
+        self.drawn = np.array([self.tree.find(x) for x in points])
+        chance = self.tree.node[self.tree.size + self.drawn] / total
+        weight = (len(self) * chance) ** -self.beta
+        self.weight = torch.from_numpy(weight / weight.max()).float()
+        return self.rows(self.drawn)
+
+    def update(self, error):
+        for i, e in zip(self.drawn, error):
+            value = (abs(e) + self.floor) ** self.kappa
+            self.tree.set(i, value)
+            self.highest = max(self.highest, value)
+```
+
+```{mermaid}
+%%| fig-cap: "The way of the errors. What the update finds out about a step decides when the step is seen again"
+%%| label: fig-replay-flow
+flowchart TB
+  N[new step] -->|highest priority| T[memory with sum tree]
+  T -->|draw 32| B[batch and weights]
+  B --> U[update of the network]
+  U -->|new errors| T
+```
+
+We gave a network with two hidden layers the 2046 steps of ten rooms, in batches of 32, and counted updates until all 20 values were within 0.1. The average over ten networks was 1015 ± 54 updates by chance, 705 ± 37 with priorities and $\beta = 0.4$, and 750 ± 20 with $\beta = 1$.
+
+So the gain is there, and it is much smaller than in the table. One reason is outside the memory. The targets come from the copy, which was renewed every 50 updates, and news travels one room per copy. The news of the treasure needs nine copies to reach the first room. So it cannot arrive there before update 450, whatever is replayed. Note also what kind of problem this is. One step in 2046 is precious, and all rewards are exact. If the rewards were random, large errors would also mark the steps in which nothing can be learned, and the priorities would keep returning to them.
+
+On 49 Atari games prioritised replay raised the median score of DQN from 48 % to 106 % of a human tester. (This number is for a variant that uses the rank of the error in place of its size.) On 57 games with Double DQN it went from 111 % to 128 % [@schaul2016prioritized, p. 7]. The step size had to be divided by 4 because the errors in a batch are now larger [@schaul2016prioritized, p. 6].
+
+## Eight right buttons in a row {#sec-replay-doubt}
+
+So far the treasure was in the memory. Somebody has to find it first. With random buttons a run through $n$ rooms succeeds with a chance of $2^{-n}$. For 16 rooms that is once in 65 536 runs.
+
+It gets worse as soon as the robot learns. Let opening a door cost 0.01. Before the treasure was found, the memory says that right buttons cost something and wrong ones cost nothing. The greedy policy is to give up in the first room. ε-greedy with $\varepsilon = 0.1$ presses the right button with a chance of 0.05, and eight times in a row once in 26 billion runs.
+
+What would you do? You would think "perhaps there is something at the end" and walk to the end once. This is one decision. ε-greedy makes a new one in every room, and forgets the last.
+
+Below, the learned values say that the right button is a little worse, and the robot has doubts about them. To the learned difference it adds a random number from the normal distribution with standard deviation 1. In every room it presses the button that looks better after that. Try 100 000 runs. Then tick the box, and the number is drawn once and kept for the whole run.
+
+```{ojs}
+//| echo: false
+doubtGame()
+```
+
+With a disadvantage of 0.5 a random number is large enough with a chance of 0.309. Eight fresh numbers are all large enough once in 12 200 runs. One number that is kept needs 3.2 runs on average, and it needs 3.2 for a hundred rooms too. This is called **deep exploration** [@osband2016deep, p. 4].
+
+The trick contains an assumption. The number was the same for all rooms, so one doubt about "the right button" covers all of them. If each room had a doubt of its own, keeping them during the run would change nothing. Eight independent numbers would still have to be large, once in 12 200 runs.
+
+## Noise in the weights {#sec-replay-noisy}
+
+How does a network get such doubts? **Noisy networks** put them into the weights [@fortunato2018noisy, p. 4]. Each weight $w$ becomes $\mu + \sigma\varepsilon$ with two learned numbers $\mu$ and $\sigma$ and a random number $\varepsilon$. (This $\varepsilon$ is the noise. The one in ε-greedy is no longer needed, the robot always takes the action that looks best.) One change of the weights changes the actions in many states together. And since $\sigma$ is learned, the network can turn the noise down where it only disturbs.
+
+One random number per weight would be a lot of random numbers. So a layer with $p$ inputs and $q$ outputs draws one number per input and one per output, squashes them with $f(x) = \operatorname{sgn}(x)\sqrt{|x|}$, and multiplies [@fortunato2018noisy, p. 5]:
+
+$$
+\varepsilon_{ij} = f(\varepsilon_i)\, f(\varepsilon_j) .
+$$ {#eq-replay-factor}
+
+If the numbers of an input and an output are 4 and −9, the noise of their weight is $2 \cdot (-3) = -6$. A layer with 512 inputs and 18 outputs has 9234 weights and biases. It learns 18 468 numbers and draws 530.
+
+```{.python filename="chapters/17-replay/scratch.py"}
+    def new_noise(self):
+        squash = lambda x: x.sign() * x.abs().sqrt()
+        outputs, inputs = self.mean.shape[0], self.mean.shape[1] - 1
+        out, into = squash(torch.randn(outputs)), squash(torch.randn(inputs))
+        self.noise = torch.outer(out, torch.cat([into, torch.ones(1)]))
+
+    def forward(self, x):
+        weight = self.mean + self.spread * self.noise
+        return x @ weight[:, :-1].T + weight[:, -1]
+```
+
+When is `new_noise` called? The paper explains the idea with one change that lasts over many steps [@fortunato2018noisy, p. 2]. Its version of DQN then draws new noise before every action [@fortunato2018noisy, p. 5]. By the calculation above this should matter. We tested both in two corridors. In the first the right button is the same in all 16 rooms, so one opinion fits everywhere. In the second there are 10 rooms, and it is decided by a coin for each room which button is right. After a few trials, and before these runs, we wrote down that keeping the noise should help in the first and not in the second.
+
+| | kept for a run | new in every step | random buttons |
+|---|---|---|---|
+| 16 rooms, same | 22.5 | 102.5 | 45 426 |
+| 10 rooms, different | 136 | 118 | 709 |
+
+: Median number of runs until the treasure, twenty networks each. A network that had found nothing after 2000 runs was stopped. The last column is exact {#tbl-replay-noisy}
+
+In the first corridor the kept noise needs less than a quarter of the runs, and it was the faster one in 86 % of all pairs of networks. The ratio of the medians is 0.22, with a 95 % interval from 0.06 to 0.43. Three of the twenty networks with new noise in every step had found nothing after 2000 runs. In the second corridor the kept noise has no advantage. It was faster in 35 % of the pairs, and two of its networks found nothing. The medians have the ratio 1.15, and with twenty networks of each kind the true ratio may lie anywhere from 0.7 to 2.7 (95 % interval).
+
+Both kinds are far better than random buttons, also in the second corridor. We did not look for the reason. Look at the five networks that found nothing, though. Two of them had once stood in the last room. Of their last 500 runs about nine in ten ended in the first room. They have learned to give up at once, and then they see little that could change their minds.
+
+## One opinion for a whole run {#sec-replay-deep}
+
+Can the second corridor be solved in a way that does not double with each room? It needs doubts that disappear where something is known and stay where nothing is. Tables show it best.
+
+Take 30 tables. Each is filled with its own random numbers from a normal distribution. All learn from all steps, so wherever a button was tried they agree. Where nobody has been, each table still has its own fantasy. One table is drawn before a run and followed greedily to the end of it. If its fantasy about the unknown room behind the last known door is good, Q-learning has carried this promise back to the first room, and the robot goes there on purpose. It finds out, and this one fantasy is gone from all tables.
+
+As a comparison we use the same 30 tables, learning in the same way, and draw a new table before each step.
+
+![Runs until the treasure is found, medians of 40 repeats with bands that hold 80 % of them. The right button differs from room to room. Following one table to the end takes about 1.5 runs per room. With a new table in each step the number explodes.](figures/tables.svg){#fig-replay-tables}
+
+With one table per run the median is 14 runs for 10 rooms and 83 for 50 rooms, where random buttons would need nearly $10^{15}$. With a new table in every step it is 740 for 10 rooms, about as many as with random buttons. The average is above 2300, because some sets of tables are unlucky. One of the 40 was stopped at 20 000 runs. The tables know exactly the same. In the first case a promise is followed until it is settled. In the second each room asks somebody else, and it takes only one who expects nothing to end the run.
+
+Why 30 tables? If all of them happen to expect nothing behind some door, nobody will ever open it. With 3 tables and 10 rooms, 29 of 40 repeats had found nothing after 1000 runs.
+
+**Bootstrapped DQN** does this with a network that has ten outputs for each action and follows one of them for a whole run [@osband2016deep, pp. 3, 6]. The authors compared it with a version that changes in every step, and only the first could handle long chains [@osband2016deep, p. 5]. It is Thompson sampling from [chapter 03](../03-bandits/index.qmd) with whole policies in place of machines. [Chapter 63](../63-curiosity/index.qmd) goes another way and pays the robot for what is new.
+
+## What Atari says {#sec-replay-atari}
+
+With noisy layers in place of ε-greedy the median score of DQN over 57 Atari games rose from 83 % to 123 % of a human [@fortunato2018noisy, p. 8]. The text of the paper calls this 48 percentage points. The table shows that it is a gain of 48 % and 40 points.
+
+In the program with six improvements that you know from [chapter 16](../16-double/index.qmd), prioritised replay was one of the two parts whose loss hurt most, and without noisy layers the scores were worse on the whole and better in some games [@hessel2018rainbow, p. 6]. In many Atari games small rewards show the way, so nobody has to walk through long corridors in the dark [@osband2016deep, p. 6]. A good score there says little about deep exploration.
+
+## What you have now {#sec-replay-end}
+
+Which step is worth another look can be read from its error, as far as the error is not out of date. Drawing by error changes what is learned, and weights change it back. For exploration it counts how long a decision lasts and whether the doubt knows where it belongs. Noise that lasts for a run is enough if one opinion fits all rooms. Otherwise the learner has to know what it has not seen.
+
+All values up to now were averages. The [next chapter](../18-distributions/index.qmd) keeps the whole spread of what may happen.
+
+## Exercises
+
+1. For three rooms, count the steps in the memory of all runs and compute how many draws by chance are needed on average with step size 1
+2. A sum tree has the leaves 5, 2, 1, 8. Write down all nodes. Which leaves do the points 4.9, 5, 7.5 and 8 reach?
+3. A state ends the run with 0 in three stored steps and with 4 in one. What is it worth, and what does a learner with $\kappa = 1$ and $\beta = 0$ believe?
+4. Fill in the three functions in `exercise.py` and run it
+5. With a batch of one step, divide its weight by the largest weight in the batch. What is left of the correction? What follows for small batches?
+6. With step size 1 all priorities are 0 except $\epsilon$ once every step was seen. What happens to the last unlearned room if $\epsilon = 0$?
+7. A robot presses the right button with a chance of 0.309 whenever it draws a new random number. In a corridor of 8 rooms it draws one every 4 rooms and keeps it in between. How many runs does it need on average?
+8. Research question. The rewards of the corridor become random, so that some errors never go away. From which size of the noise on does prioritised replay need more updates than plain replay? Change `all_runs` and `practise`, and write down first how you expect $\kappa$ to matter
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. There are $2^4 - 2 = 14$ steps, with 4, 2 and 1 copies of each button, and the draws are $14\,(1 + \tfrac12 + \tfrac14) = 24.5$
+2. Above the leaves are 7 and 9, the root is 16. 4.9 reaches the first leaf, 5 the second, 7.5 the third and 8 the fourth
+3. It is worth 1. The learner rests where $3v^2 = (4 - v)^2$, so $v = 4/(1 + \sqrt3) = 1.46$
+4. One way to write them is
+
+```{.python filename="chapters/17-replay/solutions.py"}
+def chances(errors, kappa, floor):
+    p = [(abs(e) + floor) ** kappa for e in errors]
+    return [x / sum(p) for x in p]
+
+
+def weights(chance, beta):
+    w = [(len(chance) * c) ** -beta for c in chance]
+    return [x / max(w) for x in w]
+
+
+def find(node, draw):
+    i, leaves = 1, len(node) // 2
+    while i < leaves:
+        i = 2 * i
+        if draw >= node[i]:
+            draw, i = draw - node[i], i + 1
+    return i - leaves
+```
+
+5. The weight is divided by itself and is always 1, so nothing is corrected. In a small batch the largest weight differs a lot from batch to batch, and a part of the correction is lost
+6. It is never drawn again, because its chance is 0. Its error has become large, and nobody looks. The learner stays wrong for ever
+7. Two numbers have to be large enough, so $1/0.309^2 = 10.5$ runs
+8. There is no solution here. A step whose error stays large has a high priority for ever, and the more $\kappa$ counts, the more draws it takes away from the others
+:::

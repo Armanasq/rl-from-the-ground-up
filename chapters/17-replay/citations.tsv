@@ -1,0 +1,20 @@
+schaul2016prioritized	per-2016	2	the chance that a random sequence of actions will lead to	Blind cliffwalk, chance 2^-n
+schaul2016prioritized	per-2016	3	the episode is terminated whenever the agent takes the	Two actions, the wrong one ends the run, reward 1 at the end
+schaul2016prioritized	per-2016	3	This algorithm stores the last encountered TD error along with each transition	Old errors are stored with the steps
+schaul2016prioritized	per-2016	3	so we put them at maximal priority in order to guarantee that all	New steps get the highest priority
+schaul2016prioritized	per-2016	4	is a small positive constant that prevents the edge-case of transitions not being revisited	Priority |delta| + epsilon
+schaul2016prioritized	per-2016	4	sample exactly one transition	One draw from each of k segments
+schaul2016prioritized	per-2016	5	that fully compensates for the non-uniform probabilities	Importance weights with beta
+schaul2016prioritized	per-2016	5	is most important near convergence at the end of training	The bias matters most at the end, beta grows to 1
+schaul2016prioritized	per-2016	5	because the first-order approximation of the gradient is only reliable locally	Many small steps are better than one large one
+schaul2016prioritized	per-2016	6	we reduced the step-size	Step size divided by 4
+schaul2016prioritized	per-2016	6	for the proportional variant	Exponents 0.6 and 0.4
+schaul2016prioritized	per-2016	7	normalized performance across 49 games increasing from 48% to 106%	DQN 48 to 106 %, 49 games
+schaul2016prioritized	per-2016	7	57 games increased from 111% to 128%	Double DQN 111 to 128 %, 57 games
+fortunato2018noisy	noisy-nets-2018	2	can induce a consistent, and potentially very complex, state-dependent change in policy over	One change of the weights lasts over many steps
+fortunato2018noisy	noisy-nets-2018	4	is a vector of zero-mean noise with fixed statistics	Weights are mean plus sigma times noise
+fortunato2018noisy	noisy-nets-2018	5	of the inputs and and q unit Gaussian variables	Factorised noise, p + q numbers
+fortunato2018noisy	noisy-nets-2018	5	re-sampled before every action	New noise before every action
+fortunato2018noisy	noisy-nets-2018	8	percentage points to the median human normalised score	Table 1: DQN 83 to 123, and the wording of the text
+hessel2018rainbow	rainbow-2018	6	the two most crucial components	Prioritised replay and multi-step targets matter most
+hessel2018rainbow	rainbow-2018	6	performance was worse in aggregate	Without noisy layers

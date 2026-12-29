@@ -36,7 +36,7 @@ def browser():
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.problems = []
             page.on("pageerror", lambda e: page.problems.append(str(e)))
-            page.on("console", lambda m: page.problems.append(m.text) if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
+            page.on("console", lambda m: page.problems.append(f"{m.text} {m.location['url']}") if m.type == "error" and not m.location["url"].endswith("favicon.ico") else None)
             page.goto(f"http://127.0.0.1:{server.server_port}/chapters/{name}/index.html")
             page.wait_for_function(f"document.querySelectorAll('.gridworld').length === {PARTS[name]}", timeout=30000)
             return page

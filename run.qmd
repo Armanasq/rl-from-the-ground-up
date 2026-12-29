@@ -12,7 +12,9 @@ uv sync
 uv run python chapters/00-the-problem/validate.py
 ```
 
-The first line installs NumPy and Matplotlib in the folder `.venv` and changes nothing else on your computer. The
+The first line installs NumPy and Matplotlib in the folder `.venv` and changes nothing else on your computer. From
+[chapter 14](chapters/14-networks/index.qmd) on the programs also need PyTorch and Gymnasium. Install them with `uv sync --extra deep`, which
+downloads a few gigabytes, and write `uv run --extra deep python` in the commands. The
 second runs the checks of chapter 00. It ends like this:
 
 ```text
@@ -54,6 +56,12 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [11](chapters/11-q-learning/index.qmd) | A robot that moves at random has all 8 arrows right after 3756 moves, the median of 1000 | 12&nbsp;of&nbsp;12 | 3&nbsp;of&nbsp;3 | 2 min |
 | [12](chapters/12-traces/index.qmd) | The best TD(λ) and the best n-step method have almost the same error, 0.270 and 0.272 | 12&nbsp;of&nbsp;12 | 1&nbsp;of&nbsp;2 | 50 s |
 | [13](chapters/13-features/index.qmd) | The car reaches the hill in 116 moves on average after 400 episodes | 11&nbsp;of&nbsp;11 | 1&nbsp;of&nbsp;3 | 35 s |
+| [14](chapters/14-networks/index.qmd) | With 8 inputs, 64 learned bends leave 0.1 % of the variation unexplained, 64 fixed ones 69 % | 11&nbsp;of&nbsp;11 | 3&nbsp;of&nbsp;3 | 6 min |
+| [15](chapters/15-dqn/index.qmd) | On the pole ten networks with memory and target network last 348 moves, without both 389. With clipped errors and no target network the values reach 2.5 million | 10&nbsp;of&nbsp;10 | 0&nbsp;of&nbsp;3 | 1 min, and 40 min for `runs.py` |
+| [16](chapters/16-double/index.qmd) | In a ring where nothing can be earned, a table with 4 doors promises 5.96. On a fixed memory Double DQN ends at the same values as DQN. On the pole 4 of 5 DQNs promise more than the possible 100 | 11&nbsp;of&nbsp;11 | 5&nbsp;of&nbsp;6 | 10 min |
+| [17](chapters/17-replay/index.qmd) | In a corridor of 10 rooms a table needs 30 600 replayed steps by chance and 4800 by priority. A network needs 1015 updates and 705 | 10&nbsp;of&nbsp;10 | 6&nbsp;of&nbsp;6 | 6 min |
+| [18](chapters/18-distributions/index.qmd) | 51 bins come within 0.24 of the exact distributions, 32 quantiles within 0.26. Without a discount the lowest quantile of a network runs away to between −20 and −41, exact is −15 | 13&nbsp;of&nbsp;13 | 3&nbsp;of&nbsp;4 | 45 min |
+| [19](chapters/19-rainbow/index.qmd) | A network that sees two pictures catches 83.6 % of the balls, best possible is 84.7 %. Taking Priority out of six parts slows learning, the other five removals stay below the visible size | 10&nbsp;of&nbsp;10 | 4&nbsp;of&nbsp;6 | 25 min, graphics card |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -61,7 +69,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Ten of 33 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 61 predictions 17 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -76,6 +84,13 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [12](chapters/12-traces/index.qmd#sec-trace-mistakes) | Forgetting to reset the traces raises the error by at least 10 % | 0.4 % |
 | [13](chapters/13-features/index.qmd#sec-settle) | Shifted grids have an error at least 20 % below that of 10 boxes after 100 runs | 5 % below |
 | [13](chapters/13-features/index.qmd#sec-settle) | TD with 5 boxes settles at most 5 % above the smallest possible error | 30 % above |
+| [15](chapters/15-dqn/index.qmd#sec-dqn-parts) | DQN with both parts lasts at least twice as long as without both | 348 against 389 moves |
+| [15](chapters/15-dqn/index.qmd#sec-dqn-parts) | Without the target network it is worse than without the memory | 412 against 312 moves |
+| [15](chapters/15-dqn/index.qmd#sec-dqn-parts) | Learning from one move at a time keeps the pole up for less than 100 moves | 167 |
+| [16](chapters/16-double/index.qmd#sec-double-dueling) | With 4 actions a dueling and a plain network differ by less than 25 % after 1000 updates | 0.293 against 0.200, the dueling network is worse |
+| [18](chapters/18-distributions/index.qmd#sec-distributions-runaway) | Without a discount the lowest quantile falls below −20 in all five networks | in four of five, one ended at −19.98 |
+| [19](chapters/19-rainbow/index.qmd#sec-rainbow-parts) | Without targets of three steps the learner is slower by 0.043 or more | not slower, the change is +0.028 ± 0.010 |
+| [19](chapters/19-rainbow/index.qmd#sec-rainbow-parts) | All learners with two pictures end above 0.80 | one of ten networks without Bins ended at 0.55, which brings the mean to 0.798 |
 
-: The ten predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
+: The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

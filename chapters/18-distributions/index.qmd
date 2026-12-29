@@ -1,0 +1,347 @@
+---
+description: "Learning how the return is spread and not only its average, with exact distributions to compare with"
+---
+
+# All possible returns {#sec-distributions .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- compute the exact distribution of the return in a small world
+- say how far two distributions are apart, by hand
+- write a DQN that learns probabilities for fixed totals (C51), and one that learns totals for fixed probabilities (QR-DQN)
+- compute the step in which C51 puts the moved totals back onto its grid, and find the mistake in the printed version
+- say what a learned distribution is good for, and what it does not tell
+:::
+
+You need DQN from [chapter 15](../15-dqn/index.qmd), the Bellman equation from [chapter 07](../07-solving/index.qmd#sec-bellman) and distributions from [chapter 01](../01-probability/index.qmd).
+
+## Two ways to finish {#sec-distributions-play}
+
+This is the slippery flat of [chapter 05](../05-decisions/index.qmd), with one change. The socket was repaired and now pays 5. The stairs still cost 10, the charger pays 10, and every other move costs 1. The robot slips to one of the sides in one of five moves.
+
+It stands in room C. It can go right to the socket, or down past the stairs to the charger. Send robots both ways. Which way is better?
+
+```{ojs}
+//| echo: false
+import {twoRoutes, projection, levelPull} from "./distributions.js"
+twoRoutes(await FileAttachment("data/routes.json").json())
+```
+
+On average the socket brings 4.91 and the charger 4.93. Q-learning would find the second number a little larger and send every robot down. For most purposes the two are equal. But the robots come home with very different totals.
+
+- If the robot needs at least 5 to do its next job, the socket is better. It gets there in 90 % of the runs, against 85 %
+- If it needs at least 6, the charger is better by far, 71 % against 9 %
+- A robot that must not end below 0 should go to the socket. This fails in 1.4 % of the runs, and in 11 % on the way to the charger
+
+None of these questions can be answered from the average. A DQN has thrown the rest away. This chapter keeps it.
+
+## The equation for the whole return {#sec-distributions-equation}
+
+Write $Z(s)$ for the return from state $s$ under some policy. It is a random quantity, and its average is the value $v(s)$. The Bellman equation says that the average of the return is the average of the reward plus the average of what follows. The same is true before averaging. The return is the reward, plus $\gamma$ times the return from the next state,
+
+$$
+Z(s) \overset{D}{=} R + \gamma\, Z(S') .
+$$ {#eq-distributions-bellman}
+
+The $D$ over the sign says that both sides have the same distribution [@bellemare2017distributional, p. 1]. It does not say that the two numbers agree in a given run.
+
+Read as an instruction, the equation has three parts. Take the distribution of the next state. Multiply every total in it by $\gamma$ and add the reward. Then mix the results of all possible next states, each with its probability. Averages can be added, and distributions are mixed.
+
+A dictionary from totals to probabilities is all we need.
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+        for (to, reward), p in world.table(room, route[room]).items():
+            for total, q in z[to].items():
+                t = round(reward + gamma * total, 9)       # so that equal totals share one entry
+                new[room][t] = new[room].get(t, 0) + p * q
+```
+
+An end has the dictionary `{0: 1.0}`. Start with this everywhere and sweep over the rooms. After $k$ sweeps the dictionaries hold the distribution for robots that are stopped after $k$ moves, and after 200 sweeps nothing changes any more. This is the policy evaluation of [chapter 07](../07-solving/index.qmd#sec-sweeps) with dictionaries in place of numbers.
+
+![The exact distributions from room C for the two routes. The averages are marked by triangles.](figures/routes.svg){#fig-distributions-routes}
+
+How do we know that these are right? The averages agree with the linear equations of chapter 04. The mean squares obey linear equations too, and they agree as well. And 20 000 simulated robots per route scatter around the shares as they should. The totals of the charger have a standard deviation of 5.98, those of the socket 2.12.
+
+This spread is the luck of the world. A robot that knows the flat perfectly still has it [@bellemare2017distributional, p. 3]. Do not take it for the uncertainty of a learner that has seen too little. That kind shrinks with more data, and [chapter 35](../35-ensembles/index.qmd) is about it.
+
+## How far apart {#sec-distributions-distance}
+
+To judge a learned distribution we need a distance to the exact one. Think of the probability as sand on a line. How much work is it to turn one heap into the other, if the work is the amount times the way it is moved? This is the **Wasserstein distance**, more exactly the one with index 1.
+
+Take a coin that pays 0 or 10, and compare it with a sure payment of 5. Half of the sand moves 5 to the right and half moves 5 to the left, so the distance is 5. The averages are equal.
+
+On a line there is a simple way to compute it. For every total $t$, let $F(t)$ be the share of runs with at most $t$. The sand that has to pass the point $t$ is the difference of the two shares. So the distance is the area between the two curves,
+
+$$
+W(F, G) = \int |F(t) - G(t)|\, dt .
+$$ {#eq-distributions-distance}
+
+The two routes from C are 3.18 apart, although their averages differ by 0.02. A distance is never smaller than the difference of the averages, since moving sand by a distance $d$ changes the average by at most $d$.
+
+With this distance we can see why the sweeps settle. Take two guesses for the next state that are $d$ apart. Adding the same reward to both moves them together and leaves $d$ as it is. Multiplying by $\gamma$ shrinks every way to $\gamma d$. Mixing over the next states cannot make it larger, because each part can be moved on its own. So a sweep brings any two guesses closer by the factor $\gamma$, as in [chapter 07](../07-solving/index.qmd#sec-contraction), and only one distribution can stay as it is [@bellemare2017distributional, p. 4]. With $\gamma = 1$ this argument is empty, and the flat settles because every run ends.
+
+This holds for a fixed policy. For the best policy there is a trap, and we have just built it. Suppose that two estimates of the averages in room C differ from the truth by 0.03, one up and one down. Then one learner goes right and the other goes down. Their averages are nearly the same and their distributions are 3.18 apart. When two actions are equally good, the averages settle and the distributions may keep jumping [@bellemare2017distributional, p. 5]. In what follows we use the old socket, which pays 3, and $\gamma = 0.9$. There the best action leads by at least 0.26 in every room.
+
+## Fixed totals, learned probabilities {#sec-distributions-bins}
+
+A network cannot put out a dictionary of any length. The first way to write a distribution with a fixed number of outputs is a histogram. Choose the lowest and the highest total and 51 equally spaced numbers between them, called **atoms**. For every action the network gives one probability per atom. With 51 atoms the method is called **C51** [@bellemare2017distributional, pp. 5-7].
+
+In our flat the totals lie between −10 and 10. The charger pays at most 10, and a robot that walks for ever collects $-1/(1 - 0.9) = -10$, as much as a fall down the stairs, whenever it happens. For other problems these two limits have to be guessed, and that is a weakness.
+
+The outputs of a network can be any numbers $x_1, \dots, x_N$. To make probabilities of them, take the exponential of each, which is positive, and divide by the sum. This is called **softmax**,
+
+$$
+p_i = \frac{e^{x_i}}{\sum_j e^{x_j}} .
+$$ {#eq-distributions-softmax}
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+    def log_p(self, state):
+        scores = self.body(state).view(len(state), -1, len(self.atoms))
+        return scores.log_softmax(2)
+
+    def forward(self, state):
+        """The averages, so that everything written for a DQN still works."""
+        return (self.log_p(state).exp() * self.atoms).sum(2)
+```
+
+### Back onto the grid {#sec-distributions-projection}
+
+Now the target. Take the best next action, the one with the highest average. Move its atoms to $r + \gamma z$. The moved atoms do not lie on the grid any more, and the network can only talk about the grid. So each moved atom gives its probability to its two neighbours on the grid, more to the nearer one.
+
+Do it once by hand, with the atoms 0, 1 and 2, the probabilities 0.2, 0.5 and 0.3, a reward of 0.5 and $\gamma = 0.9$. The atoms move to 0.5, 1.4 and 2.3.
+
+- 0.5 lies in the middle between 0 and 1, so each gets 0.1
+- 1.4 gives six tenths of its 0.5 to the atom 1 and four tenths to the atom 2, which is 0.3 and 0.2
+- 2.3 lies outside. It is moved to 2 first, which gets the whole 0.3
+
+The result is 0.1, 0.4 and 0.5. Change the numbers and watch where the probability goes. The last button computes it exactly as the algorithm is printed in the paper. When does this fail?
+
+```{ojs}
+//| echo: false
+projection()
+```
+
+The rule for sharing keeps the average. A total $x$ between the atoms $l$ and $u$ gives the share $(u - x)/(u - l)$ to $l$ and $(x - l)/(u - l)$ to $u$, and the average of these two is $x$ again. Only what lies outside the grid changes the average.
+
+Now the failure. In the printed algorithm, $b$ is the place on the grid counted in atoms, and the lower and upper neighbour are $b$ rounded down and up. They get $p\,(u - b)$ and $p\,(b - l)$ [@bellemare2017distributional, p. 6]. If a moved total falls exactly on an atom, both neighbours are the same atom, $u = b = l$, and both shares are 0. The probability is gone. This is no rare accident. Everything outside the grid is moved to its edge, which is an atom, so in our example the 0.3 is lost. At the end of a run the target is the reward alone, and if this is a round number, all of the probability may be lost. The loss is then 0, and the network learns nothing from the end of the run. Equation (7) on the same page of the paper is right. We program that one.
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+def project(places, p, atoms):
+    """Give the probability at every place to its two neighbours among the atoms, more to the nearer one."""
+    width = atoms[1] - atoms[0]
+    places = places.clamp(atoms[0], atoms[-1])
+    gap = (places[:, None, :] - atoms[None, :, None]).abs() / width
+    return ((1 - gap).clamp(min=0) * p[:, None, :]).sum(2)
+```
+
+Every place looks at every atom. An atom further away than one width gets nothing. There is no rounding and no special case, for the price of a larger table.
+
+### The loss {#sec-distributions-loss}
+
+We have the wanted probabilities $m_i$ and those of the network $p_i$. A squared error would be possible. The usual choice is the **cross-entropy**,
+
+$$
+L = - \sum_i m_i \log p_i .
+$$ {#eq-distributions-entropy}
+
+For given $m$ it is smallest when $p = m$. Its slope is as simple as it could be. With @eq-distributions-softmax, $\log p_i = x_i - \log \sum_j e^{x_j}$, and the slope of the second part for $x_k$ is $p_k$. Since the $m_i$ add up to 1,
+
+$$
+\frac{\partial L}{\partial x_k} = -m_k + p_k .
+$$
+
+Each output is pushed by the difference between what it says and what it should say. Were $m$ to add up to less than 1 because of the mistake above, the formula would not hold.
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+    with torch.no_grad():
+        best = target_net(next_state).argmax(1)
+        p = target_net.log_p(next_state)[row, best].exp()
+        rest = (gamma * (1 - terminated))[:, None] * net.atoms
+        wanted = project(reward[:, None] + rest, p, net.atoms)
+    return -(wanted * net.log_p(state)[row, action]).sum(1).mean()
+```
+
+After an end `rest` is 0 for all atoms, and the whole probability goes to the reward. The network, the memory and the copy are those of chapter 15.
+
+## Fixed probabilities, learned totals {#sec-distributions-quantiles}
+
+The second way turns this round [@dabney2018distributional, p. 3]. Let the network put out 32 totals. Each stands for the same share of the runs, one in 32. If the runs are sorted from the worst to the best, the first total should lie in the middle of the worst thirty-second of them, the next one in the middle of the next, and so on. The share of the runs below a total is called its **level**, and the total is the **quantile** of this level. For $N$ outputs the levels are
+
+$$
+\tau_i = \frac{i - \tfrac12}{N}, \qquad i = 1, \dots, N .
+$$
+
+Among all ways to place $N$ equal heaps, this one has the smallest distance of @eq-distributions-distance [@dabney2018distributional, p. 4]. There is no grid, no lowest and highest total to guess, and nothing to put back.
+
+How does one learn a total with a given share of runs below it, when the runs come one at a time? Let every run pull at the mark. A run above it pulls up with the force $\tau$, one below it pulls down with the force $1 - \tau$, no matter how far away it is. With the share $q$ of the runs below, the pulls cancel if
+
+$$
+\tau\,(1 - q) = (1 - \tau)\,q ,
+$$
+
+which is $q = \tau$. Ten runs are drawn below, one of them a fall. Where will the mark rest for the level 0.25? And what does the fall at −12 do to it?
+
+```{ojs}
+//| echo: false
+levelPull()
+```
+
+At the level 0.25 the mark rests on the third run, at 4. It would rest there if the fall had cost 1000. At the level 0.05 the fall is all that counts.
+
+A force that does not depend on the distance is the slope of an absolute value. The loss for one mark $\theta$ and one observed total $y$ is therefore
+
+$$
+\rho_\tau(y - \theta) = \begin{cases} \tau\, |y - \theta| & \text{if } y > \theta \\ (1 - \tau)\, |y - \theta| & \text{if } y < \theta . \end{cases}
+$$ {#eq-distributions-pull}
+
+The mark $\theta = 1$ with $\tau = 0.25$ pays $0.25 \cdot 2 = 0.5$ for a total of 3, and $0.75 \cdot 2 = 1.5$ for a total of −1. A mark at a low level is punished harder for being too high. The paper says it the other way round in its text, and its equation agrees with ours [@dabney2018distributional, p. 4].
+
+In a DQN the observed totals are $r + \gamma\theta'_j$ for the 32 totals $\theta'_j$ of the best next action. Each of them pulls at each of our 32 marks.
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+    error = wanted[:, None, :] - have[:, :, None]
+    weight = (levels[..., None] - (error < 0).float()).abs()
+    size = error.abs()
+```
+
+`error` has one row per mark and one column per target. If you forget to build all pairs and subtract the two lists directly, nothing crashes. Every mark is then pulled by one target only, its counterpart, and the levels mean nothing. One of the tutorials that we compared has this mistake.
+
+Most programs round off the corner of the absolute value, so that small errors have small slopes. The marks are then no exact quantiles. For a coin that pays 0 or 1 and $\tau = 0.25$, the rounded loss rests at $\theta = 1/4$, where $0.25\,(1 - \theta) = 0.75\,\theta$, while the exact quantile is 0. We leave the corner as it is.
+
+### The level as an input {#sec-distributions-implicit}
+
+Why 32 levels, and not all of them? In an **implicit quantile network**, IQN, the level is an input [@dabney2018implicit, pp. 4-5]. Ask for a state and $\tau = 0.1$, and the network answers with the total at this level. For training, levels are drawn at random, 16 for the marks and 16 for the targets in our program.
+
+One number among many inputs is easily ignored by a network. So the level is first turned into 64 numbers, $\cos(\pi i \tau)$ for $i = 0, \dots, 63$, a layer makes features of them, and these are multiplied with the features of the state.
+
+```{.python filename="chapters/18-distributions/scratch.py"}
+        level = self.level(torch.cos(levels[..., None] * self.waves))
+        return self.head(self.state(state)[:, None] * level)
+```
+
+The loss is that of @eq-distributions-pull. A risk can now be asked for directly. For the worst tenth of the runs, draw the levels between 0 and 0.1 [@dabney2018implicit, p. 6].
+
+## What the writing costs {#sec-distributions-cost}
+
+Before any learning, how good can the two forms be? We repeat the exact sweeps, but after every sweep each distribution is written in one of the two forms, with 51 atoms for example. The error comes back in each sweep, shrunk by $\gamma$, as the noise in [chapter 16](../16-double/index.qmd) did.
+
+![The price of the two ways to write a distribution, without any learning. Left, the distance to the exact distribution, right, the error of the average. Means over the eight rooms.](figures/costs.svg){#fig-distributions-costs}
+
+With 51 atoms the distance is 0.14, with 32 quantiles 0.23. The bins keep the average exactly, for the reason given above, and blur the distribution a little with every step. The quantiles shift the average, by 0.17 with 32 of them. A rare loss that lies between two levels is not seen at all. With 21 numbers per action both distances are above 0.28. A learner without any other mistake arrives at these numbers.
+
+## Learned against exact {#sec-distributions-learned}
+
+Now the networks. We record 200 000 steps in the flat, with random rooms and random actions, and all learners get the same recording. Ten recordings are made in this way. Each learner makes 4000 updates, copies its network after every 100, and uses the best of three step sizes, which we had chosen before with two other recordings. We compare the distribution that a network gives for the best action of a room with the exact one.
+
+{{< video media/learning.mp4 title="Two networks learn the distribution of the return from room A. Bars and points are the networks, the black lines are exact." >}}
+
+![Distance to the exact distribution and error of the average during training, means over the eight rooms and ten recordings. The bands are one standard error wide on each side. The dashed lines on the left are the prices from @fig-distributions-costs.](figures/learned.svg){#fig-distributions-learned}
+
+::: {.cb-rows}
+| learner | distance to the exact distribution | the same without learning | error of the average |
+|---|---|---|---|
+| 51 bins | 0.24 ± 0.03 | 0.14 | 0.11 ± 0.03 |
+| 32 quantiles | 0.26 ± 0.01 | 0.23 | 0.13 ± 0.02 |
+| implicit | 0.45 ± 0.01 | | 0.10 ± 0.01 |
+| averages only | | | 0.08 ± 0.02 |
+:::
+
+The numbers behind ± are standard errors over the ten recordings. All learners found the best action in all rooms, except the bins, which missed it once in 80 cases.
+
+The distances were still falling a little at the end. Bins and quantiles come out equally close. We had expected the bins to be closer, and wrote down that ten recordings might not show it. They do not. One of the ten runs with bins ended at 0.45, and this run alone decides the order of the two means. The network with the level as an input is clearly further away. Its two draws of levels make the target noisier, and it has no fixed marks to learn by heart. We did not test which of the two matters.
+
+Part of every distance has nothing to do with the network. The recording has its own luck, and even a perfect learner would copy it.
+
+## A mark that runs away {#sec-distributions-runaway}
+
+In the last section $\gamma$ was 0.9. With $\gamma = 1$ the quantiles failed in our first trials, and we wanted to know why. The recordings are the same and the rewards are the same. In the exact distributions, the lowest of the 32 marks lies at −15 or higher in every room and for every action. Here is what the learners gave.
+
+![The lowest mark of all rooms and actions with $\gamma = 1$, five recordings. The network of the last section, a table with 32 separate numbers for every room and action, and eight networks, one for each room.](figures/runaway.svg){#fig-distributions-runaway}
+
+After 4000 updates the lowest mark of the network was between −20 and −41, below any place where it could be right. We had predicted less than −20 in all five runs, and one ended just above, at −19.98. The curves become flat at the end because the step size falls almost to zero there. The table waited at −10. With five times as many updates it went on to −14 and stayed there, in three of three runs. So the loss is not to blame, and neither are the recordings.
+
+The network differs from the table in one way that matters here. All rooms share its weights, and when one mark goes down, the same marks of the other rooms go down with it. Follow the lowest mark $L$ on the assumption that it moves in all rooms together. It stands for the level $1/(2N)$, so it rests where half a target out of $N$ lies below it. Now look at a move that does not end the run. Its targets are $-1 + \gamma\theta'_j$ for the $N$ marks of the next room, and the lowest of them is $-1 + \gamma L$. This is one target out of $N$, twice as much as the level allows below the mark. If it lies lower than $L$, the mark is pulled down. In the next room it goes down as well, so the target is lower again. This stops only where $-1 + \gamma L$ is no longer below $L$, that is at
+
+$$
+L = -\frac{1}{1 - \gamma} .
+$$
+
+For $\gamma = 0.9$ this is −10, which is also the lowest total that is possible. For $\gamma = 1$ there is no such place, and the mark falls for ever. In a table the lowest mark of a room is tied to the marks of the rooms behind it and in the end to a real fall. With shared weights it hangs on itself. The tug-of-war in [chapter 15](../15-dqn/index.qmd#sec-dqn-clip) was of the same kind. Errors that were cut off let the values climb without a limit, and there too the force did not depend on the distance.
+
+An explanation has to predict something new. If sharing is the cause, eight small networks, one for each room, must not show the fall. We trained them on the same five recordings. Their lowest marks stopped at −14 or −15, in five of five runs.
+
+One of our own tests went against us at first. We gave the table a single number per mark that is shared by all rooms, and expected it to fall like the network. It went down faster than the plain table for a while and then stopped at −14 or −15. The other numbers of the table can make up for the shared one, and with enough updates they do. So a little sharing is not enough.
+
+The averages hide the fall. A mark at −40 in place of −15 changes the average of 32 marks by 0.8, and the chosen action often stays the same. If you look only at the score of the robot, you will not notice it. If you then ask for the worst runs, you get a wrong answer. We found no word about this in the papers of this chapter. On Atari $\gamma$ is 0.99, and the resting place would be at a hundred times the reward of a step. Whether marks travel towards it there we do not know.
+
+## Does it play better? {#sec-distributions-better}
+
+The robot still chooses the action with the highest average. Why should it help to learn more than that?
+
+In a table it does not. We let a table of bins and a table of averages learn from the same 20 000 steps, with the same step size. The averages of the first table were equal to the entries of the second at every step, up to rounding errors of the computer. This can be seen without running it. Mixing the old probabilities with the target in the proportions $1 - \alpha$ and $\alpha$ mixes their averages in the same proportions, and the way back onto the grid keeps the average. The argument is due to Lyle and co-authors, who prove it for tables and for some linear learners [@lyle2019comparative, pp. 1, 4].
+
+With networks it is different, because the loss is different. On Atari the reported gains were large. The median score over 57 games, in percent of a human tester, was 79 for DQN, 178 for C51 [@bellemare2017distributional, p. 8] and 211 for QR-DQN [@dabney2018distributional, p. 7], each time the best score during training. IQN had 218, against 193 for QR-DQN in the same table [@dabney2018implicit, p. 7]. The same method, QR-DQN, has two different medians here, so differences of this size between papers say little. The mean of C51 was first printed as 1010 % and later corrected to 701 %, because of a single game whose runs had not been stopped after 30 minutes [@bellemare2017distributional, p. 9].
+
+Why the networks gain is not settled. The authors of C51 give several possible reasons, among them that the many probabilities are a richer lesson for the network than one number, and that the cross-entropy is an easy loss to minimise [@bellemare2017distributional, p. 8]. Lyle and co-authors conclude from their experiments that the gain comes from the interplay with the network, since without one they find none [@lyle2019comparative, p. 5].
+
+In our flat there is no gain either. After the same training the averages of the plain network were off by 0.08, those of the three others by 0.10 to 0.13. This is a small world with a known best policy, and all four learners get it right, so it cannot show what a richer lesson is worth in a large one. We did not repeat the comparison on the pole of chapter 15. There the results of ten runs differ so much that only gains of about 75 moves would be visible.
+
+## Choosing by the worst runs {#sec-distributions-risk}
+
+With a distribution the robot can choose by other rules than the average. A common one looks at the worst tenth of the runs and takes their average. This is the conditional value at risk, or CVaR, which [chapter 68](../68-safety/index.qmd#sec-safety-tail) treats in detail. For the two routes from C it is 1.77 for the socket and −11.66 for the charger. The worst tenth on the way to the charger are nearly all falls. A careful robot goes to the socket and gives up 0.02 on average.
+
+With quantiles this is a line of code, the average of the lowest marks. But the lowest marks are the ones that are learned worst, as the last sections showed, and rare losses are what they are about.
+
+There is a second difficulty. Choosing in every room the action whose worst tenth is best does not give the plan whose worst tenth is best. Whether a run belongs to the worst tenth depends on what it has lost so far, and the room does not show it. Chapter 68 has the example and the remedy.
+
+On Atari, two careful rules were better than the average on two of six games, and one of them was worse on two others. The authors leave open why [@dabney2018implicit, pp. 6-7].
+
+## What you have now {#sec-distributions-end}
+
+The Bellman equation holds for the whole return. Its distribution can be computed exactly in a small world, and learned with a network in two forms, a histogram with fixed places or a list of places with fixed shares. The first needs limits and a way back onto the grid, the second needs only a loss with two different forces. Compare what you learn with an exact answer at least once, because the averages can be right while the rest is wrong.
+
+[Chapter 19](../19-rainbow/index.qmd) puts C51 together with the parts of the chapters before it, and lets the result look at pictures.
+
+## Exercises
+
+1. A room pays 0 and leads with equal chances to an end that pays 2 or to one that pays 6. Another room pays 0 and leads to an end that pays 4. Compute the distance of the two distributions. What is it if the second end pays 5?
+2. The atoms are −10, 0 and 10, a step pays −3 and ends the run. Which probabilities should the network learn? What does the printed algorithm give for a step that pays 0 and ends the run?
+3. Fill in the three functions in `exercise.py` and run it
+4. A total $x$ lies between two atoms with the distance $w$. Show that sharing it adds the variance $(x - l)(u - x)$, and that this is at most $w^2/4$. What does this say about the blur in @fig-distributions-costs?
+5. How many quantiles does one need at least so that a loss in 1 % of the runs is seen by the lowest one?
+6. In the part with ten runs, the levels 0.05 to 0.95 were used. What happens at the level 0.2, and why?
+7. Someone trains C51 on a game whose returns reach 60, with atoms from −10 to 10. Which values does the network give, and which actions can it no longer tell apart?
+8. Research question. In @sec-distributions-runaway the sharing of weights lets the lowest mark run away. Does a smaller share of common weights, or a wider network, slow it down? Write down first what the argument lets you expect, and measure the lowest mark after a fixed number of updates
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Half of the probability moves from 2 to 4 and half from 6 to 4, so the distance is 2. If the second end pays 5, the ways are 3 and 1, and the distance is again 2
+2. The total −3 lies three tenths of the way from 0 to −10, so −10 gets 0.3 and 0 gets 0.7. A total of 0 falls on an atom. The printed algorithm gives it nothing, all probabilities are 0
+3. One way to write them is
+
+```{.python filename="chapters/18-distributions/solutions.py"}
+def back_onto_grid(place, atoms):
+    width = atoms[1] - atoms[0]
+    place = min(max(place, atoms[0]), atoms[-1])
+    return [max(0, 1 - abs(place - atom) / width) for atom in atoms]
+
+
+def level_step(mark, total, level, alpha):
+    if total == mark:
+        return mark
+    return mark + alpha * (level if total > mark else level - 1)
+
+
+def worst_average(totals, share):
+    worst = sorted(totals)[:round(share * len(totals))]
+    return sum(worst) / len(worst)
+```
+
+4. The variance of the two shares is $\frac{u - x}{w}(x - l)^2 + \frac{x - l}{w}(u - x)^2 = (x - l)(u - x)\,\frac{(x - l) + (u - x)}{w} = (x - l)(u - x)$. It is largest in the middle, $w/2 \cdot w/2$. With twice as many atoms the added variance is about four times smaller, and the averages are never touched
+5. The lowest level is $1/(2N)$, and it has to be at most 0.01. So $N \ge 50$
+6. With two of ten runs below, the pulls are $0.2 \cdot 8 = 1.6$ and $0.8 \cdot 2 = 1.6$. They cancel everywhere between the second and the third run, so the mark stops as soon as it comes into this gap
+7. Every total above 10 is moved to the atom 10. All actions whose returns are always above 10 look the same, with the value 10. The network cannot say which of them is better
+8. There is no solution here. In a table and with one network per room there was no runaway. With one shared number per mark it stopped as well
+:::

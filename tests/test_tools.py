@@ -87,4 +87,4 @@ def test_reference_pages_agree_with_the_chapters():
         guesses += len(guess)
     listed = re.findall(r"^\| \[(\d\d)\]", pages["run.qmd"].split("{#sec-failed")[1], re.M)
     assert sorted(listed) == sorted(failed)
-    assert f"Of {guesses} predictions {len(failed)} were wrong" in pages["index.qmd"] and f"of {guesses} were wrong" in pages["run.qmd"]
+    assert all(f"Of {guesses} predictions {len(failed)} were wrong" in pages[p] for p in ("index.qmd", "run.qmd"))

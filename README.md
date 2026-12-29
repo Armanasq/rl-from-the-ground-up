@@ -3,7 +3,7 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-The course is in preparation. Parts I and II, chapters 00 to 13, are written.
+The course is in preparation. Parts I to III, chapters 00 to 19, are written.
 
 ## Who it is for
 
@@ -17,8 +17,7 @@ are taught when they are first used.
 | 00 | sequential decisions and the agent-environment loop | written |
 | 01–07 | probability, gradient descent and matrices, bandits, Markov chains, decision processes, values, dynamic programming | written |
 | 08–13 | Monte Carlo, temporal differences, Sarsa, Q-learning, eligibility traces, linear function approximation | written |
-
-Release v0.1 is chapters 00 to 13. Nothing after it is committed.
+| 14–19 | neural networks and PyTorch, DQN, Double and dueling DQN, prioritised replay, distributional RL, Rainbow | written |
 
 ## Read and run
 
@@ -42,6 +41,7 @@ uv run python chapters/00-the-problem/scratch.py      # the examples of the chap
 uv run python chapters/00-the-problem/validate.py     # its checks and experiments, under a minute
 uv run python chapters/00-the-problem/exercise.py     # your solutions to Exercise 4
 uv run pytest
+uv run --extra deep python chapters/14-networks/scratch.py   # from chapter 14 on, with PyTorch and Gymnasium
 ```
 
 [run.qmd](run.qmd) lists what each chapter's checks give and how long they take, and the predictions that failed.

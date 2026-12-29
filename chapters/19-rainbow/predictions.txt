@@ -1,0 +1,29 @@
+Written 2026-12-29 03:20. Written before the full run, after a pilot with other random numbers (5 networks per learner, plain and all six parts only).
+
+Pilot, mean share of the balls caught over the 12 tests during training, and its standard deviation between networks:
+  step size   plain            all six
+  0.0005      slower than 0.001 in both learners (8 tests during 4000 updates)
+  0.001       slower than 0.002 in both learners (8 tests during 4000 updates)
+  0.002       0.680 (0.027)    0.642 (0.024)
+  0.004       0.407 (0.304)    0.670 (0.042)
+  0.008       0.210 (0.165)    0.638 (0.028)
+Choice: 0.002 for all learners, the best mean of the two learners together. Two of five plain networks learned nothing at 0.004.
+In the last test all learners of the pilot were between 0.82 and 0.84 at 0.002 (deviation 0.007 to 0.009). The best possible share is 0.847.
+
+What ten networks per learner can show. With a deviation of 0.025 the standard error of a difference is 0.025 * sqrt(2/10) = 0.011.
+Six parts are six questions, so an effect counts only if it is larger than 3 standard errors. It is then found in 8 of 10 studies
+if its true size is (3 + 0.84) * 0.011 = 0.043, which is 7 % of the score during training. In the last test (deviation 0.008) the
+size is 0.014, but only 0.02 is left between the learners and the best possible share. So the study can show which part changes the
+speed of learning by 0.043 or more. It cannot rank smaller effects, and it says nothing about the final score.
+
+Measure: mean of the 12 tests during training. Smallest visible effect 0.043.
+
+P1  Without steps the learner is worse by 0.043 or more (one of the two most important parts on Atari).
+P2  Without priority the learner is worse by 0.043 or more (the other one).
+P3  The plain learner is not worse than the learner with all six parts (the pilot says 0.04 better, so this is nearly known).
+P4  In the last test every learner with two pictures has a mean above 0.80, and no removal changes the mean by more than 0.02.
+P5  With one picture the last test is lower than that of the plain learner by 0.10 or more.
+
+Added 2026-12-29 after the results of P1 to P5 were known. Without priority the learner with the other five parts lost 0.116, but the plain
+learner has no priority either and was the fastest of all with two pictures except one. So the need for priority must come from the other parts.
+P6  Priority added to the plain learner changes the mean during training by less than 0.043.
