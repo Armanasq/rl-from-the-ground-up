@@ -23,8 +23,9 @@ jobs:
         run: |
           for script in chapters/{0,10-,11-,12-,13-}*/validate.py; do
             echo "== $script"
-            uv run --no-sync python "$script"
+            uv run --no-sync python "$script" || failed="$failed $script"
           done
+          test -z "$failed" || { echo "failed:$failed"; exit 1; }
 
   deep:                                          # chapters 14 to 70 need PyTorch. Their full runs take hours, so this is the short form
     runs-on: ubuntu-24.04
@@ -43,5 +44,6 @@ jobs:
           for script in chapters/${{ matrix.tens }}[0-9]-*/validate.py; do
             case "$script" in chapters/1[0-3]-*) continue;; esac
             echo "== $script"
-            uv run --no-sync python "$script" --smoke
+            uv run --no-sync python "$script" --smoke || failed="$failed $script"
           done
+          test -z "$failed" || { echo "failed:$failed"; exit 1; }

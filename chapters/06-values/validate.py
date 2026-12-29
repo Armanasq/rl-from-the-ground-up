@@ -151,10 +151,10 @@ low = {k: s.values(env, THEIRS[k], 0.6) for k in ("west", "socket")}
 P = np.array([[sum(MINE["random"][r] @ (CHANCE * (np.array(list(NEXT[r])) == n))) for n in ROOMS] for r in ROOMS])
 length = np.linalg.solve(np.eye(8) - P, np.ones(8))[0]
 sd = np.std([s.returns(s.episode(env, s.RANDOM), 1)[0] for _ in range(RUNS)])
-want = {"prices": [4.12, -0.2, -24.62, 2.22], "flip A": 0.79, "flip C": 0.87, "routes cross": 0.74, "q in E": [2.49, 6.21, 5.37, -6.79], "random q in H": [-9.41, -6.91, -16.34, 6.16], "random H": -6.62,
+want = {"prices": [4.12, -0.2, -24.62, 2.22], "flip A": 0.79, "flip C": 0.87, "routes cross": 0.74, "q in E": [2.49, 6.21, 5.37, -6.79], "random q in H": [-9.41, -6.91, -16.34, 6.16], "random H": -6.625,
         "0.9 to 100": 66, "0.99 to 0.1": 917, "random moves": 27.5, "A at 0.6": [-1.52, -1.12], "D at 0.6": [-0.78, -1.75], "0.9^4": 0.656}
 real = {"prices": [round(exact[k]["A"], 2) for k in ("west", "socket", "random", "tipsy")], "flip A": round(flips["best action in A"], 2), "flip C": round(flips["best action in C"], 2),
-        "routes cross": round(flips["west over socket"], 2), "q in E": [round(q[a], 2) for a in ACTIONS], "random q in H": [round(qr[a], 2) for a in ACTIONS], "random H": round(exact["random"]["H"], 2),
+        "routes cross": round(flips["west over socket"], 2), "q in E": [round(q[a], 2) for a in ACTIONS], "random q in H": [round(qr[a], 2) for a in ACTIONS], "random H": round(exact["random"]["H"], 3),
         "0.9 to 100": moves(0.9), "0.99 to 0.1": moves(0.99), "random moves": round(length, 1), "A at 0.6": [round(low[k]["A"], 2) for k in low], "D at 0.6": [round(low[k]["D"], 2) for k in low], "0.9^4": round(0.9 ** 4, 3)}
 off = {k: (real[k], want[k]) for k in want if not np.allclose(real[k], want[k], atol=1e-9)}
 check("correctness", "text", not off, str(off or f"{len(want)} entries agree"))

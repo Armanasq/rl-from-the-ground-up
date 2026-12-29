@@ -3,7 +3,8 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-All ten parts, chapters 00 to 70, are written.
+Read it at [armanasq.github.io/rl-from-the-ground-up](https://armanasq.github.io/rl-from-the-ground-up/). All ten parts,
+chapters 00 to 70, are written.
 
 ## Who it is for
 
@@ -35,8 +36,8 @@ folder
 quarto preview
 ```
 
-builds the pages, opens them in a browser and rebuilds a page when its file is saved. Stop it with Ctrl-C. The formulas and
-the interactive figures load their libraries from the web, so the first visit needs a connection. `quarto render` writes
+builds the pages, opens them in a browser and rebuilds a page when its file is saved. Stop it with Ctrl-C. The pages need
+no connection: formulas and interactive figures are served with the book. `quarto render` writes
 the same pages to `_book/` without opening them. Opened as a file, a page shows its text but not its interactive figures,
 because browsers block them there.
 

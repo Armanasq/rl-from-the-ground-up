@@ -47,7 +47,7 @@ $$ {#eq-bellman}
 This is the **Bellman equation** of $v_\pi$ [@sutton2018reinforcement, p. 59]. The inner sum is $q_\pi(s, a)$, one number per action, and the outer sum averages them. For the robot with the die in room H, the four numbers for up, down, left and right are −9.41, −6.91, −16.34 and 6.16, and
 
 $$
-v_\pi(\text{H}) = \tfrac14\,(-9.41 - 6.91 - 16.34 + 6.16) = -6.62 .
+v_\pi(\text{H}) = \tfrac14\,(-9.41 - 6.91 - 16.34 + 6.16) = -6.625 .
 $$
 
 The value of a state must agree with the values of its neighbours. You have solved it several times, for the
@@ -170,7 +170,7 @@ The error is a thousand times the tolerance in the last row, and the bound is al
 
 There is a second way, and it is closer to how people work. Take a policy, find out how good it is, and repair it where you can.
 
-The first half is called **policy evaluation**. Sweep as before, but with the average over the policy from @eq-bellman in place of the maximum. For the robot with the die it gives the table of [chapter 06](../06-values/index.qmd), with −6.62 in H. The second half you have seen in the inspector there. In H the action
+The first half is called **policy evaluation**. Sweep as before, but with the average over the policy from @eq-bellman in place of the maximum. For the robot with the die it gives the table of [chapter 06](../06-values/index.qmd), with −6.625 in H. The second half you have seen in the inspector there. In H the action
 right is worth 6.16. Replace the die by the best action according to $q_\pi$, in every room at once.
 
 ```{.python filename="chapters/07-solving/scratch.py"}

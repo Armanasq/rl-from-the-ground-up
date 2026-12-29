@@ -224,10 +224,10 @@ results["orders"] = counts
 total = sum(n for *_, n in pi)
 qh = s.action_values(env, history[0][1], "H", 1)
 qe = s.action_values(env, V1, "E", 1)
-want = {"q in H": [-9.41, -6.91, -16.34, 6.16, -6.62], "q in E": [2.49, 6.21, 5.37, -6.79], "orders": [26, 21, 17], "rounds": [names(p) for p, *_ in history[1:]], "second v": [1.17, 4.12], "arrows after": [5, 3.95], "E by hand": 6.21, "patrol sweeps": [61, 645, 6478], "patrol error": [0.0088, 0.0984, 0.9984],
+want = {"q in H": [-9.41, -6.91, -16.34, 6.16, -6.625], "q in E": [2.49, 6.21, 5.37, -6.79], "orders": [26, 21, 17], "rounds": [names(p) for p, *_ in history[1:]], "second v": [1.17, 4.12], "arrows after": [5, 3.95], "E by hand": 6.21, "patrol sweeps": [61, 645, 6478], "patrol error": [0.0088, 0.0984, 0.9984],
         "patrol A": [2.6, 61.2, 648.6], "floor": [99, 73, 9, 7847, 7231], "stairs": [46, 0], "states": 8 * 2 ** 8, "sweep 1": [7.8, 2.2], "sweep 2": 5.04}
 one, two = update(np.zeros(8), 1), update(update(np.zeros(8), 1), 1)
-real = {"q in H": [round(qh[a], 2) for a in ACTIONS] + [round(history[0][1]["H"], 2)], "q in E": [round(qe[a], 2) for a in ACTIONS], "orders": list(counts.values()), "rounds": ["rrrddrrr", "drdddrrr"], "second v": [round(history[1][1]["A"], 2), round(history[2][1]["A"], 2)], "arrows after": [next(i for i, x in enumerate(right, 1) if x[0] == 8), next(x[1] for x in right if x[0] == 8)],
+real = {"q in H": [round(qh[a], 2) for a in ACTIONS] + [round(history[0][1]["H"], 3)], "q in E": [round(qe[a], 2) for a in ACTIONS], "orders": list(counts.values()), "rounds": ["rrrddrrr", "drdddrrr"], "second v": [round(history[1][1]["A"], 2), round(history[2][1]["A"], 2)], "arrows after": [next(i for i, x in enumerate(right, 1) if x[0] == 8), next(x[1] for x in right if x[0] == 8)],
         "E by hand": round(0.8 * (-1 + 9.36) + 0.1 * (-1 + 6.21) - 1, 2), "patrol sweeps": [x["sweeps"] for x in stops], "patrol error": [round(x["error"], 4) for x in stops], "patrol A": [round(x["value"], 1) for x in stops],
         "floor": [len(floor.rooms), vi, len(pi) - 1, total, pi[0][2]], "stairs": [to["x"], dearer[-30]], "states": 2048, "sweep 1": [round(one[7], 2), round(one[2], 2)], "sweep 2": round(two[6], 2)}
 want["film"], now, counting = [84, 8, 0], dict.fromkeys(floor.rooms, 0.0), []
