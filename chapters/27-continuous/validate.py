@@ -304,7 +304,7 @@ def main():
     scores = {kind: np.array([out[job][1] for job in jobs if job[0] == kind]) for kind in VARIANTS}
     describe = {kind: [float(x.mean()), float(x.std(ddof=1) / len(x) ** 0.5)] for kind, x in scores.items()}
     difference = {kind: [float(scores["clip"].mean() - scores[kind].mean()), float((scores["clip"].var(ddof=1) / len(scores["clip"]) + scores[kind].var(ddof=1) / len(scores[kind])) ** 0.5)] for kind in VARIANTS[1:]}
-    planned, weak, idle = drivers(rng)
+    planned, weak, idle = drivers()
     print("      returns without noise", {k: np.round(v, 1).tolist() for k, v in describe.items()}, "planned", round(planned, 1), "planned with half the torque", round(weak, 1), "random", round(idle, 1))
     print("      right minus the others", {k: np.round(v, 1).tolist() for k, v in difference.items()})
     results.update(paths=paths.tolist(), scores={k: v.tolist() for k, v in scores.items()}, describe=describe, difference=difference, planned=planned, weak=weak, random=idle, noise={str(k): v for k, v in noise.items()},
@@ -321,9 +321,9 @@ def main():
     save()
 
 
-def drivers(rng):
+def drivers():
     """The returns of two drivers that know the equations, from chapter 41, with torques up to 2 and up to 1, and of a random one."""
-    later, found = runpy.run_path(str(here / "../41-offline/scratch.py")), []
+    rng, later, found = np.random.default_rng(271), runpy.run_path(str(here / "../41-offline/scratch.py")), []
     for torques in (np.linspace(-2, 2, 5), np.linspace(-1, 1, 5)):
         table = later["plan"](30 if smoke else 300, tuple(torques))
         world, total = s.Pendulums(200, 1), 0
@@ -374,7 +374,7 @@ if __name__ == "__main__":
     if "--text" in sys.argv:                                          # compares the page with the stored results, without a new run
         results = json.loads((here / "results.json").read_text())
         results["checks"] = [c for c in results["checks"] if c["id"] != "27-text"]
-        results["planned"], results["weak"], results["random"] = drivers(np.random.default_rng(271))
+        results["planned"], results["weak"], results["random"] = drivers()
         if "--drift" in sys.argv:
             drift()
         text(results)

@@ -13,7 +13,7 @@ correctness  must pass; compared with answers that scratch.py did not produce
   luck       random numbers in the reward average 0 and do not touch the states
   solutions  the printed solutions pass exercise.py, whose expected numbers are typed by hand
   text       numbers typed in the text against the values here
-prediction   P1 to P8, word for word in predictions.txt, written before the runs. P8 is judged by --why, after the main run
+prediction   P1 to P8, word for word in predictions.txt, written before the runs. P8 has a run of its own at the end, which --why repeats alone
 tuning       three step sizes for every variant on seeds of their own, stored in data/tuning.json by --tune
 """
 import json
@@ -301,6 +301,7 @@ def main():
     if not smoke:
         np.savez_compressed(here / "data/figures.npz", **{f"{name} {what}": x.astype(np.float32) for name, reel in reels.items() for what, x in zip(("when", "promise", "truth", "own", "push"), reel)})
         predictions(results)
+        eighth()
         text(results)
     save()
 
@@ -340,6 +341,13 @@ def save():
     raise SystemExit(any(not c["pass"] for c in results["checks"] if c["kind"] == "correctness"))
 
 
+def eighth():
+    """P8, the only prediction that needs a run of its own."""
+    results["why"] = why()
+    extra = {name: 4 * (np.array(rows)[:, 1] - np.array(rows)[:, 0]) for name, rows in results["why"].items()}
+    check("prediction", "P8", all(0.7 < x.mean() < 1.7 for x in extra.values()), "; ".join(show(name, x) for name, x in extra.items()))
+
+
 def text(r):
     """The numbers typed in the text, against the ones computed here."""
     page, minus, last = (here / "index.qmd").read_text(), lambda x: x.replace("-", "−"), r["last"]
@@ -372,9 +380,7 @@ if __name__ == "__main__":
         results = json.loads((here / "results.json").read_text())
         results["checks"] = [c for c in results["checks"] if c["id"] not in ("29-text", *(["29-P8"] if "--why" in sys.argv else []))]
         if "--why" in sys.argv:
-            results["why"] = why()
-            extra = {name: 4 * (np.array(rows)[:, 1] - np.array(rows)[:, 0]) for name, rows in results["why"].items()}
-            check("prediction", "P8", all(0.7 < x.mean() < 1.7 for x in extra.values()), "; ".join(show(name, x) for name, x in extra.items()))
+            eighth()
         text(results)
         save()
     else:

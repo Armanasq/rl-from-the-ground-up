@@ -221,6 +221,8 @@ So the same part is worth 0.116 if we remove it from six, and 0.041 if we add it
 
 This last comparison was not planned, and we looked at it because it was large. It would have to be repeated with new random numbers before anyone relies on it. Which of the five is to blame we do not know. Finding out takes a study of pairs, and exercise 8 asks for its design.
 
+Later we ran the whole program again with the same seeds. A graphics card does not repeat a training exactly ([chapter 54](../54-hacking/index.qmd#sec-hacking-twice) explains why), so the trainings came out differently, although they began with the same weights. Without Priority learning was slower by 0.125 ± 0.010. Priority alone was 0.064 ± 0.009 above all six parts. Without Steps the learner was again not slower but faster, by 0.024 ± 0.011. The slowest network without Bins was the same one as before, but this time it caught 76 % at the end instead of 55 %. The mean without Bins became 0.815, so our prediction that all learners end above 0.80 failed by 0.002 in the first run and came true in the second. Networks with the same start tend to do alike in both runs, so this is weaker evidence than a repetition with new random numbers.
+
 ## What Atari says {#sec-rainbow-atari}
 
 On 57 Atari games Rainbow reached a median of 223 % of the human score with the best network of each run, where DQN had 79 % [@hessel2018rainbow, p. 5]. After 7 million frames it was as good as DQN after 200 million. When the parts were removed one at a time, priority and steps were missed most. Without either of them the scores were lower in 53 of 57 games. Bins came next. Noisy layers helped in some games and did harm in others, and without Dueling or Double the median changed little [@hessel2018rainbow, p. 6].

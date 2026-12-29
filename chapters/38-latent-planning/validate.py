@@ -529,7 +529,7 @@ def wanted(r):
 def finish():
     """Compare the text with the results, store everything, and leave with 1 if a check of correctness failed."""
     text = (here / "index.qmd").read_text().replace("&nbsp;", " ")
-    want = wanted(results)
+    want = wanted(json.loads(json.dumps(results)))        # as read from the file, where the keys are text
     lost = [f"{k}: {v}" for k, v in want.items() if v.replace("&nbsp;", " ") not in text]
     results["checks"] = [c for c in results["checks"] if c["id"] != "38-text"]
     check("correctness", "text", not lost, f"{len(want)} passages, not in the text: {lost}")

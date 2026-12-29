@@ -271,7 +271,7 @@ A network could do one thing that a table cannot. It might notice a rule, such a
 
 In @fig-sequences-asked no curve rises above the best run of its log. After the peak they all fall. Asked for 32 points, the networks from the random logs get 11.5. No training run had such a wish, and nobody has told the network what to do with it. So a wish has to be chosen with care, near the best that the log has seen.
 
-More data did not repair the second column at first. With 4000 random runs the best total of 17 is almost always in the log, and we had predicted that the network asked for 17 would get more than 16 points. It got 14.3. Only 4 runs in 4000 end with 17, and the training counts each run the same. After four times as many training steps the networks got 15.1 ± 0.5. So a part of the gap was training that ended too early.
+More data did not repair the second column at first. With 4000 random runs the best total of 17 is almost always in the log, and we had predicted that the network asked for 17 would get more than 16 points. It got 14.3. Only 4 runs in 4000 end with 17, and the training counts each run the same. After four times as many training steps the networks got 15.1 ± 0.5. So a part of the gap was training that ended too early. We ran the whole program a second time with the same seeds, and it was 14.8 ± 0.4.
 
 ### Does it help to look back {#sec-sequences-back}
 
@@ -300,7 +300,9 @@ With good runs in the log the network drives like the expert. In the mixed log h
 
 The random log shows the other side. Q-learning made an expert from it, and the network is no better than a random driver. No run in this log comes near −146. The good pieces are there, spread over many runs, and only planning puts them together.
 
-The wish is not a dial with exact marks. From the mixed log, the wish of −600 stands for a score of 58, and the networks got 73. This is not for lack of examples. Such a log has 12 to 18 runs with a total between −700 and −500, all from the medium driver. We do not know the reason.
+The wish is not a dial with exact marks. From the mixed log, the wish of −600 stands for a score of 58, and the networks got 73. This is not for lack of examples. Such a log has 12 to 18 runs with a total between −700 and −500, all from the medium driver. We do not know the reason. In the second run it was 74.
+
+The second run changed one row of the table by one point in three places. The network that looks back 8 steps scored 4, 70, 100 and 96. The networks at the sign took the right door in 96 % of the new runs, again with 18 of 20 above 95 %. No prediction changed its result.
 
 ## When to ask for a return {#sec-sequences-when}
 

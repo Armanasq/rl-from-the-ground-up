@@ -26,9 +26,11 @@ FAIL  prediction  P3: charger 0.338 against 0.501, earned -1.58 against 1.68
 A line with `FAIL  prediction` is a wrong guess of the author and belongs there. A line with `FAIL  correctness` means that
 something is broken.
 
-There is one exception. A graphics card does not repeat a training exactly, so your numbers will differ a little from those of
-the chapters that use one. The check called `text` compares them with the page. In our own second runs of chapters 51 to 54
-it failed, and these pages show what was different.
+There are two exceptions. A graphics card does not repeat a training exactly, so your numbers will differ a little from those of
+the chapters that use one. The check called `text` compares them with the page. In our own second runs of chapters 19, 44 and 51 to 54
+it failed, and these pages show what was different. It also fails in chapters 31, 38 and 59 on another or a busy computer, because
+there it compares computing times. In our second run the five tests of chapter 59 took 9.5 s instead of 5.5 s, and in all
+three chapters all numbers that are not times were the same.
 
 | File in the folder of a chapter | What it does |
 |:-----|:----------|
@@ -82,7 +84,7 @@ uv run --extra deep --with transformers python chapters/51-grpo/open_model.py
 | [26](chapters/26-ppo/index.qmd) | CartPole, 102 400 moves, 20 new seeds, each variant with its own step size: average return during the training 429 ± 2 with all details, 323 ± 9 without clipping. With the settings of CleanRL and ten seeds 500.0 ± 0.0 on CartPole and −85.0 ± 3.6 on Acrobot, published are 490.0 ± 6.1 and −86.4 ± 1.3 | 16&nbsp;of&nbsp;16 | 9&nbsp;of&nbsp;11 | 2 min, after 42 min for `runs.py` with a graphics card |
 | [27](chapters/27-continuous/index.qmd) | On a rail with the known best rule 0.5, PPO ends at 0.49. Pendulum: −153 when cut off, −158 when squashed, −298 if the action is not stretched to the range of the motor, −1176 with a wrong shape | 15&nbsp;of&nbsp;15 | 3&nbsp;of&nbsp;4 | 37 min on a busy machine |
 | [28](chapters/28-ddpg/index.qmd) | On the rail DDPG ends at 0.492 (best 0.5). Pendulum after 8000 moves: −153 ± 16, without slow copies −744 ± 101. Without copies the critic's slope keeps its sign for 100 moves in 0.62 of the states, with copies in 0.87 | 11&nbsp;of&nbsp;11 | 5&nbsp;of&nbsp;7 | 12 min on a busy machine |
-| [29](chapters/29-td3/index.qmd) | On a rail with exact values DDPG's critic is 0.84 ± 0.11 too high, 1.95 times what the actor loses (2 by hand). The lower of two critics lowers it by 0.57 ± 0.18, noise in the target by 6.24 ± 0.17. The loss of all five variants is the same within 0.16 | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;8 | about 26&nbsp;min with two processes, tuning and the run for P8 about 24&nbsp;min more |
+| [29](chapters/29-td3/index.qmd) | On a rail with exact values DDPG's critic is 0.84 ± 0.11 too high, 1.95 times what the actor loses (2 by hand). The lower of two critics lowers it by 0.57 ± 0.18, noise in the target by 6.24 ± 0.17. The loss of all five variants is the same within 0.16 | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;8 | 36&nbsp;min with two processes on a busy machine, without the tuning |
 | [30](chapters/30-sac/index.qmd) | Soft values of the flat solved exactly. The sampled learner comes within 0.026 of them. On the rail 18 of 20 learners find the best rule, spread and temperature. Pendulum, 6000 moves: −164 ± 1 with the automatic temperature, −142 ± 1 with a wrong sign in its loss | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;8 | 45 min of processor time, two processes |
 | [31](chapters/31-efficient/index.qmd) | Learning from a fixed memory ends at the best values of the recorded world (within 0.010). Pendulum, 1500 moves: 1, 4, 16 and 32 updates per move end at −1344, −287, −180 and −179, and three remedies gain nothing. With 6400 moves SAC reaches −169, TD3 −236 and PPO −1188. PPO with 192 000 moves reaches −181 in less processor time | 8&nbsp;of&nbsp;8 | 7&nbsp;of&nbsp;10 | 75 min of processor time, two processes, and 30 min with `--later` |
 | [32](chapters/32-dyna/index.qmd) | From the first goal to a short way, 1 to 100 remembered moves per real one need 910 to 14 real moves, but always 1400 to 1800 updates | 11&nbsp;of&nbsp;11 | 1&nbsp;of&nbsp;4 | 15 min |

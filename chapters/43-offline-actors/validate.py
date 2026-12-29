@@ -111,8 +111,9 @@ def page_check():
     if smoke:
         return
     text = " ".join((here / "index.qmd").read_text().split()) if (here / "index.qmd").exists() else ""
-    missing = [words for words in sentences(results) if words not in text]
-    check("correctness", "text", not missing, f"{len(sentences(results))} pieces of the text built from the results, not on the page: {missing}")
+    pieces = sentences(json.loads(json.dumps(results)))              # as read from the file, where pairs are lists
+    missing = [words for words in pieces if words not in text]
+    check("correctness", "text", not missing, f"{len(pieces)} pieces of the text built from the results, not on the page: {missing}")
 
 
 def sentences(r):
@@ -139,11 +140,13 @@ def sentences(r):
             out.append(truth.max() - truth[i])
         return np.mean(out)
     c, without = r["chosen"], r["without"]
-    assert max(lost(k) for k in np.arange(0.5, 10.5, 0.5)) < 0.005 and max(abs(off(log, c["IQL"])) for log in logs) < 7.5
-    assert min(v[0] for k, v in flat.items() if k.startswith("habit")) >= 0.655 and [c[m][1:3] for m in ("TD3+BC", "AWAC", "IQL")] == [[2.5, 0.7], [3, 0.7], [10, 0.5]]
-    assert without["expert"]["TD3+BC"][1] == 10 and without["medium"]["AWAC"][1] == 10 and max(mean(rows(log, c["IQL"])) - mean(rows(log, without[log]["IQL"])) for log in logs) < 3.5
-    assert sum(x["score"] > 99.5 for x in rows("random", c["TD3"])) == 9 and round(min(x["score"] for x in rows("random", c["TD3"]))) == -1 and c["TD3"][3] == 0.01 and c["copy"][3] == 0.0003
-    table = [f"| {log} | {whole(r['drivers'][log])} | " + " | ".join(f"{whole(mean(rows(log, c[m])))} ± {error(rows(log, c[m])):.0f}" for m in methods) + " |" for log in logs]
+    facts = [                                     # what the text says without a number
+        max(lost(k) for k in np.arange(0.5, 10.5, 0.5)) < 0.005 and max(abs(off(log, c["IQL"])) for log in logs) < 7.5,
+        min(v[0] for k, v in flat.items() if k.startswith("habit")) >= 0.655 and [c[m][1:3] for m in ("TD3+BC", "AWAC", "IQL")] == [[2.5, 0.7], [3, 0.7], [10, 0.5]],
+        without["expert"]["TD3+BC"][1] == 10 and without["medium"]["AWAC"][1] == 10 and max(mean(rows(log, c["IQL"])) - mean(rows(log, without[log]["IQL"])) for log in logs) < 3.5,
+        sum(x["score"] > 99.5 for x in rows("random", c["TD3"])) == 9 and round(min(x["score"] for x in rows("random", c["TD3"]))) == -1 and c["TD3"][3] == 0.01 and c["copy"][3] == 0.0003,
+    ]
+    table = [f"fact {i} of the text does not hold" for i, holds in enumerate(facts, 1) if not holds] + [f"| {log} | {whole(r['drivers'][log])} | " + " | ".join(f"{whole(mean(rows(log, c[m])))} ± {error(rows(log, c[m])):.0f}" for m in methods) + " |" for log in logs]
     short = [whole(mean(r["short"][log]["IQL"])) for log in logs]
     drivers = {k: v[0] for k, v in flat.items()}
     return table + [
