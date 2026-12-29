@@ -161,6 +161,7 @@ drawn = [s.question(t) + str(rng.choice(list(z), p=list(z.values()))) for t in t
 rows = s.encode(drawn).to(device)
 with torch.no_grad():
     each = -torch.cat([s.log_probs(writer, part).sum(1) for part in rows.split(2000)]).double().cpu().numpy()
+    torch.manual_seed(0)
     fresh = s.Writer()
     untrained = float(s.copy_loss(fresh, rows[:200].cpu()))
 now = pretrain.exact(writer, tests[3])
