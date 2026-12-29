@@ -1,0 +1,2529 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="A limit on falls, on the worst runs and on an unknown floor, each solved exactly, and what a learner does with a rule while it learns">
+
+<title>68 Rules that must hold – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/69-generalisation/index.html" rel="next">
+<link href="../../chapters/67-transfer/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/68-safety/index.html">Rules that must hold</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/68-safety/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-safety-price" id="toc-sec-safety-price" class="nav-link active" data-scroll-target="#sec-safety-price">Play first</a></li>
+  <li><a href="#sec-safety-rule" id="toc-sec-safety-rule" class="nav-link" data-scroll-target="#sec-safety-rule">A limit beside the reward</a></li>
+  <li><a href="#sec-safety-corners" id="toc-sec-safety-corners" class="nav-link" data-scroll-target="#sec-safety-corners">All plans on one plane</a></li>
+  <li><a href="#sec-safety-program" id="toc-sec-safety-program" class="nav-link" data-scroll-target="#sec-safety-program">The program behind it</a></li>
+  <li><a href="#sec-safety-learning" id="toc-sec-safety-learning" class="nav-link" data-scroll-target="#sec-safety-learning">Learning the price</a></li>
+  <li><a href="#sec-safety-cpo" id="toc-sec-safety-cpo" class="nav-link" data-scroll-target="#sec-safety-cpo">A step that looks first</a></li>
+  <li><a href="#sec-safety-experiment" id="toc-sec-safety-experiment" class="nav-link" data-scroll-target="#sec-safety-experiment">Forty learners with noise</a></li>
+  <li><a href="#sec-safety-tail" id="toc-sec-safety-tail" class="nav-link" data-scroll-target="#sec-safety-tail">The worst tenth of the runs</a></li>
+  <li><a href="#sec-safety-robust" id="toc-sec-safety-robust" class="nav-link" data-scroll-target="#sec-safety-robust">A floor that is not what you think</a></li>
+  <li><a href="#sec-safety-four" id="toc-sec-safety-four" class="nav-link" data-scroll-target="#sec-safety-four">Four plans</a></li>
+  <li><a href="#sec-safety-literature" id="toc-sec-safety-literature" class="nav-link" data-scroll-target="#sec-safety-literature">Where the methods come from</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part X, Directions</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/68-safety/index.html">Rules that must hold</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">68</span> <span id="sec-safety" class="quarto-section-identifier">Rules that must hold</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say why a charge in the reward and a limit on an event are different requests</li>
+<li>find the best policy under a limit, and name the room in which it has to toss a coin</li>
+<li>read the price of a rule, and learn it from runs</li>
+<li>take a policy step that looks at the limit before it is made</li>
+<li>tell apart a rule for the average, for the worst runs and for a world that is not known exactly</li>
+</ul>
+</div>
+</div>
+<p>This is an optional chapter. You need policies and visits from <a href="../../chapters/20-policies/index.html#sec-theorem">chapter 20</a>, planning from <a href="../../chapters/07-solving/index.html#sec-sweeps">chapter 07</a>, and the idea of a step with a limited change of behaviour from <a href="../../chapters/25-trust/index.html">chapter 25</a>.</p>
+<section id="sec-safety-price" class="level2">
+<h2 class="anchored" data-anchor-id="sec-safety-price">Play first</h2>
+<p>Today the robot starts in room B of the slippery flat. The rewards are the usual ones, −1 for a move, 3 for the socket, 10 for the charger and −10 for the stairs. The owner adds one sentence. Of 1000 robots, at most 50 may fall down the stairs.</p>
+<p>You can add an extra charge for a fall. A planner then finds the policy with the best average total, charge included, and 1000 robots follow it. The total that is shown leaves the extra charge out. Keep the rule and get the highest total.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb1" data-startfrom="27" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 26;"><span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> {priceGame<span class="op">,</span> learnerWalk<span class="op">,</span> fourPlans} <span class="im">from</span> <span class="st">"./safety.js"</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/safety.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="fu">priceGame</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>Without an extra charge the robot takes the short way through C and E, past the stairs, and 110 of 1000 fall. With a charge from 7 to 45 it goes around through A, D and F. Then 14 fall and the total drops from 3.46 to 2.79. From 46 on nobody falls. Nothing lies between 14 and 110, whatever the charge.</p>
+</section>
+<section id="sec-safety-rule" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-rule">A limit beside the reward</h2>
+<p>A reward is one number, so everything in it can be traded. If a fall costs 10, then 20 points of battery pay for two falls. The owner’s sentence does not offer such a trade. It is a limit on something that is counted separately.</p>
+<p>So we count two things in every run. One is the return, as before. The other is a second signal, the <strong>cost</strong>, which is 1 when the robot falls and 0 otherwise. For a policy <span class="math inline">\(\pi\)</span> let <span class="math inline">\(J(\pi)\)</span> be the average return from the start and <span class="math inline">\(C(\pi)\)</span> the average sum of the costs, here the chance of a fall. The task is</p>
+<p><span id="eq-safety-cmdp"><span class="math display">\[
+\max_\pi J(\pi) \quad \text{with} \quad C(\pi) \le d ,
+\tag{1}\]</span></span></p>
+<p>with <span class="math inline">\(d = 0.05\)</span>. A decision process with such limits is called a <strong>constrained Markov decision process</strong> <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 2]</a></span>. There may be several costs, each with its own limit.</p>
+<div class="no-row-height column-margin column-container"></div><p>The two signals go through the same equations. The code keeps them in one array with the reward first and the chance of a fall second, and solves for both at once.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="chapters/68-safety/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> scores(P, pays, policy):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""v and q for both scores, and the visits to every room."""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    chain <span class="op">=</span> np.einsum(<span class="st">"sa,san-&gt;sn"</span>, policy, P[:, :, :<span class="dv">8</span>])</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    ahead <span class="op">=</span> np.linalg.inv(np.eye(<span class="dv">8</span>) <span class="op">-</span> chain)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    v <span class="op">=</span> np.einsum(<span class="st">"sm,ma,kma-&gt;ks"</span>, ahead, policy, pays)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> pays <span class="op">+</span> np.einsum(<span class="st">"san,kn-&gt;ksa"</span>, P[:, :, :<span class="dv">8</span>], v)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> v, q, ahead[START]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="sec-safety-corners" class="level2">
+<h2 class="anchored" data-anchor-id="sec-safety-corners">All plans on one plane</h2>
+<p>The flat has 8 rooms and 4 moves, so there are <span class="math inline">\(4^8 = 65\,536\)</span> policies without a coin. For 40 824 of them every run ends. We solved each one and drew it as a point.</p>
+<div id="fig-safety-plane" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-safety-plane-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/plane.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: Every policy without a coin whose runs end, with its falls and its average total. Policies with a total below −3 are cut off. The shaded strip keeps the rule. The orange line joins the three plans that some charge can produce."><img src="figures/plane.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-safety-plane-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Every policy without a coin whose runs end, with its falls and its average total. Policies with a total below −3 are cut off. The shaded strip keeps the rule. The orange line joins the three plans that some charge can produce.
+</figcaption>
+</figure>
+</div>
+<p>A charge <span class="math inline">\(\lambda\)</span> per fall makes the planner look for the largest <span class="math inline">\(J - \lambda C\)</span>. All points with the same <span class="math inline">\(J - \lambda C\)</span> lie on a straight line that rises with slope <span class="math inline">\(\lambda\)</span>. The planner pushes this line upwards until it touches the last point of the cloud. It always ends at a corner. For a small charge that is the short way, from 6.95 on it is the long way, and from 45.3 on a plan that never falls. In E it pushes against the wall on its left, so that it can only slip up or down. That is why the game had only three answers.</p>
+<p>The best single plan that keeps the rule is the long way itself, with 2.79.</p>
+<p>But the planner may toss a coin. Before each run, let the robot take the short way with probability <span class="math inline">\(w\)</span> and the long way otherwise. Averages mix in proportion, so the falls are <span class="math inline">\(0.1096\,w + 0.0137\,(1 - w)\)</span>. This is 0.05 for <span class="math inline">\(w = 0.379\)</span>, and the total is</p>
+<p><span class="math display">\[
+0.379 \times 3.46 + 0.621 \times 2.79 = 3.05 .
+\]</span></p>
+<p>The mixture is a point on the orange line, where no plan without a coin lies. In <a href="../../chapters/06-values/index.html#sec-coin">chapter 06</a> we said that a robot that sees its full state never needs a coin. A limit is an exception.</p>
+</section>
+<section id="sec-safety-program" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-program">The program behind it</h2>
+<p>Is a coin before the run the best that can be done? Think of the visits. Let <span class="math inline">\(\eta(s, a)\)</span> be the expected number of times that a run is in room <span class="math inline">\(s\)</span> and takes move <span class="math inline">\(a\)</span>. Both scores are sums over the visits, <span class="math inline">\(J = \sum \eta(s, a)\, r(s, a)\)</span> and <span class="math inline">\(C = \sum \eta(s, a)\, c(s, a)\)</span>, where <span class="math inline">\(r\)</span> and <span class="math inline">\(c\)</span> are the average reward and the average cost of a move. In terms of <span class="math inline">\(\eta\)</span> nothing is curved. And which lists of visits are possible? Every room must be left as often as it is entered:</p>
+<p><span id="eq-safety-flow"><span class="math display">\[
+\sum_a \eta(s, a) = \mathbb 1\{s = \text{start}\} + \sum_{s', a'} \eta(s', a')\, p(s \mid s', a') .
+\tag{2}\]</span></span></p>
+<p>There is one such equation for each room <span class="math inline">\(s\)</span>, and no visit count is negative, <span class="math inline">\(\eta \ge 0\)</span>. For discounted visits the lists that satisfy such equations are exactly those that some policy produces <span class="citation" data-cites="agarwal2026reinforcement"><a href="../../references.html#ref-agarwal2026reinforcement" role="doc-biblioref">[3, p. 17]</a></span>. Here <span class="math inline">\(\gamma = 1\)</span>, and the same holds for policies whose runs end. The policy can be read off, since <span class="math inline">\(\pi(a \mid s) = \eta(s, a) / \sum_b \eta(s, b)\)</span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-agarwal2026reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">A. Agarwal, K. Brantley, N. Jiang, S. M. Kakade, and W. Sun, <span>‘Reinforcement learning: Theory and algorithms’</span>. Working draft of 27 June 2026, 2026.</div>
+</div></div><p>A linear goal with linear conditions is a <strong>linear program</strong>, and there is standard software for it. It is an old result that constrained processes with a known world can be solved this way <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 1]</a></span>. We gave the 32 unknowns to a solver as a check. It finds 3.046, as we did.</p>
+<p>The program also tells how many coins are needed. A solver of this kind ends in a corner of the allowed region. In a corner, at most as many of the unknowns are positive as there are conditions besides <span class="math inline">\(\eta \ge 0\)</span>. We have 8 rooms and 1 limit, so at most 9. Every visited room uses at least one. So at most one room can have two moves. With <span class="math inline">\(k\)</span> limits there are at most <span class="math inline">\(k\)</span> extra moves.</p>
+<p>Which room is it? Turn the mixture into a single policy by adding the visits of its two plans. The coin is in B. There the robot goes right with 0.376 and left otherwise, and everywhere else it has one fixed move.</p>
+<p>The two plans and their coin can be found without a general solver. Start with the plan for charge 0 and a plan for an enormous charge. Compute the charge at which the two are equally good, and ask the planner for the best plan at this charge. If it finds a better one, that plan replaces one of the two. If not, we are on the edge of the cloud and done.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="chapters/68-safety/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>        price <span class="op">=</span> (total_w <span class="op">-</span> total_t) <span class="op">/</span> (falls_w <span class="op">-</span> falls_t)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> plan(P, pays[<span class="dv">0</span>] <span class="op">-</span> price <span class="op">*</span> pays[<span class="dv">1</span>])</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>        total, falls <span class="op">=</span> both(P, pays, new)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> total <span class="op">-</span> price <span class="op">*</span> falls <span class="op">&lt;</span> total_w <span class="op">-</span> price <span class="op">*</span> falls_w <span class="op">+</span> <span class="fl">1e-9</span>:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>            share <span class="op">=</span> (limit <span class="op">-</span> falls_t) <span class="op">/</span> (falls_w <span class="op">-</span> falls_t)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> wild, tame, share, price</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> falls <span class="op">&gt;</span> limit:</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>            wild <span class="op">=</span> new</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">else</span>:</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            tame <span class="op">=</span> new</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The charge that comes out is 6.95. It is the slope of the orange line, and so it says what the rule costs. If the owner allows 51 falls in place of 50, the average total rises by 0.00695. This number is called the <strong>multiplier</strong> of the limit, or its price. A limit that does not bind has the price 0.</p>
+</section>
+<section id="sec-safety-learning" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-learning">Learning the price</h2>
+<p>Now the robot does not know the world. It has runs, and policy steps as in part IV. If someone told it the right price <span class="math inline">\(\lambda\)</span>, it could learn as usual with <span class="math inline">\(r - \lambda c\)</span> for the reward. Nobody does, but the price can be learned too. If too many robots fell in the last batch of runs, raise it. If the rule was kept, lower it, down to 0 at most:</p>
+<p><span id="eq-safety-price"><span class="math display">\[
+\lambda \leftarrow \max\bigl(0,\; \lambda + \beta\,(\hat C - d)\bigr) .
+\tag{3}\]</span></span></p>
+<p><span class="math inline">\(\hat C\)</span> is the measured rate of falls and <span class="math inline">\(\beta\)</span> the rate of the price. The expression <span class="math inline">\(J(\pi) - \lambda\,(C(\pi) - d)\)</span> is called the <strong>Lagrangian</strong>, so these are Lagrangian methods. The policy climbs on it and the price descends.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TB
+  A[policy] --&gt; B[50 runs]
+  B --&gt; C[what each&lt;br&gt;move gained]
+  B --&gt; D[what each&lt;br&gt;move added&lt;br&gt;to the falls]
+  B --&gt; E[rate of&lt;br&gt;falls]
+  C --&gt; F[step for&lt;br&gt;gain − price × falls]
+  D --&gt; F
+  G[price] --&gt; F
+  E --&gt; H[compare&lt;br&gt;with 5 %] --&gt; G
+  F --&gt; A
+</pre>
+</div>
+<p></p><figcaption> One round of a learner with a price. The falls are used twice, for the policy and for the price.</figcaption> </figure><p></p>
+</div>
+</div>
+</div>
+<p>What does a price do that is held fixed at the right value of 6.95? Look at <a href="#fig-safety-plane" class="quarto-xref">Figure&nbsp;<span>1</span></a> again. At this price, both corners and everything between them have the same <span class="math inline">\(J - \lambda C\)</span>. The learner is content anywhere on the orange line, and nothing pulls it to the limit. So the right price does not lead to the rule. A learned price does move the policy, but it arrives late. It rises only after the falls, overshoots, and comes down slowly.</p>
+<p>Try it. The learners below start with a habit, the long way with 85 % in each room, at 37 falls in 1000. To see the method without the noise, they use exact slopes. Each step changes the behaviour by the same amount. First watch the rate 20, then 300.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="138" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 137;"><span id="cb4-138"><a href="#cb4-138" aria-hidden="true" tabindex="-1"></a><span class="fu">learnerWalk</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>With a rate of 20 the policy runs back and forth along the edge, from one corner to the other. On average over a long time it is near the limit. Most single policies on the way are far from it. Stooke and co-authors describe these oscillations, and point out that <a href="#eq-safety-price" class="quarto-xref">Equation&nbsp;<span>3</span></a> only adds up past errors, which control engineers call integral control. They add a term for the present error and one for its change, and the oscillations are damped <span class="citation" data-cites="stooke2020responsive"><a href="../../references.html#ref-stooke2020responsive" role="doc-biblioref">[220, p. 2]</a></span>. A faster rate has a similar effect here, because the price can then jump within a few steps.</p>
+<div class="no-row-height column-margin column-container"></div><p>The last learner in the list needs no price.</p>
+</section>
+<section id="sec-safety-cpo" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-cpo">A step that looks first</h2>
+<p><strong>Constrained policy optimization</strong>, CPO, asks before each step what the step would do to the falls <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 5]</a></span>. Among all steps that change the behaviour only a little and are expected to keep the rule, it takes the one that gains most.</p>
+<div class="no-row-height column-margin column-container"></div><p>For a table with softmax this becomes a small problem of geometry. Write <span class="math inline">\(x(s, a)\)</span> for the change of the preference of move <span class="math inline">\(a\)</span> in room <span class="math inline">\(s\)</span>. From <a href="../../chapters/20-policies/index.html#eq-table-slope">chapter 20</a>, the slope of <span class="math inline">\(J\)</span> for this preference is <span class="math inline">\(\eta(s)\, \pi(a \mid s)\, A(s, a)\)</span>, with the advantage <span class="math inline">\(A\)</span>. The falls have advantages of their own, <span class="math inline">\(D(s, a)\)</span>, which say by how much a move raises the chance of a fall. Define for any two tables</p>
+<p><span id="eq-safety-product"><span class="math display">\[
+\langle x, y \rangle = \sum_{s, a} \eta(s)\, \pi(a \mid s)\, x(s, a)\, y(s, a) .
+\tag{4}\]</span></span></p>
+<p>Then, for small steps, the total changes by <span class="math inline">\(\langle A, x \rangle\)</span> and the falls by <span class="math inline">\(\langle D, x \rangle\)</span>. The change of behaviour is measured by the KL divergence between the old and the new runs. For small steps it is <span class="math inline">\(\tfrac{1}{2} \langle x, x \rangle\)</span>, if <span class="math inline">\(x\)</span> has the average 0 in every room, which <span class="math inline">\(A\)</span> and <span class="math inline">\(D\)</span> have. So <span class="math inline">\(\langle\cdot,\cdot\rangle\)</span> works like the scalar product of arrows, and we look for an arrow <span class="math inline">\(x\)</span> with</p>
+<ul>
+<li><span class="math inline">\(\langle x, x \rangle \le 2\delta\)</span>, so it is not longer than <span class="math inline">\(\sqrt{2\delta}\)</span></li>
+<li><span class="math inline">\(o + \langle D, x \rangle \le 0\)</span>, where <span class="math inline">\(o = C(\pi) - d\)</span> is how far we are over the limit</li>
+<li><span class="math inline">\(\langle A, x \rangle\)</span> as large as possible</li>
+</ul>
+<p>There are three cases.</p>
+<ol type="1">
+<li><p>The arrow in the direction of <span class="math inline">\(A\)</span> with the full length <span class="math inline">\(\sqrt{2\delta}\)</span> keeps the rule. Then take it. It is the usual trust-region step, <span class="math inline">\(x = A \sqrt{2\delta / \langle A, A \rangle}\)</span>. The learners with a price take the same step with <span class="math inline">\(A - \lambda D\)</span> in place of <span class="math inline">\(A\)</span></p></li>
+<li><p>It would break the rule, but some allowed step keeps it. Then go to the limit by the shortest way, <span class="math inline">\(-\,o\,D / \langle D, D \rangle\)</span>, and spend the rest of the length along the limit, in the direction of the part of <span class="math inline">\(A\)</span> that is perpendicular to <span class="math inline">\(D\)</span></p></li>
+<li><p>We are so far over the limit that no allowed step reaches it. Then forget the gain and go straight against <span class="math inline">\(D\)</span></p></li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/68-safety/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>    free <span class="op">=</span> gain <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> size <span class="op">/</span> dot(gain, gain))</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> over <span class="op">+</span> dot(danger, free) <span class="op">&lt;=</span> <span class="dv">0</span>:             <span class="co"># case 1</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> free</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    back <span class="op">=</span> <span class="op">-</span>over <span class="op">/</span> dot(danger, danger) <span class="op">*</span> danger</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> over <span class="op">&gt;</span> <span class="dv">0</span> <span class="kw">and</span> dot(back, back) <span class="op">&gt;=</span> <span class="dv">2</span> <span class="op">*</span> size:  <span class="co"># case 3</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="op">-</span>danger <span class="op">*</span> np.sqrt(<span class="dv">2</span> <span class="op">*</span> size <span class="op">/</span> dot(danger, danger))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    along <span class="op">=</span> gain <span class="op">-</span> dot(gain, danger) <span class="op">/</span> dot(danger, danger) <span class="op">*</span> danger</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    rest <span class="op">=</span> <span class="dv">2</span> <span class="op">*</span> size <span class="op">-</span> dot(back, back)             <span class="co"># case 2</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> back <span class="op">+</span> along <span class="op">*</span> np.sqrt(rest <span class="op">/</span> dot(along, along))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>In random cases of all three kinds no step on a fine grid was better. In the demonstration above the ruled step walks along the edge to 50 falls, stays there, and ends with the total 3.05.</p>
+<p>For networks the paper computes the same step with conjugate gradients, checks it with a line search, and in some experiments replaces the cost by a more cautious one <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 6]</a></span>. Its text leaves a trap for those who program it. The limit on the step has a factor ½ in equation 11 and none in the appendix that gives the solution <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 14]</a></span>. Whoever combines the two without a correction gets steps that are shorter than allowed by a factor of <span class="math inline">\(\sqrt 2\)</span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>What is guaranteed? With exact advantages and an exactly solved step, the new policy breaks the limit at most by an amount that shrinks with <span class="math inline">\(\sqrt\delta\)</span>. The bound also contains <span class="math inline">\(1/(1-\gamma)^2\)</span> <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 5]</a></span>, so for <span class="math inline">\(\gamma\)</span> near 1 it is too large to be of use as a number. With measured advantages there is no guarantee at all.</p>
+</section>
+<section id="sec-safety-experiment" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-experiment">Forty learners with noise</h2>
+<p>Now the learners get only runs, 50 before each step, for 300 steps. Each row has 40 learners. All use the same step size <span class="math inline">\(\delta = 0.005\)</span> and the same start. For the learned price we tried five rates on ten other seeds, and 300 was the one with few falls and little loss of total. The rate 5 stands for a careless choice. The rule allows 750 falls in the 15 000 runs. “Extra falls” adds, for each policy, 50 times what its true rate has above 5 %, and good steps do not cancel bad ones.</p>
+<div id="tbl-safety-learners" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-safety-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Columns 2 to 4 are averages over the last 100 steps, computed exactly for the policies the learners had. The numbers after ± are standard errors
+</figcaption>
+<div aria-describedby="tbl-safety-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>learner</th>
+<th style="text-align: right;">average total</th>
+<th style="text-align: right;">falls in 1000</th>
+<th style="text-align: right;">scatter over learners</th>
+<th style="text-align: right;">extra falls</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>right price, held fixed</td>
+<td style="text-align: right;">2.99</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">140 ± 20</td>
+</tr>
+<tr class="even">
+<td>learned price, rate 5</td>
+<td style="text-align: right;">2.85</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">187 ± 8</td>
+</tr>
+<tr class="odd">
+<td>learned price, rate 300</td>
+<td style="text-align: right;">2.84</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">21 ± 2</td>
+</tr>
+<tr class="even">
+<td>ruled step</td>
+<td style="text-align: right;">2.92</td>
+<td style="text-align: right;">47</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">25 ± 3</td>
+</tr>
+<tr class="odd">
+<td>exact solution</td>
+<td style="text-align: right;">3.05</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div id="fig-safety-learners" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-safety-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/learners.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: The same learners. Grey lines are single learners, the blue line is their mean, and the dashed line is the limit."><img src="figures/learners.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-safety-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: The same learners. Grey lines are single learners, the blue line is their mean, and the dashed line is the limit.
+</figcaption>
+</figure>
+</div>
+<p>The learners with the right price are scattered over the whole edge, and 27 of the 40 ended above 55 falls. With the rate 5 the falls climb to 80 in 1000 and are on their way down when training ends. The 48 in the table is an average over this swing, and the extra falls are seven times those of the ruled step. If the price reacts fast, it is as safe as the ruled step in this small world. It pays with a lower total, because it stays further from the limit. The advantage of the ruled step is that there was no rate to choose.</p>
+<p>In the experiments of the CPO paper the learned price often overshoots as well <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 7]</a></span>. How bad this is depends on the rate, and a comparison with a single rate says little. Eight rooms and one habit do not show what happens with networks.</p>
+<div class="no-row-height column-margin column-container"></div><div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>What was predicted, and what failed
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Written down after the pilot with ten learners and before the forty. The right price scatters at least 2.5 times as much as the ruled step (it is 2.8). The rate 5 has at least 3 times its extra falls (it is 7). The best rate and the ruled step differ by less than 10 extra falls (the difference is 4). A fourth prediction, about the plans of <a href="#sec-safety-tail" class="quarto-xref"><span>The worst tenth of the runs</span></a>, failed by little. Memory was expected to improve the worst tenth by at least 0.3, and the exact gain is 0.29.</p>
+</div>
+</div>
+<section id="sec-safety-zero" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-safety-zero">What no learner can promise</h3>
+<p>All but two of the 160 learners broke the rule at some step. A learner has to try a move before it knows where the move leads, and 50 runs measure a rate of 5 % with a standard error of 3 %. For rare accidents it is worse. Suppose no robot fell in <span class="math inline">\(n\)</span> runs. How large can the chance <span class="math inline">\(p\)</span> of a fall still be? Seeing nothing has the probability <span class="math inline">\((1-p)^n\)</span>, about <span class="math inline">\(e^{-np}\)</span>. It is 5 % for <span class="math inline">\(p = 3/n\)</span>. So 1000 runs without a fall only exclude, with this confidence, chances above 3 in 1000.</p>
+<p>If nothing may happen even during training, knowledge has to come from outside. One way is a <strong>shield</strong>, a program derived from a description of the world that lists the safe moves before each decision or replaces an unsafe one <span class="citation" data-cites="alshiekh2017safe"><a href="../../references.html#ref-alshiekh2017safe" role="doc-biblioref">[6, pp. 1–2]</a></span>. Another is a layer behind the policy that changes each action as little as necessary, by a model of the danger learned from earlier recordings <span class="citation" data-cites="dalal2018safe"><a href="../../references.html#ref-dalal2018safe" role="doc-biblioref">[50, pp. 1–2]</a></span>. Both are as good as the description or the model.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="sec-safety-tail" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-tail">The worst tenth of the runs</h2>
+<p>A limit on an average rate says nothing about a single run. The next owner has one robot and asks what happens on a bad day.</p>
+<p>Sort the totals of many runs and average the worst 10 % of them. This is the <strong>conditional value at risk</strong>, CVaR, at level 0.1 <span class="citation" data-cites="tamar2015optimizing"><a href="../../references.html#ref-tamar2015optimizing" role="doc-biblioref">[227, p. 1]</a></span>. Take a robot that falls and gets −10 in 5 % of the runs, gets 0 in 15 % and 5 in the rest. Half of the worst tenth are falls and the other half zeros, so the CVaR is −5. For the plan with the best average in our flat it is −12.9, because 11 % of its runs fall. The whole worst tenth lies on the stairs.</p>
+<div class="no-row-height column-margin column-container"></div><p>Which plan has the best CVaR? There is no Bellman equation for it as it stands, since whether a run belongs to the worst tenth is only known at its end. But there is a detour. Let <span class="math inline">\(Z\)</span> be the total of a run and choose a goal <span class="math inline">\(b\)</span>. Each run is charged for what it misses of the goal, and nothing for passing it. For every <span class="math inline">\(b\)</span></p>
+<p><span id="eq-safety-goal"><span class="math display">\[
+\text{CVaR}_\alpha(Z) \ge b + \frac{1}{\alpha}\, \mathbb E\bigl[ \min(Z - b, 0) \bigr] ,
+\tag{5}\]</span></span></p>
+<p>with equality if <span class="math inline">\(b\)</span> is the total at which the worst share <span class="math inline">\(\alpha\)</span> ends. To see it, let <span class="math inline">\(W\)</span> be the average of <span class="math inline">\(Z - b\)</span> over the worst share, so that <span class="math inline">\(\text{CVaR} = b + W\)</span>. In the expectation, the runs of the worst share contribute at most <span class="math inline">\(\alpha W\)</span>, since <span class="math inline">\(\min(Z - b, 0) \le Z - b\)</span>, and all other runs contribute at most 0. Hence <span class="math inline">\(\mathbb E[\min(Z-b, 0)] \le \alpha W\)</span>. If <span class="math inline">\(b\)</span> is the border, all worst runs lie at or below <span class="math inline">\(b\)</span> and all others at or above it, so both steps are equalities.</p>
+<p>For a fixed <span class="math inline">\(b\)</span> the right side is an ordinary average of something paid at the end, and planning works, provided that the state contains the total so far. Our totals are whole numbers and fall with every move, so the table is finite. Once even the charger cannot lift the run above the goal, only the average counts, and the old values can be used. The best <span class="math inline">\(b\)</span> is found by trying them all.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/68-safety/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> total <span class="kw">in</span> <span class="bu">range</span>(goal <span class="op">-</span> <span class="dv">9</span>, <span class="dv">1</span>):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>            after <span class="op">=</span> np.minimum(total <span class="op">+</span> R <span class="op">-</span> goal, <span class="dv">0</span>)  <span class="co"># if it ends here</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>            after[:, :, :<span class="dv">8</span>] <span class="op">=</span> short[total <span class="op">-</span> <span class="dv">1</span>][:<span class="dv">8</span>]   <span class="co"># a move costs 1</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>            plans[total] <span class="op">=</span> (P <span class="op">*</span> after).<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>            short[total] <span class="op">=</span> np.r_[plans[total].<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">1</span>), <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="fig-safety-totals" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-safety-totals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/totals.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;3: Totals of the plan for the best average, above, and of the plan for the best worst tenth, below. The worst tenth is orange."><img src="figures/totals.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-safety-totals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Totals of the plan for the best average, above, and of the plan for the best worst tenth, below. The worst tenth is orange.
+</figcaption>
+</figure>
+</div>
+<p>The best CVaR is −1.31, with the goal 1. Only 9 of 1000 robots fall, and the average total is 1.67. The plan is not a list of eight arrows. At the start it heads for the socket, and what it does in a room later depends on what the run has already lost. The best plan without a coin that ignores this reaches only −1.60. That the past matters through its sum alone is a known result for this kind of problem <span class="citation" data-cites="chow2017risk"><a href="../../references.html#ref-chow2017risk" role="doc-biblioref">[37, p. 7]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Methods for larger worlds follow the slope of the CVaR with runs <span class="citation" data-cites="tamar2015optimizing"><a href="../../references.html#ref-tamar2015optimizing" role="doc-biblioref">[227, p. 1]</a></span>. They learn from the worst share only, so at level 0.1 nine of ten runs go unused.</p>
+</section>
+<section id="sec-safety-robust" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-robust">A floor that is not what you think</h2>
+<p>So far the slip was 0.2, and everybody knew it. Suppose the floor may slip with anything between 0.1 and 0.4. The plan for 0.2 is worth 3.46 if 0.2 is right and −0.72 if the slip is 0.4.</p>
+<p>A <strong>robust</strong> plan looks for the best worst case. Imagine an opponent who picks the slip after seeing the move. Then the Bellman equation gets a minimum inside the maximum,</p>
+<p><span id="eq-safety-robust"><span class="math display">\[
+v(s) = \max_a \; \min_{p \,\in\, \mathcal P(s, a)} \; \sum_{s', r} p(s', r \mid s, a)\, \bigl[ r + v(s') \bigr] ,
+\tag{6}\]</span></span></p>
+<p>and value iteration works as before <span class="citation" data-cites="nilim2003robustness"><a href="../../references.html#ref-nilim2003robustness" role="doc-biblioref">[169, p. 1]</a></span>. <span class="math inline">\(\mathcal P(s, a)\)</span> is the set of possible worlds for this room and move. The sum is linear in the slip, so it is enough to compare the two ends 0.1 and 0.4.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/68-safety/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> np.<span class="bu">min</span>([(P <span class="op">*</span> R).<span class="bu">sum</span>(axis<span class="op">=</span><span class="dv">2</span>) <span class="op">+</span> P[:, :, :<span class="dv">8</span>] <span class="op">@</span> v</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>                    <span class="cf">for</span> P, R <span class="kw">in</span> worlds], axis<span class="op">=</span><span class="dv">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The robust plan goes to the socket and guarantees 0.62. If the slip is 0.2 after all, it earns 1.88 where 3.46 was possible. It is the better choice from a slip of 0.30 on.</p>
+<p>The opponent in <a href="#eq-safety-robust" class="quarto-xref">Equation&nbsp;<span>6</span></a> may choose a different slip for every room and move. A real floor has one slip that stays. The guarantee holds for it as well, but it can be more cautious than necessary. With one fixed unknown world the problem seems to be hard to solve <span class="citation" data-cites="nilim2003robustness"><a href="../../references.html#ref-nilim2003robustness" role="doc-biblioref">[169, p. 3]</a></span>, which is why the independent choice, called rectangular, is the usual assumption <span class="citation" data-cites="chi2025statistical"><a href="../../references.html#ref-chi2025statistical" role="doc-biblioref">[35, p. 24]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-chi2025statistical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[35] </div><div class="csl-right-inline">Y. Chi, Y. Chen, and Y. Wei, <span>‘Statistical and algorithmic foundations of reinforcement learning’</span>. 2025. Available: <a href="https://arxiv.org/abs/2507.14444">https://arxiv.org/abs/2507.14444</a></div>
+</div></div><p>The last two sections are closer than they look. The CVaR at level <span class="math inline">\(\alpha\)</span> is the average of <span class="math inline">\(Z\)</span> under the worst new weighting of the runs in which no run may count more than <span class="math inline">\(1/\alpha\)</span> times as much as before. So it is a robust value too, with an opponent whose total power is limited over the run <span class="citation" data-cites="chow2015risk"><a href="../../references.html#ref-chow2015risk" role="doc-biblioref">[38, p. 4]</a></span>.</p>
+</section>
+<section id="sec-safety-four" class="level2">
+<h2 class="anchored" data-anchor-id="sec-safety-four">Four plans</h2>
+<p>Move the slider and see what each plan is worth on a floor for which it may not have been made.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb8" data-startfrom="277" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 276;"><span id="cb8-277"><a href="#cb8-277" aria-hidden="true" tabindex="-1"></a><span class="fu">fourPlans</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>At a slip of 0.2 the first plan has the best total and the third the best worst tenth. The second has the best total among all plans with at most 50 falls, which is no column of its own, and the fourth was made for worse floors. None is best in everything. The rule of 50 falls is broken as soon as the floor is worse than expected. The sentence “the robot must be safe” can mean any of these columns, and the owner has to say which.</p>
+</section>
+<section id="sec-safety-literature" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-safety-literature">Where the methods come from</h2>
+<div class="cb-rows page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 41%">
+<col style="width: 46%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>year</th>
+<th>work</th>
+<th>what it added, and what it left open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1999</td>
+<td>Altman’s book on constrained processes, cited here through CPO <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 3]</a></span></td>
+<td>the theory for a known world, solved as a linear program. No learning with networks</td>
+</tr>
+<tr class="even">
+<td>2003</td>
+<td>Nilim and El Ghaoui <span class="citation" data-cites="nilim2003robustness"><a href="../../references.html#ref-nilim2003robustness" role="doc-biblioref">[169, p. 1]</a></span></td>
+<td>robust planning at almost the cost of ordinary planning. The set of possible worlds has to be given</td>
+</tr>
+<tr class="odd">
+<td>2015</td>
+<td>García and Fernández, a survey <span class="citation" data-cites="garcia2015comprehensive"><a href="../../references.html#ref-garcia2015comprehensive" role="doc-biblioref">[84, pp. 1438–1439]</a></span></td>
+<td>sorts the field into methods that change the goal and methods that change the exploration</td>
+</tr>
+<tr class="even">
+<td>2015 to 2017</td>
+<td>slopes of the CVaR from runs <span class="citation" data-cites="tamar2015optimizing"><a href="../../references.html#ref-tamar2015optimizing" role="doc-biblioref">[227, p. 1]</a></span>, and limits on it with a learned price <span class="citation" data-cites="chow2017risk"><a href="../../references.html#ref-chow2017risk" role="doc-biblioref">[37, p. 1]</a></span></td>
+<td>risk with policy gradients, up to local optima</td>
+</tr>
+<tr class="odd">
+<td>2017</td>
+<td>CPO <span class="citation" data-cites="achiam2017constrained"><a href="../../references.html#ref-achiam2017constrained" role="doc-biblioref">[2, p. 1]</a></span></td>
+<td>limits checked at every step, because a learned price keeps them only at the end</td>
+</tr>
+<tr class="even">
+<td>2017, 2018</td>
+<td>shields <span class="citation" data-cites="alshiekh2017safe"><a href="../../references.html#ref-alshiekh2017safe" role="doc-biblioref">[6, p. 1]</a></span> and safety layers <span class="citation" data-cites="dalal2018safe"><a href="../../references.html#ref-dalal2018safe" role="doc-biblioref">[50, p. 1]</a></span></td>
+<td>no violation in training, if a model of the danger is available</td>
+</tr>
+<tr class="odd">
+<td>2019</td>
+<td>reward constrained policy optimization <span class="citation" data-cites="tessler2019reward"><a href="../../references.html#ref-tessler2019reward" role="doc-biblioref">[232, p. 3]</a></span>, and a proof that the price loses nothing if the policy class is rich enough <span class="citation" data-cites="paternain2019constrained"><a href="../../references.html#ref-paternain2019constrained" role="doc-biblioref">[186, p. 1]</a></span></td>
+<td>a slow price beside a fast policy, with reasons</td>
+</tr>
+<tr class="even">
+<td>2020</td>
+<td>the price as a controller <span class="citation" data-cites="stooke2020responsive"><a href="../../references.html#ref-stooke2020responsive" role="doc-biblioref">[220, p. 1]</a></span>, and limits on the sum of all violations while learning in a table <span class="citation" data-cites="efroni2020exploration"><a href="../../references.html#ref-efroni2020exploration" role="doc-biblioref">[62, pp. 1–2]</a></span></td>
+<td>damped oscillations, and a theory of what is broken on the way</td>
+</tr>
+<tr class="odd">
+<td>2023</td>
+<td>Safety-Gymnasium with 16 algorithms <span class="citation" data-cites="ji2023safety"><a href="../../references.html#ref-ji2023safety" role="doc-biblioref">[119, p. 1]</a></span></td>
+<td>a common benchmark, in which methods with a price tend to oscillate more than methods that project each step <span class="citation" data-cites="ji2023safety"><a href="../../references.html#ref-ji2023safety" role="doc-biblioref">[119, p. 10]</a></span></td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-achiam2017constrained" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">J. Achiam, D. Held, A. Tamar, and P. Abbeel, <span>‘Constrained policy optimization’</span>, in <em>Proceedings of the 34th international conference on machine learning</em>, 2017.</div>
+</div><div id="ref-nilim2003robustness" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[169] </div><div class="csl-right-inline">A. Nilim and L. El Ghaoui, <span>‘Robustness in <span>M</span>arkov decision problems with uncertain transition matrices’</span>, in <em>Advances in neural information processing systems 16</em>, 2003.</div>
+</div><div id="ref-garcia2015comprehensive" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[84] </div><div class="csl-right-inline">J. García and F. Fernández, <span>‘A comprehensive survey on safe reinforcement learning’</span>, <em>Journal of Machine Learning Research</em>, vol. 16, pp. 1437–1480, 2015.</div>
+</div><div id="ref-tamar2015optimizing" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[227] </div><div class="csl-right-inline">A. Tamar, Y. Glassner, and S. Mannor, <span>‘Optimizing the <span>CVaR</span> via sampling’</span>, in <em>Proceedings of the AAAI conference on artificial intelligence</em>, 2015.</div>
+</div><div id="ref-chow2017risk" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[37] </div><div class="csl-right-inline">Y. Chow, M. Ghavamzadeh, L. Janson, and M. Pavone, <span>‘Risk-constrained reinforcement learning with percentile risk criteria’</span>, <em>Journal of Machine Learning Research</em>, 2017.</div>
+</div><div id="ref-alshiekh2017safe" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">M. Alshiekh, R. Bloem, R. Ehlers, B. Könighofer, S. Niekum, and U. Topcu, <span>‘Safe reinforcement learning via shielding’</span>. 2017. Available: <a href="https://arxiv.org/abs/1708.08611">https://arxiv.org/abs/1708.08611</a></div>
+</div><div id="ref-dalal2018safe" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[50] </div><div class="csl-right-inline">G. Dalal, K. Dvijotham, M. Vecerik, T. Hester, C. Paduraru, and Y. Tassa, <span>‘Safe exploration in continuous action spaces’</span>. 2018. Available: <a href="https://arxiv.org/abs/1801.08757">https://arxiv.org/abs/1801.08757</a></div>
+</div><div id="ref-tessler2019reward" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[232] </div><div class="csl-right-inline">C. Tessler, D. J. Mankowitz, and S. Mannor, <span>‘Reward constrained policy optimization’</span>, in <em>International conference on learning representations</em>, 2019.</div>
+</div><div id="ref-paternain2019constrained" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[186] </div><div class="csl-right-inline">S. Paternain, L. F. O. Chamon, M. Calvo-Fullana, and A. Ribeiro, <span>‘Constrained reinforcement learning has zero duality gap’</span>, in <em>Advances in neural information processing systems 32</em>, 2019.</div>
+</div><div id="ref-stooke2020responsive" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[220] </div><div class="csl-right-inline">A. Stooke, J. Achiam, and P. Abbeel, <span>‘Responsive safety in reinforcement learning by <span>PID</span> <span>L</span>agrangian methods’</span>, in <em>Proceedings of the 37th international conference on machine learning</em>, 2020.</div>
+</div><div id="ref-efroni2020exploration" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[62] </div><div class="csl-right-inline">Y. Efroni, S. Mannor, and M. Pirotta, <span>‘Exploration-exploitation in constrained <span>MDP</span>s’</span>. 2020. Available: <a href="https://arxiv.org/abs/2003.02189">https://arxiv.org/abs/2003.02189</a></div>
+</div><div id="ref-ji2023safety" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[119] </div><div class="csl-right-inline">J. Ji <em>et al.</em>, <span>‘Safety-<span>G</span>ymnasium: A unified safe reinforcement learning benchmark’</span>, in <em>Advances in neural information processing systems 36, datasets and benchmarks track</em>, 2023.</div>
+</div></div></div>
+<p>One entry is a warning about proofs. A way to plan for the CVaR without the total so far, with a risk level as part of the state, was proposed in 2015 <span class="citation" data-cites="chow2015risk"><a href="../../references.html#ref-chow2015risk" role="doc-biblioref">[38, pp. 1, 6]</a></span> and used in several later papers. In 2023 Hau and co-authors showed with a small counterexample that it can miss the best plan, however finely it is computed. Planning with the total so far, as we did, is not affected <span class="citation" data-cites="hau2023dynamic"><a href="../../references.html#ref-hau2023dynamic" role="doc-biblioref">[104, p. 2]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-chow2015risk" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[38] </div><div class="csl-right-inline">Y. Chow, A. Tamar, S. Mannor, and M. Pavone, <span>‘Risk-sensitive and robust decision-making: A <span>CVaR</span> optimization approach’</span>. 2015. Available: <a href="https://arxiv.org/abs/1506.02188">https://arxiv.org/abs/1506.02188</a></div>
+</div><div id="ref-hau2023dynamic" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[104] </div><div class="csl-right-inline">J. L. Hau, E. Delage, M. Ghavamzadeh, and M. Petrik, <span>‘On dynamic programming decompositions of static risk measures in <span>M</span>arkov decision processes’</span>, in <em>Advances in neural information processing systems 36</em>, 2023.</div>
+</div><div id="ref-gu2024review" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[90] </div><div class="csl-right-inline">S. Gu <em>et al.</em>, <span>‘A review of safe reinforcement learning: Methods, theories and applications’</span>. 2024. Available: <a href="https://arxiv.org/abs/2205.10330">https://arxiv.org/abs/2205.10330</a></div>
+</div></div><p>Open is above all what the owner wants most, a guarantee while the robot is still learning, in a world that nobody has described. A review of the field names safety in real use as a problem that is not solved <span class="citation" data-cites="gu2024review"><a href="../../references.html#ref-gu2024review" role="doc-biblioref">[90, p. 3]</a></span>. Most work also takes the cost signal as given. If the cost misses a danger, all methods of this chapter will find the gap, as in <a href="../../chapters/54-hacking/index.html">chapter 54</a>.</p>
+</section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<ol type="1">
+<li>Plan 1 has the average total 6 and 30 % falls, plan 2 has 2 and 10 %. The limit is 15 %. How often do you use plan 1, what is the total, and what is the price?</li>
+<li>Fill in the three functions in <code>exercise.py</code> and run it</li>
+<li>In the game, why does a charge of 6 change nothing, although the robot now loses 16 per fall?</li>
+<li>An owner has two limits, one on falls and one on visits to room C. In how many rooms can the best policy need a coin?</li>
+<li>The plan for the best CVaR ends most runs at the socket. Show with <a href="#eq-safety-goal" class="quarto-xref">Equation&nbsp;<span>5</span></a> and <span class="math inline">\(b = 1\)</span> why a run that reaches the charger brings no more than one that ends with a total of 1</li>
+<li>A colleague trains a robot with a learned price. The average rate of falls over all of training is exactly 5 %. Is the final policy safe?</li>
+<li>In <code>learn</code>, add a term <span class="math inline">\(K\,(\hat C - d)\)</span> to the price that is used for the step, without storing it. Use the rate 20, exact slopes and <span class="math inline">\(K = 30\)</span>. How far does the policy still swing in the last 100 steps, and why does it not come to rest?</li>
+<li>Research question. Ruled steps from noisy runs stay at 47 falls in 1000 on average and still have 25 extra falls. How should the limit be tightened, as a function of the number of runs per step, so that at most one policy in a hundred breaks the rule? What does this cost in total?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solutions
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><span class="math inline">\(0.1 + 0.2\,w = 0.15\)</span>, so <span class="math inline">\(w = 0.25\)</span>. The total is <span class="math inline">\(0.25 \times 6 + 0.75 \times 2 = 3\)</span> and the price <span class="math inline">\((6 - 2) / (0.3 - 0.1) = 20\)</span></li>
+<li>One way to write them is</li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/68-safety/solutions.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/68-safety/solutions.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> coin(one, other, limit):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    share <span class="op">=</span> (limit <span class="op">-</span> other[<span class="dv">1</span>]) <span class="op">/</span> (one[<span class="dv">1</span>] <span class="op">-</span> other[<span class="dv">1</span>])</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    total <span class="op">=</span> share <span class="op">*</span> one[<span class="dv">0</span>] <span class="op">+</span> (<span class="dv">1</span> <span class="op">-</span> share) <span class="op">*</span> other[<span class="dv">0</span>]</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> share, total, (one[<span class="dv">0</span>] <span class="op">-</span> other[<span class="dv">0</span>]) <span class="op">/</span> (one[<span class="dv">1</span>] <span class="op">-</span> other[<span class="dv">1</span>])</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> worst_part(runs, share):</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    worst <span class="op">=</span> <span class="bu">sorted</span>(runs)[:<span class="bu">round</span>(share <span class="op">*</span> <span class="bu">len</span>(runs))]</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sum</span>(worst) <span class="op">/</span> <span class="bu">len</span>(worst)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> new_price(price, falls, runs, limit, rate):</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">max</span>(<span class="dv">0</span>, price <span class="op">+</span> rate <span class="op">*</span> (falls <span class="op">/</span> runs <span class="op">-</span> limit))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ol start="3" type="1">
+<li>The short way brings 0.67 more on average and causes 0.096 more falls per run. It is worth it as long as a fall costs less than <span class="math inline">\(0.667 / 0.0959 = 6.95\)</span> extra</li>
+<li>In at most two rooms with two moves each, or in one room with three moves. The program has 8 + 2 conditions besides <span class="math inline">\(\eta \ge 0\)</span>, so at most 10 positive entries, and each visited room needs one</li>
+<li>With <span class="math inline">\(b = 1\)</span> a total of 1 and a total of 7 both have <span class="math inline">\(\min(Z - b, 0) = 0\)</span>. The charger is worth a risk only if the run would otherwise end below 1</li>
+<li>That does not follow. With a rate of 20 the policy in the demonstration swings between 14 and 110 falls, and its last policy is one point of this swing. Measure the final policy with new runs</li>
+<li>Between 44 and 57 falls in 1000, where it was between 14 and 110 without the term. A rest stays because every step has the same length, so the policy cannot stop</li>
+<li>There is no solution here. The rate measured from <span class="math inline">\(n\)</span> runs has the standard error <span class="math inline">\(\sqrt{d(1-d)/n}\)</span>, which is a first guess for the margin</li>
+</ol>
+</div>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImltcG9ydCB7cHJpY2VHYW1lLCBsZWFybmVyV2FsaywgZm91clBsYW5zfSBmcm9tIFwiLi9zYWZldHkuanNcIlxucGFnZSA9IEZpbGVBdHRhY2htZW50KFwiZGF0YS9zYWZldHkuanNvblwiKS5qc29uKClcbnByaWNlR2FtZShwYWdlKVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoibGVhcm5lcldhbGsocGFnZSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMyIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImZvdXJQbGFucyhwYWdlKVxuIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/68-safety";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/67-transfer/index.html" class="pagination-link" aria-label="Learning to learn">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Learning to learn</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/69-generalisation/index.html" class="pagination-link" aria-label="Another flat">
+        <span class="nav-page-text">Another flat</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

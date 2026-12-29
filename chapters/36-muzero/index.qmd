@@ -1,0 +1,379 @@
+---
+description: "A network that learns from its own tree search, first with the rules of the game and then with rules it has to imagine"
+---
+
+# Learning to search {#sec-muzero .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- let a network guide a tree search, and say what the search gives back to the network
+- write the training loop of AlphaZero for a small game and judge it by exact answers
+- compute how many simulations it costs if the first hunch is wrong
+- replace the rules of the game by a learned model, and list what that model is never asked about
+- test which part of a program fails by exchanging this part alone
+:::
+
+You need the tree search of [chapter 33](../33-search/index.qmd#sec-search-tree) and networks from [chapter 14](../14-networks/index.qmd). The softmax of [chapter 20](../20-policies/index.qmd#sec-knobs) and the cross-entropy of [chapter 39](../39-imitation/index.qmd#sec-imitation-cloning) return in one line each.
+
+## Two numbers to turn {#sec-muzero-play}
+
+The opponent of chapter 33 judged a position by playing random games from it. This one never does that. It has a network that looks at the board once and says how much it likes each cell and which result it expects. We call this its first hunch. Then it may think, with a tree.
+
+At the start it has learned from 0 games and thinks for one simulation. You should win. Raise one of the two numbers and play again, then put it back and raise the other one. Which one helps it more?
+
+```{ojs}
+//| echo: false
+import {playNet, wrongHunch, insideImagination} from "./muzero.js"
+nets = FileAttachment("data/nets.json").json()
+playNet(nets)
+```
+
+Nobody has shown this network a good game. All it has learned comes from games against itself, in which every move was found by the same search that you just played against.
+
+## A tree with a hunch {#sec-muzero-puct}
+
+Tic-tac-toe is a game with a known answer. As in chapter 33, a position is worth 1, 0 or −1 for the player to move, and `solve` knows the value of all of them. The network is not told.
+
+It gets 18 numbers, nine for the cells with a mark of the player to move and nine for the cells with a mark of the other one. So it always sees the board with the eyes of the player whose turn it is. Two layers of 128 units lead to two outputs. One is a probability $P(a)$ for each cell $a$, called the **prior**. The other is a value $v$ between −1 and 1, the expected result.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+        self.body = nn.Sequential(nn.Linear(inputs, hidden), nn.ReLU(),
+                                  nn.Linear(hidden, hidden), nn.ReLU())
+        self.policy = nn.Linear(hidden, CELLS)
+        self.value = nn.Linear(hidden, 1)
+
+    def forward(self, x):
+        x = self.body(x)
+        return self.policy(x), torch.tanh(self.value(x))[..., 0]
+```
+
+Each output replaces something in the tree of chapter 33. The value replaces the random game in step 3. The prior replaces the rule that every move must be tried once. The walk now takes the move with the highest
+
+$$
+\frac{W_a}{N_a} + c\, P(a)\, \frac{\sqrt{N}}{1 + N_a} ,
+$$ {#eq-muzero-puct}
+
+where $N_a$ and $W_a$ are the visits of the move and the sum of its results, and $N$ is the number of visits of the position above. For a move without visits we take 0 as the average, the value of a draw. This rule is known as PUCT. MuZero's version has an additional term that makes $c$ grow very slowly with $N$ [@schrittwieser2020mastering, p. 12]. We leave it out and use $c = 1.5$.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+    bonus = c * math.sqrt(node.n)
+
+    def score(move):
+        child = node.children[move]
+        average = child.total / child.n if child.n else 0
+        return average + bonus * child.prior / (1 + child.n)
+    return max(node.children, key=score)
+```
+
+Here is the position of chapter 33 in which O has to stop the right column. Suppose a network gives the centre a prior of 0.5, the right answer at the bottom right 0.4, and the two others 0.05 each. All numbers of this network are made up. The position itself counts as visited once, so $N = 1$ and the scores of the first simulation are $1.5 \cdot 0.5 = 0.75$ for the centre and 0.6 for the corner. The centre is visited. There the network says that X, who moves next, can expect 0.6. For O this is −0.6. The table goes on from there.
+
+| Simulation | centre | bottom left, bottom middle | bottom right | visits | the network says |
+|--:|--:|--:|--:|:--|:--|
+| 1 | 0.75 | 0.075 | 0.60 | centre | 0.6 for X |
+| 2 | −0.07 | 0.106 | 0.85 | bottom right | 0.1 for X |
+| 3 | 0.05 | 0.130 | 0.42 | bottom right | 0 one move later |
+| 4 | 0.15 | 0.150 | 0.35 | bottom right | |
+
+: Scores for O before each simulation {#tbl-muzero-hand}
+
+The tree of chapter 33 spent its first four simulations on trying each move once. This one has already turned its back on the centre, and it has not looked at two of the moves at all.
+
+The first simulation always goes to the move with the highest prior, since all averages are 0. A search with one simulation is therefore the first hunch, and we can compare the network with and without thinking by changing one number.
+
+### What a wrong hunch costs {#sec-muzero-price}
+
+It is dangerous to skip moves. Suppose that move A pays 0.3 and move B pays 0.5, and that the network prefers A. How long does it take until B is looked at?
+
+```{ojs}
+//| echo: false
+wrongHunch()
+```
+
+As long as only A is visited, A has the score $0.3 + c\,(1-p)\sqrt{N}/N$ in simulation $N$, and B has $0 + c\,p\,\sqrt{N}$, where $p$ is the prior of B. B is visited as soon as
+
+$$
+c\, p\, \sqrt{N} > 0.3 + \frac{c\,(1-p)}{\sqrt{N}} .
+$$ {#eq-muzero-price}
+
+This is a quadratic inequality for $\sqrt N$. With $c = 1.5$ its solution is $N = 18$ for $p = 0.1$, $N = 47$ for $p = 0.05$ and $N = 186$ for $p = 0.02$. For very small $p$ the last term hardly matters, and what remains is $N \approx (0.3 / cp)^2$. Half the prior then costs four times the simulations. A hunch saves time where it is right, and a search with few simulations cannot correct it where it is very wrong.
+
+For this reason the program must not be too sure while it is learning. AlphaZero mixes random numbers into the priors of the position from which the search starts [@alphazero2017, p. 14]. We do the same, with a weight of one quarter.
+
+## Why the search knows more than the network {#sec-muzero-improve}
+
+After a search the visits are a second opinion. We divide them by their sum and call the result $\pi(a)$, the visit shares. When is $\pi$ better than $P$?
+
+Assume for the moment that the averages $Q_a = W_a / N_a$ are right and don't change any more. After many simulations the scores of all moves are about equal, because the walk always visits the highest one, and a visit lowers its bonus. Let $\lambda$ be this common level. From @eq-muzero-puct we get
+
+$$
+1 + N_a = c \sqrt{N}\; \frac{P(a)}{\lambda - Q_a}, \qquad\text{so}\qquad \pi(a) \;\propto\; P(a) \cdot \frac{1}{\lambda - Q_a} ,
+$$ {#eq-muzero-shares}
+
+if we ignore the 1. The level $\lambda$ lies above all averages, and it is fixed by the condition that the visits add up to $N$. So the search multiplies each prior by a factor that is larger for a move with a higher average. Write $w_a$ for this factor. Then
+
+$$
+\sum_a \pi(a)\, Q_a - \sum_a P(a)\, Q_a = \frac{\operatorname{Cov}_P(w, Q)}{\mathbb{E}_P[w]} \ge 0 .
+$$ {#eq-muzero-gain}
+
+The [covariance](../01-probability/index.qmd#sec-luck) is taken with the prior as probabilities. It is not negative because $w$ and $Q$ rise together. The visit shares are at least as good as the prior, and as $N$ grows the level sinks towards the highest average, until almost all visits go to the best move. This is one step of [policy improvement](../07-solving/index.qmd#sec-improvement), done for a single position. The team of AlphaGo Zero described its search in this way, and Sutton and Barto call the whole method a form of policy iteration [@sutton2018reinforcement, p. 447].
+
+If A has the prior 0.75 and pays 0, and B has 0.25 and pays 0.5, then 100 simulations give B 80 % of the visits. The average result rises from 0.125 to 0.4.
+
+There are two weak points in the argument. The visits are whole numbers. In 1000 random examples with five moves, 10 simulations gave shares that were worse than the prior 26 times, 25 simulations once and 100 simulations never. And the averages have to be right. They come from the same network, seen a few moves later, and from the ends of games, which are always right.
+
+## A pupil of its own search {#sec-muzero-loop}
+
+If the search is better than the network, the network can learn from it. This is AlphaZero [@alphazero2017, p. 3].
+
+```{mermaid}
+flowchart TB
+  N[network<br>prior and value] --> S[search<br>in every position]
+  S -- "move drawn from the visit shares" --> G[a game<br>against itself]
+  G -- "result z" --> M[memory of the last<br>1000 games]
+  S -- "visit shares π" --> M
+  M -- "fit prior to π, value to z" --> N
+```
+
+For each position of a finished game there are two targets. The prior should become equal to the visit shares, and the value should become equal to the result $z$ of the game for the player who was to move. The loss is
+
+$$
+\ell = (z - v)^2 - \sum_a \pi(a) \ln P(a) .
+$$ {#eq-muzero-loss}
+
+The second part is the cross-entropy, which is smallest for $P = \pi$. It is imitation as in [chapter 39](../39-imitation/index.qmd), and the expert is the network itself after some thought. As an example take $v = 0.5$ and a won game, a prior of $\tfrac14$ for each of four moves, and visit shares of $\tfrac12$, $\tfrac14$, $\tfrac14$ and 0. The first part is 0.25. The second one is $\ln 4 = 1.386$, whatever the visit shares are.
+
+No position has a target that says what the right move is. If the improvement came to an end, the visit shares would be equal to the prior in each position.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+    while going := [r for r in records if game.score(r[0][-1]) is None]:
+        now = [states[-1] for states, _, _ in going]
+        roots = search(model, now, simulations, c, rng)
+        for (states, moves, targets), root in zip(going, roots):
+            targets.append(visits(root))
+            moves.append(int((rng.random() < targets[-1].cumsum()).argmax()))
+            states.append(game.play(states[-1], moves[-1]))
+```
+
+Moves are drawn from the visit shares, so that the games differ. All games of a round are played side by side, and in each simulation the network is asked about all their new positions at once. This saves time and changes nothing else.
+
+The search asks a model two questions. `begin` tells it about a position, `step` about the position after a move. Both return a state for the tree, the priors and the value.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+        parents = [path[-2].state for path in paths]
+        for path, *judged in zip(paths, *model.step(parents, moves)):
+            value = grow(path[-1], *judged)      # 2. and 3. a new position and its value
+            tell(path, value)                    # 4. tell everybody
+```
+
+For AlphaZero the model is the class `Rules`. Its states are boards. It makes a move by the rules, gives priors to free cells only, and if the game is over it returns the result and no moves at all. The search doesn't know any of this. That will be useful soon.
+
+## Judged by the exact answers {#sec-muzero-judged}
+
+A learner plays 60 rounds of 50 games, 3000 in all, with 25 simulations for each move. After each round it makes 50 steps with Adam on 128 positions from the last 1000 games. We then test it as in chapter 33, on positions with at least five empty cells in which a mistake is possible. This time we take all 895 of them. Who moves at random is wrong in 63 %. All numbers are averages over five learners, with standard errors.
+
+After 3000 games the first hunch is wrong in 19.6 ± 1.2 % of the positions. Where are these mistakes?
+
+| | positions | wrong first hunches |
+|:--|--:|--:|
+| came up in the 3000 games | 425 | 11 % |
+| never came up | 470 | 27 % |
+
+: The 895 test positions, averages over five learners {#tbl-muzero-met}
+
+The learner has become an expert for the games it plays, and these games are alike. Of the 4520 positions in which somebody has to move, only about 1360 came up. A good player doesn't get into the others, unless the opponent does something strange.
+
+The remedy is small. Each game begins with 0 to 4 random moves, and only what follows is recorded. Now about 2570 positions come up, and the first hunch is wrong in 7.2 ± 0.2 % after the same number of games. We use these openings from here on. They are our addition.
+
+![Left: wrong decisions of the program during its 3000 games, with random openings. Right: the finished program against two trees without learning. For the grey one every position is worth 0 and all moves are equally likely. The black one plays random games.](figures/learning.svg){#fig-muzero-learning}
+
+@fig-muzero-learning shows two ways to get better. On the left the first hunch improves from 53.5 % wrong decisions after 50 games to 7.2 %. The search is always ahead of the hunch, and this lead is what the network learns from. On the right we compare the finished program with two that have learned nothing, at equal numbers of simulations. With 10 simulations it is wrong in 5.4 % and the random games of chapter 33 in 41.5 %. With 100 it is 2.3 % against 7.8 %. A tree whose judge says 0 to everything needs 100 simulations to come down to 8.7 %, and the network is better than that without any tree. So 3000 games of learning do the work of 100 simulations in each decision.
+
+With 300 simulations the lead has almost gone, 1.5 % against 1.8 %. A tree of this size reaches many ends of games, and there the rules answer and not the network. Our game is small enough for that. In a game of 200 moves no tree gets to the end.
+
+The film follows a single position while one learner plays its 3000 games. X has taken the corner, and O must answer in the centre. At first the visits are spread over several cells. They gather in the centre, and the prior follows them.
+
+{{< video media/hunch.mp4 title="The answer to an X in the corner, during the 3000 games of one learner. Left: the prior of the network. Right: the shares of the 25 visits." >}}
+
+### An opponent who knows you {#sec-muzero-beaten}
+
+The share of wrong decisions gives the same weight to all positions. There is a harder test. Without the random numbers of the training our program always answers in the same way, so an opponent who knows it can plan a whole game around its mistakes. In a small game this opponent can be computed. We fix the moves of the program, and solve what is left for the other side.
+
+With random openings, three of the five learners never lose to this opponent, even if they play by their first hunch alone. Two of them lose if they move second, and 25 simulations don't save them. One of these two has a single mistake in the 283 positions into which it can be led. Without random openings all five lose if they move second. When they begin, all ten hold the draw.
+
+So a program with few mistakes can still be beaten every time. One hole is enough if somebody knows where it is.
+
+### No search, no progress {#sec-muzero-none}
+
+How much does the learning owe to the search? We let five learners play their 3000 games with 5 simulations for each move, and five others with a single one. All the rest is as before.
+
+| simulations while learning | first hunch | 10 simulations | 100 simulations |
+|:--|--:|--:|--:|
+| 25 | 7.2 ± 0.2 | 5.4 ± 0.3 | 2.3 ± 0.2 |
+| 5 | 23.0 ± 0.3 | 13.4 ± 0.1 | 7.0 ± 0.1 |
+| 1 | 58.5 ± 0.9 | 51.0 ± 1.1 | 33.6 ± 0.9 |
+| nothing learned | 60.8 | 45.6 | 8.7 |
+
+: Wrong decisions in % after 3000 games, tested with 1, 10 and 100 simulations {#tbl-muzero-sims}
+
+With one simulation the visit shares are 1 for the cell with the highest prior, random numbers included, and 0 for all others. The training then confirms what was liked before. The results of the games reach only the value, and the value plays no part in the choice of a move. The hunch stays as bad as it was. With 100 simulations this program is even much worse than the judge that knows nothing. Its prior has become narrow without a reason, and its value describes games between two bad players. We did not test which of the two does more harm.
+
+We had expected that 5 simulations would be enough to stay below twice the mistakes of 25. It was three times as many. But they also cost a fifth. After 500 games the learners with 25 simulations were wrong in 23.4 % by their first hunch, and at that time they had used fewer simulations than the others in 3000 games. Counted in simulations, the two are about level.
+
+## Without the rules {#sec-muzero-latent}
+
+AlphaZero needs the rules in three places. They make the moves in the tree, they say which moves are allowed, and they say when a game is over and who has won [@schrittwieser2020mastering, p. 11]. A robot has no such rules. In [chapter 34](../34-models/index.qmd) it learned to predict the next state from the last one, and the planner was only as good as these predictions.
+
+MuZero learns a model too, and never compares its states with real ones. It consists of three networks [@schrittwieser2020mastering, pp. 3-4].
+
+- $h$ looks at the board and turns it into a list of numbers $s^0$. Ours has 64
+- $g$ takes such a list and a move and gives the next list, $s^{k} = g(s^{k-1}, a^k)$
+- $f$ takes a list and gives a prior and a value, as the judge did with a board
+
+We call $s^k$ an **imagined state**. The board is looked at once, before the search. From then on the tree contains only imagined states.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+    def step(self, parents, moves):
+        s = self.move(torch.stack(parents), torch.tensor(moves))
+        logits, values = self.f(s)
+        allowed = [range(CELLS)] * len(moves)                    # all of them
+        return s, shares(logits, allowed), values.tolist()
+```
+
+This is a second model for the same function `search`. Compare it with `Rules`. No cell is excluded, because nobody says which cells are taken. Only at the top of the tree, where the real board is known, we allow the free cells and no others, as MuZero does [@schrittwieser2020mastering, p. 11]. And no game ever ends in this tree. Behind a finished game there is just another list of numbers.
+
+### What it is trained on {#sec-muzero-targets}
+
+Take a position from a recorded game. Let $h$ look at it, and let $g$ make the next five moves that were really played. After each move, $f$ has to say what the search and the game said at that moment.
+
+```{mermaid}
+flowchart TD
+  B[board] -- h --> S0[imagined<br>state 0]
+  S0 -- "g, move 1" --> S1[imagined<br>state 1]
+  S1 -- "g, move 2" --> S2["imagined state 2,<br>and so on"]
+  S0 -- f --> T0["visit shares now<br>result"]
+  S1 -- f --> T1["shares one<br>move later<br>result, other sign"]
+  S2 -- f --> T2["shares two<br>moves later<br>result"]
+```
+
+The losses of all six states, each one as in @eq-muzero-loss, are averaged, and the gradient runs back through all moves into $g$ and $h$.
+
+```{.python filename="chapters/36-muzero/scratch.py"}
+    for k in range(targets.shape[1]):
+        if k:
+            s = net.move(s, moves[:, k - 1])
+        logits, value = judge(s)
+        total = total + ((results[:, k] - value) ** 2).mean()
+        total = total - (targets[:, k] * logits.log_softmax(-1)).sum(-1).mean()
+```
+
+For AlphaZero the loop has a single pass, with $k = 0$.
+
+What happens if the game is over after two of the five moves? Suppose X has won with the last move. O would be to move and has lost, so the value there should be −1. We let the players go on with random moves that change nothing. It stays a win for X, and as the player to move changes each time, the targets continue with 1, −1, 1. No visit shares are asked for. In this way the network is told that nothing can happen after the end, in the only language it understands [@schrittwieser2020mastering, p. 11].
+
+| Something the model could be asked about | asked in training? |
+|:--|:----|
+| the result of the game | yes, after 0 to 5 moves |
+| the visit shares | yes, up to the end of the game |
+| the next board | no |
+| whether a cell is taken | no. It only learns that nobody ever chose it |
+| whether the game is over | no. It only sees that the result doesn't change any more |
+| rewards on the way | in MuZero for Atari yes. Board games have none [@schrittwieser2020mastering, p. 15] |
+
+: What the model of a MuZero is asked about {#tbl-muzero-asked}
+
+"There is no direct constraint or requirement for the hidden state to capture all information necessary to reconstruct the original observation", says the paper [@schrittwieser2020mastering, p. 2]. The model may forget everything that doesn't change the result or the choice of a move. On a screen full of moving clouds this saves a lot of work.
+
+## The same search, imagined {#sec-muzero-compare}
+
+MuZero now gets what AlphaZero got, 3000 games with random openings, 25 simulations for each move, and as many training steps. It is tested on the same 895 positions with the same numbers of simulations.
+
+| | first hunch | 10 simulations | 30 | 100 |
+|:--|--:|--:|--:|--:|
+| learned and thinks with the rules | 7.2 ± 0.2 | 5.4 ± 0.3 | 3.8 ± 0.2 | 2.3 ± 0.2 |
+| learned and thinks in imagination | 27.4 ± 0.7 | 24.4 ± 0.8 | 24.6 ± 0.7 | 25.5 ± 0.9 |
+| learned in imagination, thinks with the rules | 27.4 ± 0.7 | 15.5 ± 0.8 | 9.0 ± 0.4 | 4.0 ± 0.3 |
+
+: Wrong decisions in %, averages over five learners {#tbl-muzero-compare}
+
+It does learn. After 50 games it was wrong in 61.3 % by its first hunch. But it is slower, and it gains little from thinking. Ten simulations correct 3 points, and 100 are worse than 10 again, by 1.1 ± 0.2 points and in all five learners.
+
+Is it the judge that is bad, or the imagination? The last row answers this. We take the networks $h$ and $f$ of the finished MuZero and leave out $g$. The tree now holds boards, the rules make the moves, and $h$ takes a fresh look at each new board. The first hunch is the same as before, since it doesn't need $g$. With more simulations the mistakes go away. So this judge is good enough for a search, and what spoils the search are the imagined positions. We have exchanged three things at once here, the moves, the taken cells and the ends of games. Which of them matters most, we did not test.
+
+One decision shows what happens. X has taken a corner, and only the centre holds the draw. One of the learners gives the centre a prior of 66 %, so its first hunch is right. The bottom middle gets 1 %. After 100 simulations in imagination, 79 visits have gone to the bottom middle. The imagined position after this move is worth −0.45 for X. If the same network looks at the real board after this move, it says 0.74 for X. With the rules in the tree the centre gets 90 visits.
+
+This is the planner of [chapter 34](../34-models/index.qmd#sec-models-exploit) again. A search looks for the highest average. If there is a position somewhere that the model rates too high, a longer search is more likely to find it.
+
+Are the networks too small for the game? We told the exact answers for 10 000 random games to one more learner with the same three networks. It was then wrong in 0.3 % by the first hunch and in 0.1 % with 10 imagined simulations. So the networks can hold the game. This lesson was longer and covered far more positions, so it shows what is possible and doesn't say what was missing. The left side of @fig-muzero-imagined shows that MuZero was still improving when we stopped. We did not tune either program systematically. With other settings, more games or another game the distance could be different.
+
+![Left: wrong decisions with 25 simulations during the 3000 games. Right: the finished programs. For the grey line the networks $h$ and $f$ of the orange program were put into a tree that uses the rules.](figures/imagined.svg){#fig-muzero-imagined}
+
+## What is in the 64 numbers? {#sec-muzero-inside}
+
+MuZero looks at the empty board once. Then you make the moves on the left, and it follows in its imagination. On the right you see what can be read from its 64 numbers, and below each cell the prior. Take a cell twice. Finish a game and go on.
+
+```{ojs}
+//| echo: false
+insideImagination(nets)
+```
+
+![Left: wrong first hunches on the same 640 boards, if the last moves before the decision were imagined. Right: how much of the board a linear rule reads from the imagined state. The grey line belongs to networks that were never trained.](figures/inside.svg){#fig-muzero-inside}
+
+The left side of @fig-muzero-inside takes boards with five empty cells and hides the last moves from $h$. If the network looks at the board itself, its hunch is wrong in 23.1 %. If the last move is imagined it is 29.4 %, and with four imagined moves 42.2 %. The errors grow from move to move, as in [chapter 34](../34-models/index.qmd#sec-models-growth).
+
+For the right side we fitted a linear rule that tells from the 64 numbers what is in each cell, and tested it on boards that were not used for the fit. After three imagined moves it is right for 82.7 % of the cells. That sounds as if the network had learned to keep the board in mind. But networks with random weights reach 82.8 %. Random weights mix the input and lose only a part of it. A reading like this says nothing without the untrained network beside it. Training made the board harder to read after one move, 94.8 % against 98.5 %, and easier after five, 79.9 % against 72.6 %.
+
+The learner that was told the exact answers keeps 96.7 % after three moves. Nobody asked it for the board either. It seems that one needs the board to give the right answers in so many positions. An imagined state keeps what the questions of the training require, and the questions of our MuZero came from few games.
+
+What about the end of a game? Right after an imagined winning move the loser should get −1. The network says −0.71 on average. With each further random move the sign changes as it should, 0.82, −0.75 and 0.80. It has learned that the result stays. But in its tree a win counts less than 1. To cells that are taken it gives 1.7 % of its prior after four imagined moves, though nobody ever told it that they are taken.
+
+## From nine cells to Go {#sec-muzero-end}
+
+MuZero matched AlphaZero in Go, chess and shogi without having the rules inside its search [@schrittwieser2020mastering, p. 1], and in Go it was slightly better [@schrittwieser2020mastering, p. 5]. Both used 800 simulations per move in training [@alphazero2017, p. 14; @schrittwieser2020mastering, p. 4]. The amounts of data are far from ours. AlphaZero played 44 million games of chess against itself [@alphazero2017, p. 15], on 5000 special processors [@alphazero2017, p. 4]. What we measured with 3000 games of tic-tac-toe is therefore no statement about these programs. It shows which errors are possible and how to find them.
+
+How much a longer search helps depended on the task there too. In Go the learned model remained useful when the time to think was a hundred times longer than in training. In the Atari games the gain was small and ended at about 100 simulations, and the first hunch alone already played well [@schrittwieser2020mastering, p. 6].
+
+Three open ends lead to other chapters.
+
+- The model learns only from results and visits, and these are few. EfficientZero adds one more question. The imagined state must be close to what $h$ makes of the real next picture, and this was the change that helped most [@murphy2025reinforcement, p. 89]. [Chapter 37](../37-dreams/index.qmd) goes further and asks for the picture itself
+- A tree needs a short list of moves. For a robot arm with continuous actions one can draw a few actions from the policy and search among them, or plan as in chapter 34 with a learned value at the end. The second way is [chapter 38](../38-latent-planning/index.qmd)
+- Playing against yourself teaches what you do yourself. Even Go programs that are stronger than any human have been beaten by people [@murphy2025reinforcement, p. 88]. [Chapter 66](../66-together/index.qmd) looks at learners that have to live with others
+
+## Exercises
+
+1. Continue @tbl-muzero-hand. The fourth and the fifth simulation go below the bottom right, and the network says 0 both times. Compute the scores before the fifth and before the sixth simulation. Where does the sixth one go?
+2. In @eq-muzero-price let A pay 0.6 instead of 0.3, then −0.3. The prior of B is 0.1. When is B looked at? Which assumption of our program do you see in the answers?
+3. Fill in the three functions in `exercise.py` and run it
+4. A program without random numbers at the top has a prior of 0 for the right move. What do the search, the visit shares and the next training step make of this?
+5. Somebody trains MuZero with the value 0 for all imagined moves after the end of a game, because nothing happens there any more. What does the search then think of a winning move?
+6. Your own MuZero plays badly. The cause may be the networks $h$ and $f$, the network $g$, the search, or too few games. Give one test for each
+7. Research question. MuZero learned from the same games as AlphaZero and did worse. Would it help more to play more games, or to search the old positions again with the latest network and train on the new visit shares? Fix a budget of network evaluations, write down what you expect, and measure both. How many learners do you need to see a difference of 3 points?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Before the fifth simulation $N = 5$. The centre has $-0.6 + 1.5 \cdot 0.5 \cdot \sqrt5 / 2 = 0.24$, the corner $-0.1/3 + 1.5 \cdot 0.4 \cdot \sqrt5 / 4 = 0.30$, the other two 0.17. Before the sixth one $N = 6$, and the numbers are 0.32, 0.27 and 0.18. The centre is visited for the second time. A bad first result is not the end of a move with a high prior
+2. With 0.6 in simulation 32, with −0.3 in simulation 5. In the first case the difference between A and B doesn't matter at all, because B's result is not known before the first visit. What matters is how A compares with 0, the average that we give to a move without visits. If all moves of a position are good, a wrong hunch is expensive. If all are bad, everything is tried soon
+3. One way to write them is
+
+```{.python filename="chapters/36-muzero/solutions.py"}
+def score(total, n, prior, parent_n, c):
+    average = total / n if n else 0
+    return average + c * prior * math.sqrt(parent_n) / (1 + n)
+
+
+def results_from(result, t, depth):
+    return [result * (-1) ** k for k in range(t, t + depth + 1)]
+
+
+def loss(value, result, probabilities, visit_shares):
+    policy = -sum(share * math.log(p)
+                  for share, p in zip(visit_shares, probabilities) if share)
+    return (result - value) ** 2 + policy
+```
+
+4. Its bonus is 0 for ever. It is visited only if all visited moves have averages below 0. If it isn't visited, its share is 0, and the training makes its prior small again. A softmax never gives exactly 0, but @sec-muzero-price shows that a very small number has the same effect in a short search. The random numbers at the top break this circle
+5. The position after the winning move is worth −1 for the player who would be next. With the target 0 the network says that it is a draw, and in the tree a win counts as much as a draw. The search still finds wins only as far as the prior already points at them
+6. For $h$ and $f$ take the first hunch, which uses nothing else. For $g$ put the same $h$ and $f$ into a tree with the rules, and see if the mistakes disappear with more simulations. For the search use a model that knows the exact values, it must not make a mistake. For the games train the same networks on exact answers for many different positions
+7. There is no solution here. The paper calls the second way Reanalyze. The scatter from learner to learner in this chapter is a start for the last question
+:::

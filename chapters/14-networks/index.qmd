@@ -1,0 +1,327 @@
+---
+description: "Networks that find their own features, and how the slopes of thousands of weights are computed in one pass"
+---
+
+# Features that are learned {#sec-networks .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- compute what a small network answers, with a pencil
+- find the slope of a loss for every weight by going backwards through the computation
+- write the program that does this for any formula, and recognise it in PyTorch
+- say when learned features are worth the trouble and when a grid is better
+- recognise four mistakes that raise no error message
+:::
+
+You need gradient descent from [chapter 02](../02-descent/index.qmd) and features from [chapter 13](../13-features/index.qmd). There is no robot decision in this chapter. It prepares the tool that all later parts use.
+
+In [chapter 13](../13-features/index.qmd) the value of a state was a weighted sum of features. The weights were learned, but the features were ours: boxes, shifted grids, a line. We had to know in advance where the curve needs detail. Here the features get weights too.
+
+## Copy a curve {#sec-networks-play}
+
+The function $\operatorname{relu}(z) = \max(z, 0)$ is 0 up to $z = 0$ and rises with slope 1 after it. So $\operatorname{relu}(x - 0.3)$ is a flat line with a bend at 0.3. You have three of them. For each you choose where it starts and how steep it is, and the orange line is their sum. The first one always starts at 0.
+
+The gap is the largest vertical distance between the two lines. Bring it below 0.05.
+
+```{ojs}
+//| echo: false
+import {bendsGame, backwards, forgetting} from "./networks.js"
+bendsGame()
+```
+
+A way that always works is to go from left to right. The first slope decides everything up to the first bend of the blue line. Then place the second bend there and turn its slope until the next piece fits. An earlier unit goes on to the right for ever, so each new unit has to correct the ones before it.
+
+## Units, layers, networks {#sec-networks-units}
+
+What you moved are the parts of a network. A **unit** multiplies its input by a weight, adds a number of its own, the **bias**, and bends the result:
+
+$$
+h = \operatorname{relu}(w x + b) .
+$$ {#eq-unit}
+
+It bends where $w x + b = 0$, so at $x = -b/w$. Several units side by side form a **layer**. The output is again a weighted sum, now of what the units give:
+
+$$
+\hat y(x) = c + \sum_{i} a_i \operatorname{relu}(w_i x + b_i) .
+$$ {#eq-network}
+
+Compare this with chapter 13. There $\hat v = \sum_i w_i x_i(s)$ with fixed features $x_i$. Here the units are the features, and they contain weights of their own. The layer of units is called **hidden**, because its values appear neither in the data nor in the answer.
+
+Take three units with $w = (1, 1, 1)$, $b = (0, -0.2, -0.5)$, $a = (1, -2, 4)$ and $c = 0$. At $x = 0.6$ they give 0.6, 0.4 and 0.1, and the output is $0.6 - 0.8 + 0.4 = 0.2$.
+
+![Left, the three units of the example, each already multiplied by its output weight. Right, their sum, with the value worked out in the text.](figures/units.svg){#fig-units}
+
+```{.python filename="chapters/14-networks/scratch.py"}
+def forward(x, w, b, a, c):
+    """x is one number. w and b belong to the hidden units, a and c to the output."""
+    hidden = relu(w * x + b)
+    return a @ hidden + c
+```
+
+For a state with several numbers, each unit has one weight per number. Its bend is then a straight fold in the plane, or in a space with more directions.
+
+### The bend is needed {#sec-networks-bend}
+
+What if we leave relu out? Two layers would compute $\mathbf{B}(\mathbf{A}\mathbf{x})$, and this is $(\mathbf{B}\mathbf{A})\mathbf{x}$, one layer with another matrix. Ten layers without a bend can do no more than one [@sutton2018reinforcement, p. 224]. With the bend, a single hidden layer with enough units comes as close as you like to any continuous function on a bounded region [@sutton2018reinforcement, p. 224]. That sentence promises that good weights exist. It does not say that training finds them, and further down it does not always do so.
+
+### Why several layers {#sec-networks-depth}
+
+Units in a second layer take the outputs of the first as their input, so they bend something that is bent already. Try $f(x) = 2\operatorname{relu}(x) - 4\operatorname{relu}(x - 0.5)$. It rises from 0 to 1 and falls back to 0. Now put the result into $f$ again. Since the inner $f$ runs through all values from 0 to 1 twice, the outer one goes up and down twice. After $k$ rounds the line has $2^k$ straight pieces, made by $2k$ units. Ten rounds give 1024 pieces with 20 units, while a single layer needs one more unit for every bend.
+
+This example is built to look good. It shows that depth can save units, and nothing about how often it does so in practice.
+
+## Slopes, backwards {#sec-networks-backward}
+
+To learn, we need the slope of the loss for every weight. Take the smallest network that has a hidden layer, one unit and no biases:
+
+$$
+z = w_1 x, \qquad h = \operatorname{relu}(z), \qquad y = w_2 h, \qquad L = (y - t)^2 .
+$$ {#eq-chain}
+
+The input is $x = 2$ and the target $t = 1$. With $w_1 = 0.5$ and $w_2 = 3$ we get $z = 1$, $h = 1$, $y = 3$ and the loss $L = 4$.
+
+How does $L$ change if $w_1$ grows a little? The change runs through the chain. If $w_1$ grows by a tiny $\epsilon$, then $z$ grows by $2\epsilon$, since $x = 2$. relu has slope 1 here, so $h$ grows by $2\epsilon$ too. $y$ grows by 3 times that, $6\epsilon$, and $L$ by $2(y - t) = 4$ times that, $24\epsilon$. Each step multiplies by its own slope. This is the **chain rule**:
+
+$$
+\frac{\partial L}{\partial w_1} = \frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial h} \cdot \frac{\partial h}{\partial z} \cdot \frac{\partial z}{\partial w_1} = 4 \cdot 3 \cdot 1 \cdot 2 = 24 .
+$$ {#eq-chain-rule}
+
+The curly $\partial$ says that all other weights stay as they are. For $w_2$ the first factor is the same, $\frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial w_2} = 4 \cdot h = 4$.
+
+The product can be computed from either end. From the end of the chain it is cheaper. The slope of the loss for $y$ is needed by both weights, and we compute it once. Going back, every number of the computation receives the slope of the loss for itself, from which the next ones follow. This is **backpropagation** [@sutton2018reinforcement, p. 225]. Guess the slope of $w_1$ before each last step below, and test it at the end by moving $w_1$ a little.
+
+```{ojs}
+//| echo: false
+backwards()
+```
+
+Now set $w_1$ to a negative value. The input of relu is negative, its slope is 0, and the product is 0. The loss is not zero, yet no step will change $w_1$. We come back to this.
+
+How much is saved? A network with 4 inputs, two layers of 64 units and 2 outputs has $5 \cdot 64 + 65 \cdot 64 + 65 \cdot 2 = 4610$ weights and biases. Testing each weight by moving it a little takes 4611 passes through the network. Backpropagation takes one pass forward and one backward, and the pass back costs about as much as computing the function itself [@deisenroth2020mathematics, p. 163].
+
+## A program that does it {#sec-networks-autograd}
+
+The rule is local. To pass a slope back, a step of the computation has to know only its own inputs and its own slope. So we can write a number that remembers where it came from.
+
+```{.python filename="chapters/14-networks/scratch.py"}
+class Value:
+    """A number that remembers what it was computed from."""
+
+    def __init__(self, data, parents=()):
+        self.data = data
+        self.parents = parents                        # pairs (value, local slope)
+        self.grad = 0.0
+
+    def __add__(self, other):
+        return Value(self.data + other.data, [(self, 1.0), (other, 1.0)])
+
+    def __mul__(self, other):
+        return Value(self.data * other.data, [(self, other.data), (other, self.data)])
+```
+
+The sum $p + q$ grows by 1 per unit of $p$. The product $p q$ grows by $q$ per unit of $p$. Python calls these two functions whenever it sees `+` or `*` between two such numbers, so writing the formula records the graph. relu is recorded in the same way:
+
+```{.python filename="chapters/14-networks/scratch.py"}
+    def apply(self, value, slope):
+        """Any function of one number, given its value and its slope here."""
+        return Value(value, [(self, slope)])
+
+    def relu(self):
+        return self.apply(max(self.data, 0.0), float(self.data > 0))
+```
+
+For the way back there are two things to get right. A number may be used in several places. Then a change of it reaches the loss on several paths, and the slopes of the paths are added. For $a \cdot a + a$ at $a = 3$ the product gives 3 for each of its two factors and the last term gives 1, together 7, as $2a + 1$ demands. A program that writes `=` in place of `+=` keeps only the last path.
+
+And a number may pass on its slope only when it has received all parts of it. So we first bring the graph into an order in which everything comes after its inputs, and then walk it from the end.
+
+```{.python filename="chapters/14-networks/scratch.py"}
+    def backward(self):
+        order, seen = [], set()
+
+        def visit(node):
+            if node not in seen:
+                seen.add(node)
+                for parent, _ in node.parents:
+                    visit(parent)
+                order.append(node)
+
+        visit(self)
+        self.grad += 1.0
+        for node in reversed(order):                  # a node comes after everything that uses it
+            for parent, slope in node.parents:
+                parent.grad += node.grad * slope
+```
+
+The example of the last section then reads
+
+```{.python filename="chapters/14-networks/scratch.py"}
+    x, w1, w2, t = Value(2.0), Value(0.5), Value(3.0), Value(-1.0)
+    error = w2 * (w1 * x).relu() + t
+    loss = error * error
+    loss.backward()
+```
+
+and leaves 24 in `w1.grad` and 4 in `w2.grad`. This technique is called reverse-mode automatic differentiation, and backpropagation is one use of it [@deisenroth2020mathematics, p. 161]. We compared the class with PyTorch on 500 random formulas with many forks. The slopes agree to 15 digits, and with the slopes measured by moving each input a little to 9 digits.
+
+## The same with PyTorch {#sec-networks-torch}
+
+**PyTorch** is a library that does this for arrays, called tensors. The number of steps in the graph stays small, because a whole matrix product is a single step. A tensor made with `requires_grad=True` records what is computed from it.
+
+```{.python filename="chapters/14-networks/scratch.py"}
+    w1, w2 = torch.tensor(0.5, requires_grad=True), torch.tensor(3.0, requires_grad=True)
+    loss = (w2 * torch.relu(w1 * 2) - 1) ** 2
+    loss.backward()
+```
+
+`w1.grad` is 24 again. Layers exist ready-made. `nn.Linear(4, 64)` holds the weights and biases that turn 4 numbers into 64 weighted sums.
+
+```{.python filename="chapters/14-networks/scratch.py"}
+def make_net(inputs, hidden, outputs):
+    return nn.Sequential(nn.Linear(inputs, hidden), nn.ReLU(), nn.Linear(hidden, outputs))
+```
+
+The first weights are random. If they were all 0, all units would compute the same thing, get the same slopes and stay equal for ever.
+
+The training loop is the one of chapter 02. Draw some examples, compute the loss, find the slopes, take a step.
+
+```{.python filename="chapters/14-networks/scratch.py"}
+    for _ in range(steps):
+        rows = torch.randint(len(x), (batch,), generator=pick)
+        loss = ((net(x[rows]) - y[rows]) ** 2).mean()
+        optimiser.zero_grad()
+        loss.backward()
+        optimiser.step()
+        losses.append(loss.item())
+```
+
+The examples drawn for one step are called a **minibatch**. Their average slope is noisy, as in [chapter 02](../02-descent/index.qmd), and 32 of them fit into one matrix.
+
+### Adam {#sec-networks-adam}
+
+`optimiser` is the part that turns slopes into steps. Plain descent takes $\alpha$ times the slope. With thousands of weights one step size rarely suits all of them, since some slopes are a thousand times larger than others. **Adam** [@kingma2015adam, p. 2] keeps two running averages for each weight, of the slope $g$ and of its square, and divides:
+
+$$
+\begin{aligned}
+m &\leftarrow m + 0.1\,(g - m) \\
+v &\leftarrow v + 0.001\,(g^2 - v) \\
+w &\leftarrow w - \alpha\, \hat m \,/\, (\sqrt{\hat v} + 10^{-8}) .
+\end{aligned}
+$$ {#eq-adam}
+
+Both averages start at 0 and are too small at first, so after $t$ steps they are divided by $1 - 0.9^t$ and $1 - 0.999^t$, which gives $\hat m$ and $\hat v$. In the first step $\hat m = g$ and $\hat v = g^2$. The step is $\alpha\, g / |g|$, a move of length $\alpha$ whether the slope is 0.001 or 1000. As long as the slopes keep their sign, every weight moves by about $\alpha$ per step. If the sign keeps changing, $\hat m$ is near 0 and the steps become small.
+
+So the step size of Adam is a distance. A value of 0.001 is a common start [@kingma2015adam, p. 2]. Written out, Adam takes ten lines in `scratch.py`, and after 200 steps its weights agree with those of PyTorch.
+
+## Watching the bends {#sec-networks-watch}
+
+A camera measures how much dust lies along a corridor. The amount rises slowly, and in front of the door at 0.7 there is a narrow heap. We give 512 measurements to a network with 32 units.
+
+{{< video media/bends.mp4 title="A network with 32 units learns the dust curve. Black marks show where its units bend. At first 12 bends are spread over the corridor. During 3000 steps they gather around the heap at 0.7, and hardly any stay on the straight part" >}}
+
+Nobody told the network where the heap is. The units went there, because that is where moving a bend lowers the loss.
+
+It does not always go so well. We repeated the training with ten different random starts. In six of them the mean squared error ended between 0.0004 and 0.002, in four it stayed between 0.007 and 0.016. In these four the heap of the network is about 1.0 high, and the right one 1.35. The slope of the loss leads downhill from where the weights are. With another start it leads to another place. **Two runs with the same data and different random numbers can end far apart**, which will matter for every comparison from now on.
+
+The position was given to the network as a number from −1 to 1. With inputs from 0 to 1 the median error was 0.012 instead of 0.002. The reason is that of [chapter 02](../02-descent/index.qmd). Inputs around 0 make the loss rounder.
+
+## Is it worth it? {#sec-networks-worth}
+
+Let us compare. We place 32 bends evenly along the corridor and learn only the output weights. This is linear, as in chapter 13, and the best weights can be computed exactly. The mean squared error is 0.00005. The network, with 32 bends that it may move, never gets below 0.0004. **For a curve with one input the hand-made features win**, and they need no luck.
+
+This changes with the number of inputs. Take a state with 8 numbers between 0 and 1, and a value that is high when their average is near 0.5. To cover 8 directions with only 10 places each, a grid needs $10^8$ boxes. A fixed set of bends has to look in all directions, because it does not know which one matters. The network can turn its bends.
+
+![How much of the variation of the target stays unexplained on new examples, for 64 fixed and 64 learned bends. Averages over 10 repetitions. The target is a ridge, high where the average of the inputs is near a half.](figures/inputs.svg){#fig-inputs}
+
+With 8 inputs, 64 fixed bends leave 69 % unexplained and the network 0.1 %. Sixteen times as many fixed bends, 1024, still leave 44 %.
+
+The comparison is kind to the network. The target depends on a single direction, and that is the easiest thing to find for units that can turn. It shows that learned features can exploit such a structure, if it is there. The states of the next chapters have between 4 and some thousand numbers, and the hope is that they have structure of this kind. Whether they do is seen by trying.
+
+## Four silent mistakes {#sec-networks-mistakes}
+
+A wrong network program usually runs. The following four are frequent, and none of them stops with an error.
+
+### Shapes that multiply {#sec-networks-shapes}
+
+The network returns a column, 512 rows and 1 column. If the targets are a plain list of 512 numbers, `net(x) - y` is a table of 512 × 512. NumPy and PyTorch both subtract every target from every prediction. For the predictions 1 and 2 and the targets 1 and 2, all right, the table is
+
+$$
+\begin{pmatrix} 1 - 1 & 1 - 2 \\ 2 - 1 & 2 - 2 \end{pmatrix}
+$$
+
+and the mean of its squares is 0.5 instead of 0. Every prediction is now compared with all targets, and what fits all targets best is their mean. The network learns exactly that (left side of @fig-mistakes). The loss falls and then stops, as it would in a healthy run. Write `assert prediction.shape == target.shape`.
+
+### Slopes that add up {#sec-networks-zero}
+
+`backward` adds to `grad`, as our own class does. Without `zero_grad` each step uses the sum of all slopes so far. Take $L = \tfrac{1}{2} w^2$ with the slope $w$, a step size of 1 and $w = 1$. The sums and weights are
+
+| step | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| sum of the slopes | | 1 | 1 | 0 | −1 | −1 | 0 |
+| weight | 1 | 0 | −1 | −1 | 0 | 1 | 1 |
+
+: Without a reset the weight returns to its start after six steps {#tbl-zero}
+
+It swings for ever. With a smaller step size it swings more slowly and just as far. Exercise 5 asks why.
+
+![Two mistakes that raise no error. Left, the network ends at the mean of all targets. Right, a weight that should go to 0 swings for ever, here with a step size of 0.1.](figures/mistakes.svg){#fig-mistakes}
+
+### Dead units {#sec-networks-dead}
+
+A unit whose input is negative for every example gives 0 everywhere and gets the slope 0. It is **dead**, and descent cannot bring it back. With one input and the usual random start about a quarter of the units begin like this. In our ten runs it was 8.1 of 32 on average, and 10.7 after training. With a step size ten times as large 26.2 of the 32 units were dead at the end, because a large step can push a unit so far that no example reaches it any more. The remaining six had to do all the work.
+
+### Forgetting {#sec-networks-forget}
+
+In a table each entry stands for itself. In a network the weights are shared, and every step changes the answer everywhere. That is what we wanted, and it has a price. Train the network below on the left half until it fits, then on the right half, and look at the left again.
+
+```{ojs}
+//| echo: false
+forgetting()
+```
+
+In our ten runs the typical error on the left half was 0.0004 after 2000 steps there. After 2000 more steps on the right half it was 0.43. Before any training it had been 0.24. The right half was learned, and nothing in its examples said that the left half should stay. Training on a mixture has no such problem.
+
+This is no programming error, and it is the most important of the four. A robot sees its rooms one after the other. The examples it learns from come in exactly the order that destroys what it knew. The next chapter starts there.
+
+## What you have now {#sec-networks-end}
+
+A network is a function with many weights, and `backward` gives the slope of any loss for all of them. Values, policies, models of the world and language models in the rest of the book are such functions. Only the loss changes.
+
+Networks learn features and remove the need to design them. In exchange, there is no exact solution any more, the result depends on the random start, and what is learned in one place can be lost by learning in another. We measured all three. No theory in this book tells you how many units or layers to take. One tries.
+
+## Exercises
+
+1. Compute the output of the network with $w = (1, -1)$, $b = (0, 0)$, $a = (5, 2)$ and $c = 1$ at $x = -1$ and at $x = 2$. Where does it bend?
+2. Fill in the two functions in `exercise.py` and run it
+3. How many weights and biases does a network with 1 input, 32 units and 1 output have? How many with two hidden layers of 32 units?
+4. In the chain of @eq-chain, $w_1 = 0.5$ and $w_2 = 0$. Compute both slopes. Can this network learn to give 1 for the input 2?
+5. Without `zero_grad`, let $S$ be the sum of the slopes and $w$ the weight, with $S \leftarrow S + w$ and $w \leftarrow w - \alpha S$. Show that $w^2 + \alpha S^2 + \alpha w S$ never changes (use $S$ and $w$ after a full step). Why does the swing not shrink?
+6. Replace `+=` by `=` in the last line of `backward`. For which of these does the result stay right: $a \cdot b$, $a \cdot a$, $(a + b) \cdot c$?
+7. A colleague trains with a step size of 0.1 and Adam. The loss falls quickly to a middling value and stays there. Name two causes from this chapter and one measurement for each that tells them apart
+8. Research question. In @fig-inputs the target depended on one direction. Replace it by the sum of 8 different heaps, one for each input, and predict first how the fixed and the learned bends compare. Then change `heap` in `validate.py`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. At $x = -1$ the units give 0 and 1, the output is $2 + 1 = 3$. At $x = 2$ they give 2 and 0, the output is $10 + 1 = 11$. Both units bend at 0
+2. One way to write them is
+
+```{.python filename="chapters/14-networks/solutions.py"}
+def predict(x, w, b, a, c):
+    return c + sum(a_i * max(w_i * x + b_i, 0) for w_i, b_i, a_i in zip(w, b, a))
+
+
+def slopes(x, w, b, a, c, target):
+    z = w * x + b
+    hidden, on = max(z, 0), float(z > 0)
+    error = 2 * (a * hidden + c - target)           # slope of the square
+    return error * a * on * x, error * a * on, error * hidden, error
+```
+
+3. $2 \cdot 32 + 33 = 97$. With a second hidden layer $2 \cdot 32 + 33 \cdot 32 + 33 = 1153$
+4. $z = 1$, $h = 1$, $y = 0$, so $\partial L / \partial y = -2$. The slope of $w_2$ is −2 and that of $w_1$ is $-2 \cdot 0 = 0$. It can learn. The first step changes $w_2$, and after that $w_1$ gets a slope too
+5. Call the new values $S' = S + w$ and $w' = w - \alpha S'$. Then $w = w' + \alpha S'$ and $S = S' - w = (1 - \alpha) S' - w'$. Putting these into $w^2 + \alpha S^2 + \alpha w S$ and sorting gives $w'^2 + \alpha S'^2 + \alpha w' S'$, the same expression. For $0 < \alpha < 4$ it is constant only on a closed ellipse, so the point $(w, S)$ walks around this ellipse and cannot approach 0
+6. For $a \cdot b$ and $(a + b) \cdot c$ every number is used once and nothing changes. For $a \cdot a$ the result is $a$ instead of $2a$
+7. Many dead units: count the units that are 0 for all examples. Shapes that multiply: print the shape of the difference, or compare the loss with the variance of the targets, which is where this mistake ends
+8. There is no solution here. Think about how many directions the 64 units have to cover now
+:::

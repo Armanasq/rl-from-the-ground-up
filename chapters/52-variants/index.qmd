@@ -1,0 +1,331 @@
+---
+description: "RLOO, Dr. GRPO, DAPO and GSPO as changes of single lines in the loop of GRPO. What each line does to the slope, exactly, and what is left of the differences in a fair comparison"
+---
+
+# What the variants change {#sec-variants .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say in which lines RLOO, Dr. GRPO, DAPO and GSPO differ from GRPO
+- tell a change of the goal from a change of the step size
+- work out which answers gain when the loss is divided by the length
+- say when a ratio and its clip do anything at all
+- compare methods with equal tuning, and state which differences your runs could not have shown
+:::
+
+You need the loop and the loss of [chapter 51](../51-grpo/index.qmd#sec-grpo-loss), the list of all answers from [chapter 50](../50-verifiable/index.qmd#sec-verifiable-tree) and the baseline from the other runs of [chapter 21](../21-reinforce/index.qmd#sec-own-run).
+
+## Five programs and one loop {#sec-variants-five}
+
+After GRPO came a row of methods with names of their own. We put four of them next to it. All of them write several answers to each question, compare the rewards and make some steps with a loss. The loop of the last chapter can run them all, if we exchange the comparison and the loss.
+
+Below, the writer has given eight answers to an easy sum and eight to a hard one. The bars show how strongly each program pushes on one answer in its first step. Before you press the buttons, guess how many different pictures the five programs will make.
+
+```{ojs}
+//| echo: false
+import {five, ratios, three} from "./variants.js"
+five()
+```
+
+Five names, three pictures. The rest of the chapter takes the programs apart until this is no surprise. Here is the whole list of differences.
+
+::: {.cb-rows}
+
+| program | weight of an answer | how the tokens are added up | ratio of new to old probability |
+|---|---|---|---|
+| GRPO | reward minus average, divided by the scatter | average over the tokens of each answer, then over the answers | one for each token, clipped at 0.8 and 1.2 |
+| RLOO | reward minus the average of the other answers | sum | none |
+| Dr. GRPO | reward minus average | sum | as GRPO |
+| DAPO | as GRPO | average over all tokens of the round | one for each token, clipped at 0.8 and 1.28 |
+| GSPO | as GRPO | as GRPO | one for each answer |
+
+: Five programs. DAPO also leaves out questions with equal rewards and pays less for very long answers {#tbl-variants-lines}
+
+:::
+
+Right after the writing the new probabilities are the old ones. All ratios are 1 and no clip acts, so in the first step the last column makes no difference. What remains is the weight and the sum. This explains why GSPO and GRPO look alike. If a program makes only one step for each round, as DeepSeekMath did [@shao2024deepseekmath, p. 15], the two are the same program.
+
+## The average of the others {#sec-variants-rloo}
+
+RLOO stands for REINFORCE with a **leave-one-out** baseline. It is older than GRPO. The loss is the one of [chapter 21](../21-reinforce/index.qmd#sec-network-policy), and the baseline of each answer is the average reward of the other answers to the same question [@ahmadian2024back, p. 6]. In [chapter 21](../21-reinforce/index.qmd#sec-own-run) we asked whether such a baseline is allowed. It is, because the other answers do not depend on this one.
+
+How far is it from the average of the whole group? Let $S$ be the sum of the rewards of a group of $G$ answers. Then
+
+$$
+r_i - \frac{S - r_i}{G - 1} = \frac{G r_i - S}{G - 1} = \frac{G}{G - 1} \Bigl( r_i - \frac{S}{G} \Bigr) .
+$$ {#eq-variants-loo}
+
+The two weights differ by the factor $G / (G-1)$ and in nothing else. The rewards 1, 0, 0, 0 show it. With the average of the group the weights are 0.75 and three times −0.25. The right answer compares itself with three zeros and gets 1, and a wrong one compares itself with 1, 0, 0 and gets −1/3. Each number is 4/3 of the one before.
+
+```{.python filename="chapters/52-variants/scratch.py"}
+def leave_one_out(pay):
+    """Each reward minus the average of the other answers to the same question."""
+    others = (pay.sum(1, keepdim=True) - pay) / (pay.shape[1] - 1)
+    return pay - others
+```
+
+[Chapter 21](../21-reinforce/index.qmd#sec-own-run) found that the average of the group shrinks the slope to $1 - 1/G$ of its size. This is the factor that takes it back. So leaving the answer out is a matter of the step size. With Adam it is not even that. Adam divides the average slope by its own typical size, and a constant in front of the loss cancels. We ran the same training twice, with $G$ and with $G - 1$. A single plain step became 8/7 times as long, as it should. After six steps of Adam the weights differed by half a per cent of the way they had moved.
+
+The authors of Dr. GRPO say the same about their own method, which uses the average of the group and leaves out the scatter [@liu2025understanding, p. 14]. Up to this factor, RLOO and Dr. GRPO make the same first step. What RLOO does not have is the ratio. In the study that brought it to language models, leaving out the clip and the ratio did no harm [@ahmadian2024back, pp. 8-9]. We test this in @sec-variants-large.
+
+```{.python filename="chapters/52-variants/scratch.py"}
+def rloo_loss(new, old, first, weight, chosen, clip=0.2, beta=0.0):
+    """No ratio, no clip, no average over the tokens."""
+    return -((new * chosen).sum(1) * weight).mean() / text.WIDTH
+
+
+def dr_grpo_loss(new, old, first, weight, chosen, clip=0.2, beta=0.0):
+    gain = clipped((new - old).exp(), weight[:, None], clip, clip)
+    return -(gain * chosen).sum(1).mean() / text.WIDTH                             # the same number for every answer
+```
+
+`text.WIDTH` is 40, the longest text that our writer can write. Any constant would do. This one keeps the slope below the limit of 1 at which the loop cuts it.
+
+## Divided by the length {#sec-variants-length}
+
+GRPO averages over the tokens of each answer. For an answer with $T$ tokens and the weight $A$, the first step follows
+
+$$
+\frac{A}{T} \sum_{t=1}^{T} \nabla \ln \pi(\text{token}_t) = \frac{A}{T}\, \nabla \ln p(\text{answer}) ,
+$$ {#eq-variants-length}
+
+because the probability $p$ of an answer is the product of those of its tokens. So an answer of 12 tokens is pushed with a third of the strength of an answer of 4. The policy gradient has no such factor. In chapter 21 we warned of an average over the steps for this reason.
+
+What does it do? A right answer is pushed up, and a short one three times as hard. A wrong answer is pushed down, and a long one gets away with little. Among the right answers the short ones win, and among the wrong ones the long ones survive [@liu2025understanding, p. 6].
+
+The second half is the more dangerous one, and three answers are enough to see it. One is right and has 20 tokens. Two are wrong, with 2 and with 50 tokens. Each has its own preference, as in [chapter 20](../20-policies/index.qmd), and we follow the average slope exactly. Run both versions.
+
+```{ojs}
+//| echo: false
+three()
+```
+
+With the lengths, the long wrong answer rises from 40 to 52 % before it falls, although it is never right. The first step can be done by hand. The weights are $0.8/20 = 0.04$, $-0.2/2 = -0.1$ and $-0.2/50 = -0.004$. Their average, each counted with its probability, is $0.2 \cdot 0.04 - 0.4 \cdot 0.1 - 0.4 \cdot 0.004 = -0.0336$. A preference grows if the weight of its answer lies above this average. The last weight does, by 0.0296, and that is all it takes. The short wrong answer is blamed so much more that little blame works like praise.
+
+Without the lengths, the two wrong answers have the same weight and stay equal for ever. The detour does not change where this ends. Both versions reach the right answer in the end. But if the right answer is rare, the detour can lead away from it first. Start with 1 % for the right answer with 50 tokens, 30 % for a wrong one with 2 and 69 % for a wrong one with 50. Then the share of the right answer falls to 0.93 % before it turns. An average step of this loss can make the writer worse.
+
+### Does it matter for our writer? {#sec-variants-ours}
+
+Our writer has more than one length. For sums with three digits the pupils taught it answers of 4 tokens, of 8 (a corrected one) and of 12 (all steps). So we can look. We take all answers of writer 0 to 348 + 286, compute the average slope of the first step, move the weights a tiny bit along it, and see what happened to each answer.
+
+```{.python filename="chapters/52-variants/scratch.py"}
+    up, down = average_weight((p @ right / p.sum()).item(), group, scatter)
+    weight = right * up + (1 - right) * down
+    before = text.log_probs(writer, ids).sum(1)
+    slope = torch.autograd.grad((p * weight / (tokens if by_length else 1) * before).sum(), list(writer.parameters()))
+```
+
+`average_weight` gives the weight of a right and of a wrong answer, averaged over everything that the other seven answers can be. The two versions move the writer by different amounts. To compare them we divide by what the share of right answers gained.
+
+![What a tiny step does to the five common answers to 348 + 286. Both versions gain the same in right answers.](figures/step.svg){#fig-variants-step}
+
+The answer `524.` is wrong and the most common one. It falls with both. The right answers part ways. With the lengths, the number alone gains most and the answer with all steps hardly anything. With the same number for all it is the other way round. So here the weight of the length decides which right answer wins. There is no long wrong answer that could profit.
+
+Two bars look wrong. `524,634.` is right and falls, and `634,524.` is wrong and rises, in both versions. The writer is one network, and answers with the same first digits move together. `524,634.` begins like the most common mistake, and `634,524.` begins like the right answer. In a table with one entry for each answer this could not happen.
+
+One sum is one sum. So we took 20 sums with three and 20 with four digits and compared the average slope of the first step with the slope of the share of right answers. If both point the same way, the cosine of the angle between them is 1. With the lengths and the scatter, as in GRPO, it is 0.89 to 0.96 for our five writers. Without the lengths it is 0.98 or more for all of them, and without lengths and scatter 0.99 or more. So the lengths do turn the slope, by 17 to 28 degrees. GRPO still climbs, a little to the side. Whether the detour costs anything has to be seen in the training.
+
+## Easy and hard questions {#sec-variants-scatter}
+
+[Chapter 51](../51-grpo/index.qmd#sec-grpo-scatter) worked out what the division by the scatter does to one question. It multiplies the slope of the share $P$ of right answers by the pull, which is smallest at $P = 0.5$. If all answers belong to one question, this is again a matter of the step size. With several questions of different difficulty it is more, because each one gets its own factor.
+
+Without the scatter the factor is $1 - 1/G$ for all questions. The slopes of all shares are added with equal weights, and the writer climbs the average share of right answers. This is what most people mean by "better". With the scatter it climbs something else. For large groups the pull is $1/\sqrt{P(1-P)}$, and the solution of exercise 4 of [chapter 51](../51-grpo/index.qmd#sec-grpo-scatter) says of what this is the slope. A question with a share near 0 or near 1 counts more. The authors of Dr. GRPO call this a difficulty bias [@liu2025understanding, p. 6]. It is a bias if the average share is your goal. Someone who wants the hard questions solved may like it.
+
+How large is it? With eight answers the pull goes from 1.9 in the middle to 2.6 for a rare success, so no question can count more than 1.4 times as much as another. With 64 answers it can be 3.3 times for a share of 1 %. Our mixture has the difficulties for a test. Writer 0 is right in 71 % of the answers to the 20 sums with three digits and in 3 % with four. For a tiny step along the slope, 78 % of what it gains comes from the three digits if we do not divide by the scatter, and 74 % if we do. For writer 4 it is 90 and 88 %. The hard sums do get more, but with groups of eight it is not much. Writers 1 to 3 change by less than one point.
+
+## One ratio for the whole answer {#sec-variants-ratio}
+
+From the second step on the writer has changed, but the answers are old. GRPO weighs each token by its own ratio $\rho_t$, as PPO does. The authors of GSPO object that the reward belongs to the whole answer, that a ratio of single tokens corrects nothing, and that it brings noise which grows with the length [@zheng2025group, pp. 2-3]. They use one ratio for the answer,
+
+$$
+\Bigl( \prod_{t=1}^{T} \rho_t \Bigr)^{1/T} = \exp \Bigl( \frac1T \sum_{t=1}^{T} \ln \rho_t \Bigr) .
+$$ {#eq-variants-mean}
+
+This is the **geometric mean** of the ratios of its tokens.
+
+```{.python filename="chapters/52-variants/scratch.py"}
+def gspo_loss(new, old, first, weight, chosen, clip=0.03, beta=0.0):
+    ratio = (((new - old) * chosen).sum(1) / chosen.sum(1)).exp()                  # one ratio for the whole answer
+    return -clipped(ratio, weight, clip, clip).mean()
+```
+
+Which ratio would be right? We want the average of some number $f$ over the answers of the new writer, and we have answers of the old one. Weigh each answer by $p_{\text{new}} / p_{\text{old}}$, and the average becomes
+
+$$
+\sum_{\text{answers}} p_{\text{old}} \cdot \frac{p_{\text{new}}}{p_{\text{old}}} \cdot f = \sum_{\text{answers}} p_{\text{new}} \cdot f .
+$$ {#eq-variants-product}
+
+That is exact, and $p_{\text{new}} / p_{\text{old}}$ is the product of all token ratios, without the root. Neither the ratio of a token nor the geometric mean has this property. We tested it on a writer with two tokens and nine possible answers. The product gives the true slope to 15 digits. With single tokens the average slope is off by 70 % of its length, with the geometric mean by 61 %.
+
+Why not use the product, then? If each of 100 tokens became 2 % more probable, every ratio and the geometric mean are 1.02, and the product is 7.2. The authors of GSPO take the root for this reason, to keep the numbers together [@zheng2025group, p. 3]. See how the three behave for our writer.
+
+```{ojs}
+//| echo: false
+ratios(await FileAttachment("data/ratios.json").json())
+```
+
+For five writers and eight sums we computed the average slope with old answers exactly and compared it with the true slope of the new writer. After four steps, as in our loop, the angle is 8 degrees with the ratio of each token, 13 with the geometric mean and 14 without any ratio, on average over the writers. The product should leave no angle. It leaves less than 2 degrees, because our list of answers drops the rarest. So of the three that are used, the ratio of each token corrects best here, and the geometric mean hardly corrects at all.
+
+![Ratios after some steps with the same 512 answers, average of five writers. Above the angle to the true slope, below how far the ratios scatter.](figures/ratios.svg){#fig-variants-ratios}
+
+And the noise? We had predicted that the token ratio is noisier than the geometric mean for all five writers, after 4 and after 32 steps. After 4 steps this failed. It was noisier for three writers and less noisy for two. After 32 steps it held for all, and for two writers by a factor of several thousand and more. We looked where this comes from. For one of the two, a token had become more than 700 000 times as probable, in an answer that the old writer gives less than once in a million times. If we leave out all answers rarer than one in 10 000, which are together at most 0.03 % of the probability, the ratio of each token is noisier for three writers and less noisy for two. So the noise of single tokens is real, but it sits in very rare answers with huge ratios. Long answers have more tokens and more chances for this. We cannot test that with answers of about 20 tokens.
+
+The other half of GSPO is the clip. A geometric mean moves less than the ratio of a single token. After four steps 8 % of the tokens lie outside of 0.8 to 1.2, but only 3 % of the geometric means. With the same range GSPO would be hardly clipped. The authors use 0.0003 and 0.0004 [@zheng2025group, p. 4] for their large model. We chose 0.03 before the comparison, which about half of our answers leave after four steps.
+
+## The parts of DAPO {#sec-variants-dapo}
+
+DAPO is a bundle. Its paper adds one change after the other to GRPO and measures the model on one set of competition problems after each. The share of solved problems goes from 30 to 36, 38, 41, 42 and 50 % [@yu2025dapo, p. 9]. Each row is one number, and the paper reports no repeated trainings, so we do not know how much of it another training would move. We look at the parts one by one and ask what each one does, and whether we could see it.
+
+The average over all tokens. Each token of the round has the same weight, so a long answer counts as much as its length. This is the sum of Dr. GRPO with another constant, which changes a little from round to round. It is in our comparison.
+
+Leaving out silent questions. If all eight answers are right, or all are wrong, their weights are 0. DAPO does not count such a group and writes further answers until the round is full [@yu2025dapo, p. 5]. A silent group adds nothing to the slope. So the average slope of the groups that are kept is
+
+$$
+\frac{\text{average slope of all groups}}{\text{chance of a mixed group}} .
+$$ {#eq-variants-kept}
+
+The direction is the same. What the rule buys is a constant number of useful groups in every step, and the price is answers. A question with the share $P$ needs on average $G / (1 - P^G - (1-P)^G)$ answers for one useful group of $G$. At $P = 0.5$ this is 8.1 for eight answers, at 90 % it is 14, and at 99 % it is 104. It is a batch that grows as the writer gets better. Compared after equal numbers of steps it wins almost by construction. The paper says that more data had to be sampled [@yu2025dapo, p. 9]. We compare after equal numbers of answers, so our DAPO leaves the silent groups out and does not replace them. Then the rule only changes the constant in front of the loss.
+
+```{.python filename="chapters/52-variants/scratch.py"}
+def dapo_loss(new, old, first, weight, chosen, clip=0.2, beta=0.0, high=0.28):
+    gain = clipped((new - old).exp(), weight[:, None], clip, high)
+    used = chosen & (weight != 0)[:, None]                                         # groups with equal rewards are left out
+    return -(gain * used).sum() / used.sum().clamp(min=1)
+```
+
+A wider clip upwards. A token of a right answer may gain up to 28 % before its push stops, where GRPO allows 20 % [@yu2025dapo, p. 8]. The paper explains it with two tokens. One with a probability of 0.01 can rise to 0.012, while one with 0.9 is not held back at all, since $0.9 \cdot 1.2$ is more than 1 [@yu2025dapo, p. 4]. So the clip holds back the rare tokens, and a wider one keeps more variety. In our runs with GRPO the upper limit held back 1.4 % of the tokens in the last step of a round, and the lower one 2.5 %. A change that touches one token in 70 cannot show in our comparison.
+
+A lower reward for very long answers. A model that reaches its length limit is cut off in the middle, and a sound beginning gets the reward 0. DAPO first left these answers out and then used a penalty that grows with the length [@yu2025dapo, p. 7]. Our writer has room for 40 characters and nearly always finishes. Of the test answers in our comparison 0.04 % were cut off. This part cannot be studied here, and we left it out.
+
+## A fair comparison {#sec-variants-fair}
+
+Now the training. All programs practise sums with three and four digits, half and half. We measure the share of right answers to new sums, averaged over the two kinds. Two older acquaintances join the five programs. REINFORCE asks 512 different sums, writes one answer to each and subtracts the average of the round. PPO has the critic of [chapter 48](../48-rlhf/index.qmd).
+
+What does fair mean?
+
+- Every program writes 32 768 answers, 512 in a round, and makes four steps with them
+- Every program had the same five step sizes to choose from, each tried with all five writers. The best one is used
+- The comparison uses new random numbers. The runs that chose the step size do not count
+
+| program | 1 | 3 | 10 | 30 | 100 |
+|---|---|---|---|---|---|
+| GRPO | 68.0 | 77.2 | 78.1 | 73.0 | 0.2 |
+| RLOO | 69.4 | 77.2 | 75.4 | 3.4 | 0.0 |
+| Dr. GRPO | 69.5 | 77.7 | 78.3 | 72.0 | 0.6 |
+| DAPO | 68.9 | 77.7 | 76.7 | 71.4 | 0.0 |
+| GSPO | 68.2 | 77.0 | 78.3 | 73.1 | 34.9 |
+| REINFORCE | 70.3 | 65.0 | 30.1 | 19.7 | 0.0 |
+| PPO | 62.0 | 75.4 | 79.2 | 79.5 | 76.4 |
+
+: The step sizes, in units of 0.00001, and the right answers in % after the training, average of five writers, one run each {#tbl-variants-tuning}
+
+GRPO, for example, gets a step of 0.0001. The best step of REINFORCE is the smallest we tried, so a still smaller one might be better. PPO lowers its step during the training to a tenth and the others do not. Both are weak points of the comparison.
+
+How large must a difference be so that we would notice it? The runs above give an estimate. From writer to writer the difference between a variant and GRPO scattered by up to 1.3 points. We planned ten pairs of runs, five writers with two seeds, and six comparisons with GRPO. If all six together may raise a false alarm in 5 % of cases, a true difference has to be 1.7 points to be found four times in five. The four variants had differed by less than 1 point. So before the run we wrote down that we would see no difference of 1.7 points between them and GRPO.
+
+![Each dot is one run, orange for writers 0 and 4, who can hardly do four digits. The black lines are averages.](figures/comparison.svg){#fig-variants-comparison}
+
+::: {.cb-rows}
+
+| program | step size | after 8192 answers | at the end | difference to GRPO | tokens in a right answer |
+|---|---|---|---|---|---|
+| GRPO | 0.0001 | 72.2 | 78.2 | | 8.1 |
+| RLOO | 0.00003 | 61.5 | 77.4 | −0.8 ± 0.8 | 17.3 |
+| Dr. GRPO | 0.0001 | 73.4 | 78.0 | −0.2 ± 1.4 | 17.8 |
+| DAPO | 0.00003 | 61.8 | 77.9 | −0.3 ± 1.0 | 17.4 |
+| GSPO | 0.0001 | 72.6 | 78.4 | +0.2 ± 1.0 | 9.2 |
+| REINFORCE | 0.00001 | 50.3 | 69.8 | −8.4 ± 3.5 | 15.5 |
+| PPO | 0.0003 | 74.1 | 79.4 | +1.2 ± 1.6 | 10.6 |
+
+: Right answers in % and the difference at the end in points. The intervals hold for all six comparisons together {#tbl-variants-fair}
+
+:::
+
+Dr. GRPO, DAPO and GSPO show no difference to GRPO that we can see. RLOO is a little behind, and its interval just misses 0. The tuning runs had it behind by the same amount. PPO is ahead on average, and the interval contains 0. These intervals treat the two runs of a writer as independent. For the four variants this does little harm, since two runs of one writer differ about as much as runs of two writers. For REINFORCE and PPO the writer matters. If each writer counts only once, their intervals become twice as wide, ±7.2 and ±3.1. What we can say about them stays the same.
+
+After 8192 answers RLOO and DAPO are 10 points behind. Both got the smaller step. For DAPO it had won the tuning by 1 point, which is within the noise, and with the larger step DAPO had 72.6 % at this moment, as much as GRPO. A coarse list of step sizes can decide what a learning curve looks like. For RLOO this explains only a part, with the larger step it had 64.8 %.
+
+REINFORCE with one answer for each sum is far behind, though in [chapter 51](../51-grpo/index.qmd#sec-grpo-training) the same baseline did well for three of the writers with a loss that has ratios and a clip. Here it has neither. In the study of RLOO a simple policy gradient beat PPO by 3 to 20 % of the comparisons [@ahmadian2024back, p. 4]. It started from large models, used a learned judge and made two steps for each round [@ahmadian2024back, p. 26]. Our small writer does not confirm this, and it does not refute it for them.
+
+The last column has the one large difference. With GRPO, 9 of 10 runs end with the number alone as the most common answer to three digits, with GSPO 8 of 10. With RLOO, Dr. GRPO and DAPO all 30 runs end with all steps. The film shows the same writer with both.
+
+{{< video media/kinds.mp4 title="Kinds of answers of writer 1 to sums with three digits in each round, with GRPO above and Dr. GRPO below. With GRPO the number alone takes over, with Dr. GRPO the answer with all steps" >}}
+
+This is what the tiny step in @sec-variants-ours announced. In the paper on Dr. GRPO the division makes the answers longer and longer [@liu2025understanding, p. 7]. Here it makes them shorter. There the long wrong answers matter, here the short right ones. The rule is the same, and the mixture of answers decides what comes out. In our task the short and the long answers reach the same share, so the share does not show it. If the steps are what you want to read, it matters a lot.
+
+We also trained all seven with three digits alone, with the same step sizes and five runs each. The five group programs and PPO end between 99.1 and 99.6 %, and REINFORCE at 94.6 %.
+
+What we have not shown is that the programs are equal. A difference of half a point would have escaped us. The paper on Dr. GRPO reports a higher accuracy than with GRPO, from three runs of each and without naming a test [@liu2025understanding, p. 15]. Nothing here says how the programs compare for a model with billions of weights and answers of thousands of tokens.
+
+## When the steps are too large {#sec-variants-large}
+
+The ratio and its clip should matter when the writer moves far within a round. With the step size 0.0003, three times that of GRPO, we took them away one at a time.
+
+| loss, step size 0.0003 | right at the end |
+|---|---|
+| no ratio (RLOO) | 14.8 % |
+| ratio, no clip | 45.0 % |
+| ratio and clip (Dr. GRPO) | 70.2 % |
+
+: Average of five writers. Apart from the factor 8/7 the three losses have the same first step {#tbl-variants-large}
+
+Both help, as we had predicted. There is a reason. Without a ratio the push on a wrong answer never ends. The loss can always gain by making $\ln p$ still smaller. With the ratio the slope is multiplied by $\rho$, which goes to 0 as the token gets rarer, so the push fades. The clip ends it at a fixed distance.
+
+So the finding that clip and ratio are of no use [@ahmadian2024back, pp. 8-9] may well hold where it was made. There the clip acted less than 5 % of the time. With small steps we lose little without them either. With large steps the training breaks.
+
+At a step size of 0.001 all programs with groups collapsed in the tuning runs, except GSPO. Is it the ratio for the whole answer that saves it, or the narrow clip? We predicted the clip.
+
+| step size 0.001 | clip 0.2 | clip 0.03 |
+|---|---|---|
+| ratio for each token (GRPO) | 0.2 % | 1.9 % |
+| ratio for the whole answer (GSPO) | 1.6 % | 36.3 % |
+
+: Average of five writers {#tbl-variants-narrow}
+
+The prediction was wrong. The narrow clip alone does not save GRPO, and the whole ratio alone does not save GSPO. It takes both. A guess at the reason is that together they stop an entire answer as soon as it has moved a little, while single tokens leave their ranges one after the other. We did not test this. Even with both, 36 % is less than the 48 % that these writers had before any training, so the damage is limited and nothing was won.
+
+This is the point where the authors of GSPO place its advantage too. They report trainings of large models with GRPO that broke down and did not recover [@zheng2025group, p. 3]. We cannot confirm it for them, but the direction agrees.
+
+What to take from all this? If you read about a new variant, ask first which line changed and whether it changes the goal, the noise or only the step size. Then ask whether the two sides had the same answers, the same tuning and enough runs to see the difference that is claimed.
+
+## Exercises
+
+1. A group has the rewards 1, 1, 0, 0, 0. Compute the weights of GRPO, Dr. GRPO and RLOO
+2. A right answer has 30 tokens and a share of 10 %. Two wrong ones have 3 and 60 tokens and 45 % each. The loss divides by the length. Which wrong answer rises in the first step? Work it out as in @sec-variants-length, then look at the play part
+3. Fill in the four functions in `exercise.py` and run it
+4. Every token of an answer with 100 tokens became 2 % more probable. Compute the three ratios of @sec-variants-ratio. Which of them does a clip of 0.2 cut, and which a clip of 0.03?
+5. In late rounds the share of right answers is 99 % for nearly all questions. A colleague uses the filter of DAPO with new answers in place of the silent groups. By how much does a round become more expensive? What would you change about the questions instead?
+6. A report says that a variant is better by 0.8 points. It has ten pairs of runs, and the differences scatter by 1.3 points. Would such an experiment usually find a true difference of this size? How many pairs would it need?
+7. Research question. We found no difference in the share of right answers, but a large one in the length of the answers. Give the writer a limit on the length, so that answers with all steps are sometimes cut. Now the length has a price. State which of the five programs should suffer and by how much, find the smallest difference that you can see with a pilot, and only then train
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The average is 0.4 and the scatter $\sqrt{0.4 \cdot 0.6} = 0.49$. GRPO gives 1.22 and −0.82, Dr. GRPO 0.6 and −0.4. RLOO gives $1 - 1/4 = 0.75$ and $0 - 2/4 = -0.5$, which is 5/4 of Dr. GRPO
+2. The weights are $0.9/30 = 0.03$, $-0.1/3 = -0.0333$ and $-0.1/60 = -0.0017$. Their average is $0.1 \cdot 0.03 - 0.45 \cdot 0.0333 - 0.45 \cdot 0.0017 = -0.0128$. The long wrong answer lies above it and rises, the short one falls
+3. One way to write them is
+
+```{.python filename="chapters/52-variants/solutions.py"}
+def others(pay):
+    return [r - (sum(pay) - r) / (len(pay) - 1) for r in pay]
+
+
+def push(pay, tokens):
+    average = sum(pay) / len(pay)
+    return [(r - average) / t for r, t in zip(pay, tokens)]
+
+
+def whole_ratio(new, old):
+    return exp(sum(a - b for a, b in zip(new, old)) / len(new))
+
+
+def answers_for_one(share, group):
+    return group / (1 - share ** group - (1 - share) ** group)
+```
+
+4. Each token has 1.02, the geometric mean is 1.02, and the product is $1.02^{100} = 7.2$. A clip of 0.2 cuts only the product, and so does a clip of 0.03
+5. One mixed group of eight needs 104 answers on average, 13 times as many as a round without the filter. Harder questions are cheaper. At a share of 50 % nearly every group is mixed
+6. No. With one comparison, 5 % and ten pairs, four of five experiments find a difference of 1.0 times the scatter, here 1.3 points. For 0.8 points about 23 pairs are needed
+7. There is no solution here
+:::

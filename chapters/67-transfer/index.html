@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Old plans that earn under new prices, a start from which one step is enough, and the best learner that a set of jobs allows">
+
+<title>67 Learning to learn – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/68-safety/index.html" rel="next">
+<link href="../../chapters/66-together/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/67-transfer/index.html">Learning to learn</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-transfer-dial" id="toc-sec-transfer-dial" class="nav-link active" data-scroll-target="#sec-transfer-dial">Play first</a></li>
+  <li><a href="#sec-transfer-start" id="toc-sec-transfer-start" class="nav-link" data-scroll-target="#sec-transfer-start">A start for one step</a></li>
+  <li><a href="#sec-transfer-multi" id="toc-sec-transfer-multi" class="nav-link" data-scroll-target="#sec-transfer-multi">One policy for three jobs</a></li>
+  <li><a href="#sec-transfer-features" id="toc-sec-transfer-features" class="nav-link" data-scroll-target="#sec-transfer-features">Old plans, new prices</a></li>
+  <li><a href="#sec-transfer-flat" id="toc-sec-transfer-flat" class="nav-link" data-scroll-target="#sec-transfer-flat">A start for the flat</a></li>
+  <li><a href="#sec-transfer-race" id="toc-sec-transfer-race" class="nav-link" data-scroll-target="#sec-transfer-race">Starts in a race</a></li>
+  <li><a href="#sec-transfer-best" id="toc-sec-transfer-best" class="nav-link" data-scroll-target="#sec-transfer-best">The best learner there is</a></li>
+  <li><a href="#sec-transfer-literature" id="toc-sec-transfer-literature" class="nav-link" data-scroll-target="#sec-transfer-literature">From 1993 to today</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part X, Directions</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/67-transfer/index.html">Learning to learn</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">67</span> <span id="sec-transfer" class="quarto-section-identifier">Learning to learn</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say why one policy for several jobs can be the wrong thing to train</li>
+<li>reuse old plans when only the prices change, and prove that this never hurts</li>
+<li>derive the slope of the loss after a step, and say what the short cut leaves out</li>
+<li>compute the best possible learner for a small set of jobs, and measure others against it</li>
+</ul>
+</div>
+</div>
+<p>This is an optional chapter. You need planning from <a href="../../chapters/07-solving/index.html#sec-policy-iteration">chapter 07</a>, slopes of a softmax policy from <a href="../../chapters/20-policies/index.html#sec-whole-run">chapter 20</a>, and Thompson sampling from <a href="../../chapters/03-bandits/index.html#sec-thompson">chapter 03</a>. The belief of <a href="../../chapters/62-memory/index.html#sec-memory-belief">chapter 62</a> helps in one section.</p>
+<section id="sec-transfer-dial" class="level2">
+<h2 class="anchored" data-anchor-id="sec-transfer-dial">Play first</h2>
+<p>A machine has one dial. Every morning one of two jobs comes in, and each has its own best setting. Job A wants 0 and is steep, so a wrong setting is expensive. Job B wants 10 and is flat. You choose where the dial waits in the night.</p>
+<p>First the machine runs with the setting that it finds. Then switch to the second mode, in which it may take one step downhill for the job of the day before it runs. Find the best waiting place in both modes.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb1" data-startfrom="26" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 25;"><span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> {waitingDial<span class="op">,</span> oldPlans<span class="op">,</span> starts} <span class="im">from</span> <span class="st">"./transfer.js"</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/transfer.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="fu">waitingDial</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>Without a step the dial waits at 2, near the expensive job. With one step it waits at 8, near the other one. Job A is steep, and a steep job corrects itself with one step. Job B needs help from the start.</p>
+<p>So the best start for a machine that learns is not the best setting for a machine that does not. The rest of the chapter is about this difference.</p>
+</section>
+<section id="sec-transfer-start" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-transfer-start">A start for one step</h2>
+<p>Give job <span class="math inline">\(i\)</span> the loss <span class="math inline">\(L_i(\theta) = \tfrac{a_i}{2} (\theta - c_i)^2\)</span> with the steepness <span class="math inline">\(a_i\)</span> and the best setting <span class="math inline">\(c_i\)</span>. A step downhill with step size <span class="math inline">\(\alpha\)</span> goes to</p>
+<p><span class="math display">\[
+\theta_i' = \theta - \alpha L_i'(\theta) , \qquad \theta_i' - c_i = (1 - \alpha a_i)(\theta - c_i) .
+\]</span></p>
+<p>With <span class="math inline">\(\alpha = 0.5\)</span>, job A has <span class="math inline">\(a = 1.6\)</span> and keeps 0.2 of its distance. Job B has <span class="math inline">\(a = 0.4\)</span> and keeps 0.8. The loss after the step is <span class="math inline">\(\tfrac{a_i}{2} (1 - \alpha a_i)^2 (\theta - c_i)^2\)</span>. It is again a parabola in <span class="math inline">\(\theta\)</span>, but with a new weight. The best start is the weighted average of the two best settings, and the weights are</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 18%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>weight of a job</th>
+<th style="text-align: right;">job A, best at 0</th>
+<th style="text-align: right;">job B, best at 10</th>
+<th style="text-align: right;">best start</th>
+<th style="text-align: right;">loss of both after a step</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>no step, <span class="math inline">\(a\)</span></td>
+<td style="text-align: right;">1.6</td>
+<td style="text-align: right;">0.4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">8.32</td>
+</tr>
+<tr class="even">
+<td>one step, <span class="math inline">\(a (1 - \alpha a)^2\)</span></td>
+<td style="text-align: right;">0.064</td>
+<td style="text-align: right;">0.256</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2.56</td>
+</tr>
+<tr class="odd">
+<td>short cut, <span class="math inline">\(a (1 - \alpha a)\)</span></td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">4.00</td>
+</tr>
+</tbody>
+</table>
+<p>This is the idea of <strong>MAML</strong>, model-agnostic meta-learning. The start is trained so that a few steps on a new job lead far <span class="citation" data-cites="finn2017maml"><a href="../../references.html#ref-finn2017maml" role="doc-biblioref">[71, p. 1]</a></span>. For any loss, the chain rule gives the slope of the loss after the step with respect to the start,</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-transfer-maml"><span class="math display">\[
+\frac{d}{d\theta}\, L_i(\theta_i') = L_i'(\theta_i') \,\bigl( 1 - \alpha L_i''(\theta) \bigr) .
+\tag{1}\]</span></span></p>
+<p>With many parameters, <span class="math inline">\(L_i''\)</span> is the matrix of second derivatives. The bracket says how the start moves the end of the step. The short cut leaves the bracket out. It walks down the slope at the end of the step, as if start and end moved together. This is <strong>first-order MAML</strong>, and the table shows what it costs here. In image classification the difference was found to be small <span class="citation" data-cites="finn2017maml"><a href="../../references.html#ref-finn2017maml" role="doc-biblioref">[71, p. 7]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TB
+  S[start θ] --&gt; A[step for&lt;br&gt;job A]
+  S --&gt; B[step for&lt;br&gt;job B]
+  A --&gt; LA[loss of job A&lt;br&gt;after its step]
+  B --&gt; LB[loss of job B&lt;br&gt;after its step]
+  LA --&gt; M[sum]
+  LB --&gt; M
+  M -. "slope, back&lt;br&gt;through&lt;br&gt;the steps" .-&gt; S
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+</section>
+<section id="sec-transfer-multi" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-transfer-multi">One policy for three jobs</h2>
+<p>Now the flat. A parcel belongs to one of three places, the socket, the stairs or the charger, each with the same chance. A run that ends at the right place pays 10, the other two ends pay 0, and each move costs 1. The battery is weak. After every move that would go on, it is empty with a chance of 5 %, and the run ends without pay. This keeps bad policies from wandering for hundreds of moves.</p>
+<p>A robot that is told the job earns 7.53, 4.78 or 3.08 from room B, on average 5.13. What if it is not told?</p>
+<p>The first idea is one policy for all jobs, trained on the average of the totals. The flat depends on the policy alone and not on the job, so this average is the total under averaged prices, 10/3 at each of the three ends. The best policy for them walks to the socket, the end that is close, and earns 1.62. Gradient ascent finds it, too. This is the best that a single policy without memory can do, and it is less than a third of 5.13.</p>
+<p>Training such a policy with one network for many jobs has a second problem. The slopes of different jobs can point against each other, and learning gets unstable <span class="citation" data-cites="teh2017distral"><a href="../../references.html#ref-teh2017distral" role="doc-biblioref">[231, p. 1]</a></span>. One remedy keeps a policy for each job and pulls them all towards a shared one. Another removes from each slope the part that goes against the slope of another job <span class="citation" data-cites="yu2020gradient"><a href="../../references.html#ref-yu2020gradient" role="doc-biblioref">[256, p. 1]</a></span>. Such methods help when the network can tell the jobs apart. They cannot help here, because the robot does not see which job it has.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-transfer-features" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-transfer-features">Old plans, new prices</h2>
+<p>Next, the job is told, but it is new. The rooms and the dice are the same as before, and only the prices of the ends have changed. The robot already has plans for old prices. Do they help?</p>
+<p>Write the reward of a move as events times prices. Our events are an ordinary move, the socket, the stairs and the charger. Let <span class="math inline">\(\boldsymbol\phi\)</span> be the list of these events, 1 for the one that happens, and <span class="math inline">\(\mathbf w\)</span> the list of prices. The usual flat has <span class="math inline">\(\mathbf w = (-1, 3, -10, 10)\)</span>. The value of a policy is then</p>
+<p><span id="eq-transfer-psi"><span class="math display">\[
+Q_\pi(s, a) = \mathbb E_\pi \Bigl[ \sum_{t} \boldsymbol\phi_t^\top \mathbf w \Bigr] = \boldsymbol\psi_\pi(s, a)^\top \mathbf w , \qquad \boldsymbol\psi_\pi(s, a) = \mathbb E_\pi \Bigl[ \sum_t \boldsymbol\phi_t \Bigr] .
+\tag{2}\]</span></span></p>
+<p>The list <span class="math inline">\(\boldsymbol\psi\)</span> counts how often each event is expected from now on. These are the <strong>successor features</strong> of the policy <span class="citation" data-cites="barreto2016successor"><a href="../../references.html#ref-barreto2016successor" role="doc-biblioref">[18, p. 1]</a></span>. The older successor representation counts visits to states <span class="citation" data-cites="dayan1993improving"><a href="../../references.html#ref-dayan1993improving" role="doc-biblioref">[53, p. 4]</a></span>. No price appears in <span class="math inline">\(\boldsymbol\psi\)</span>, so it can be stored. When new prices come, one product tells what every old plan would earn.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/67-transfer/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="chapters/67-transfer/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> future_counts(moves):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""psi[room, move, k]: how often event k is expected from now on, if `moves` is followed after this move."""</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    rooms <span class="op">=</span> np.arange(<span class="dv">8</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    from_room <span class="op">=</span> np.linalg.solve(np.eye(<span class="dv">8</span>) <span class="op">-</span> P[rooms, moves, :<span class="dv">8</span>], COUNTS[rooms, moves])</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> COUNTS <span class="op">+</span> np.einsum(<span class="st">"san,nk-&gt;sak"</span>, P[:, :, :<span class="dv">8</span>], from_room)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>For the plan that brings a parcel to the charger, <span class="math inline">\(\boldsymbol\psi\)</span> in room B for the move → is <span class="math inline">\((3.296,\ 0.103,\ 0.095,\ 0.637)\)</span>. It makes 3.3 ordinary moves on average and reaches the charger in 64 % of the runs. Under the usual prices this is <span class="math inline">\(-3.30 + 0.31 - 0.95 + 6.37 = 2.43\)</span>, or 2.44 without the rounding.</p>
+<p>We could take the best old plan. We can do better, and pick in every room the move with the largest promise of any old plan.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/67-transfer/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="chapters/67-transfer/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> best_of_old(library, prices):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""In every room the move with the largest promise of any old plan."""</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    q <span class="op">=</span> np.array([psi <span class="op">@</span> prices <span class="cf">for</span> psi <span class="kw">in</span> library])      <span class="co"># q[plan, room, move]</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> q.<span class="bu">max</span>(axis<span class="op">=</span><span class="dv">0</span>).argmax(axis<span class="op">=</span><span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The new policy may follow one plan in one room and another plan in the next. No old plan behaves like this, so the promises are not exact for it. Still, it is never worse than any of them.</p>
+<p>Here is why it never hurts. Let <span class="math inline">\(m(s) = \max_i \max_a Q_i(s, a)\)</span> be the largest promise in a room, and suppose we make the chosen move and are then paid <span class="math inline">\(m(s')\)</span> in the next room. Take the plan <span class="math inline">\(i\)</span> and the move <span class="math inline">\(a\)</span> with the largest promise. Then</p>
+<p><span class="math display">\[
+\mathbb E \bigl[ r + m(s') \bigr] \;\ge\; \mathbb E \bigl[ r + Q_i(s', \pi_i(s')) \bigr] = Q_i(s, a) = m(s) ,
+\]</span></p>
+<p>because <span class="math inline">\(m(s')\)</span> is at least the value of plan <span class="math inline">\(i\)</span> in the next room. So one move and then <span class="math inline">\(m\)</span> is worth at least <span class="math inline">\(m\)</span>. Use this again in the next room, and again. The value of the new policy is at least <span class="math inline">\(m(s)\)</span> everywhere, and this is at least the value of every old plan. The step is called <strong>generalised policy improvement</strong>, and with estimated values the loss grows with their error <span class="citation" data-cites="barreto2016successor"><a href="../../references.html#ref-barreto2016successor" role="doc-biblioref">[18, p. 5]</a></span>. With a single old plan it is the policy improvement of <a href="../../chapters/07-solving/index.html#sec-policy-iteration">chapter 07</a>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="122" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 121;"><span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a><span class="fu">oldPlans</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>At the first setting the three old plans earn 3.77, −9.34 and 2.75, and the combined plan earns 4.09, which is the best possible. The sliders have 180 settings. In all of them the combined plan is the best one from room B, and in 60 it is better than every old plan. So these three old plans are a good library.</p>
+<p>Old plans are usually not chosen so well. How many are enough then? We drew old and new prices at random, between 0 and 10 for the socket and the charger and between −10 and 10 for the stairs. For each number of old plans there are 40 sets of plans with 200 new price lists each. All values are exact.</p>
+<div id="fig-transfer-library" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-transfer-library-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/library.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: Left, how often the combined plan is the best plan from room B. Right, how much the total from room B falls short of the best, for the best single old plan and for the combined one."><img src="figures/library.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-transfer-library-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Left, how often the combined plan is the best plan from room B. Right, how much the total from room B falls short of the best, for the best single old plan and for the combined one.
+</figcaption>
+</figure>
+</div>
+<p>With one old plan the combined plan is the best one in 67 % of the cases, with three in 86 % and with ten in 98 %. With three old plans the best of them loses 0.50 on average, and the combined plan 0.13. The flat has few good plans, so this is an easy case.</p>
+<p>The idea has two limits. The rooms and the dice must stay the same, and the events must be known, or be learned as features in which the reward is linear.</p>
+</section>
+<section id="sec-transfer-flat" class="level2">
+<h2 class="anchored" data-anchor-id="sec-transfer-flat">A start for the flat</h2>
+<p>Back to the robot that is not told the job. It may now try, and learn from the pay. We give it the policy gradient of <a href="../../chapters/20-policies/index.html#sec-whole-run">chapter 20</a> with the step size 0.5, and ask for the best start.</p>
+<p>The rooms are known here, so the average total of a policy is the solution of 8 linear equations. PyTorch can differentiate through the solution, through the step, and through several steps. <a href="#eq-transfer-maml" class="quarto-xref">Equation&nbsp;<span>1</span></a> needs no code of its own.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/67-transfer/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/67-transfer/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> adapt(h, alpha, steps):</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Steps uphill for every job by itself. The result still depends on h, and so do its slopes."""</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(steps):</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        slope, <span class="op">=</span> torch.autograd.grad(totals(h).<span class="bu">sum</span>(), h, create_graph<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        h <span class="op">=</span> h <span class="op">+</span> alpha <span class="op">*</span> slope</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> h</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The argument <code>create_graph=True</code> keeps the calculation of the slope, so that it can be differentiated once more. Without it the start would get the slope of the short cut. <code>find_start</code> then climbs the average of the three totals after the steps. With 0 steps it finds the best single policy.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="154" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 153;"><span id="cb6-154"><a href="#cb6-154" aria-hidden="true" tabindex="-1"></a><span class="fu">starts</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>Look at the first pictures of the four starts. The best single policy is sure of itself in all rooms on its way. Its average total is still 1.62 after ten steps. For a softmax the slope of a preference contains the chance of the move, and a move with a chance of almost 0 is almost never tried. A policy that is sure cannot learn.</p>
+<p>The start for one step is poor before the step, with an average total of −2.59. In rooms B and C it leaves two moves open. One step brings the average to 2.27. After that it hardly gains. Choose the charger job to see why. This start has given up the charger, and after ten steps the job still earns −1.65 where 3.08 is possible. Within one step two jobs can be rescued, and three cannot.</p>
+<p>On average over the eight starts of our runs, the start for three steps is worse before the first step and after it. From the third step on it is better, and after ten steps it earns 4.84 on average. What a start is good for depends on the number of steps it was made for.</p>
+<p>A trained policy is judged as it is. A trained start is judged after its steps, and its totals before them say nothing about its quality.</p>
+</section>
+<section id="sec-transfer-race" class="level2">
+<h2 class="anchored" data-anchor-id="sec-transfer-race">Starts in a race</h2>
+<p>In the part above, every step used the exact slope. A robot has only its runs. So we let each start learn from 20 runs for a step, for 30 steps, for each job. There are 40 repetitions with 8 different starts of each kind, and the total of the policy reached is computed exactly.</p>
+<div id="fig-transfer-race" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-transfer-race-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/race.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: Average total over the three jobs, for the policy after each step. The bands are two standard errors wide on each side. The dotted line belongs to a robot that is told the job."><img src="figures/race.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-transfer-race-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Average total over the three jobs, for the policy after each step. The bands are two standard errors wide on each side. The dotted line belongs to a robot that is told the job.
+</figcaption>
+</figure>
+</div>
+<div id="tbl-transfer-race" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-transfer-race-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Average total after the steps, with 20 runs for a step. The largest standard error is 0.28 at 0 steps, where only the starts differ, and 0.20 after the first step
+</figcaption>
+<div aria-describedby="tbl-transfer-race-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 21%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>start</th>
+<th style="text-align: right;">0 steps</th>
+<th style="text-align: right;">1 step</th>
+<th style="text-align: right;">3 steps</th>
+<th style="text-align: right;">10 steps</th>
+<th style="text-align: right;">30 steps</th>
+<th style="text-align: right;">moves used in 30 steps</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>equal chances</td>
+<td style="text-align: right;">−8.24</td>
+<td style="text-align: right;">−2.25</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">3.14</td>
+<td style="text-align: right;">4.13</td>
+<td style="text-align: right;">2216</td>
+</tr>
+<tr class="even">
+<td>best single policy</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">1438</td>
+</tr>
+<tr class="odd">
+<td>made for one step</td>
+<td style="text-align: right;">−2.59</td>
+<td style="text-align: right;">1.95</td>
+<td style="text-align: right;">2.84</td>
+<td style="text-align: right;">3.22</td>
+<td style="text-align: right;">3.34</td>
+<td style="text-align: right;">1788</td>
+</tr>
+<tr class="even">
+<td>made for three steps</td>
+<td style="text-align: right;">−5.01</td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">3.61</td>
+<td style="text-align: right;">4.61</td>
+<td style="text-align: right;">4.84</td>
+<td style="text-align: right;">2165</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The order changes along the way. The best single policy is ahead at first and never moves. After one and two steps the start made for one step leads, from the third step on the start made for three. The learner with equal chances overtakes the start for one step between 10 and 15 steps, although it is 4.2 behind it after the first. A comparison after a single number of steps would hide this.</p>
+<p>With only 5 runs for a step the picture is the same with more noise. After three steps the start for three steps has 2.02 and equal chances −1.13.</p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>What was predicted, and what failed
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Written down after a pilot with other seeds and before this run. After one step the start made for one step is at least 3 above equal chances (it was 4.2). After three steps the start made for three is at least 2 above equal chances and 0.3 above the start for one step (2.7 and 0.8). After 30 steps equal chances are at least 0.5 above the start for one step (0.8). The best single policy gains less than 0.1 (0.00). With 5 runs for a step the start for three steps leads by at least 1 after three steps, without a pilot (3.2). With three old plans the combined plan is the best one for at least 80 % of new prices, without a pilot in this world (86 %). None of the six failed. The first four were cautious, because the pilot had shown larger differences.</p>
+</div>
+</div>
+<p>The slope from runs is the only noisy part here. The starts themselves were found with exact slopes of a known flat. With a network and sampled jobs, the slope of <a href="#eq-transfer-maml" class="quarto-xref">Equation&nbsp;<span>1</span></a> has to be estimated from runs before and after the step, and this is far noisier. Even with exact slopes, finding a start took 1500 rounds with three jobs each. This cost is paid once, before the job comes, and it is worth it only if many jobs follow.</p>
+</section>
+<section id="sec-transfer-best" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-transfer-best">The best learner there is</h2>
+<p>A policy gradient knows nothing about parcels. It needs dozens of runs to find out what a thoughtful robot sees after one. If the parcel was not wanted at the socket, it belongs to the stairs or the charger.</p>
+<p>There are only three jobs, so we can compute the best learner. What it knows after some runs is the set of jobs that are still possible. This is a belief, as in <a href="../../chapters/62-memory/index.html#sec-memory-belief">chapter 62</a>. Let <span class="math inline">\(W_n(M)\)</span> be the largest expected sum of the next <span class="math inline">\(n\)</span> runs when the jobs in the set <span class="math inline">\(M\)</span> are possible, all with the same chance. A run that ends at place <span class="math inline">\(e\)</span> gives one of two answers. With the chance <span class="math inline">\(1 / |M|\)</span>, if <span class="math inline">\(e\)</span> is in <span class="math inline">\(M\)</span>, it pays 10 and the job is known. Otherwise <span class="math inline">\(e\)</span> is crossed out. If the battery is empty before an end is reached, nothing is learned and <span class="math inline">\(W_{n-1}(M)\)</span> remains. An end is worth</p>
+<p><span id="eq-transfer-belief"><span class="math display">\[
+\frac{1}{|M|} \bigl( 10 + W_{n-1}(\{e\}) \bigr) + \Bigl( 1 - \frac{1}{|M|} \Bigr)\, W_{n-1}(M \setminus \{e\}) .
+\tag{3}\]</span></span></p>
+<p>These numbers are prices, and the best plan for the next run is found by value iteration with them. An end is paid for its parcel and for its news.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/67-transfer/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/67-transfer/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> end <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">3</span>):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>        right <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> <span class="bu">len</span>(open_jobs) <span class="cf">if</span> end <span class="kw">in</span> open_jobs <span class="cf">else</span> <span class="dv">0</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>        prices[end] <span class="op">=</span> right <span class="op">*</span> (<span class="dv">10</span> <span class="op">+</span> best_learner((end,), runs <span class="op">-</span> <span class="dv">1</span>)[<span class="dv">0</span>])</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> right <span class="op">&lt;</span> <span class="dv">1</span>:</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>            prices[end] <span class="op">+=</span> (<span class="dv">1</span> <span class="op">-</span> right) <span class="op">*</span> best_learner(after(open_jobs, end), runs <span class="op">-</span> <span class="dv">1</span>)[<span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>With one run this is the best single policy with 1.62. We checked the case of two runs against all 65 536 plans for the first run.</p>
+<div id="tbl-transfer-learners" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-transfer-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Exact expected sums from room B, the job unknown at the start
+</figcaption>
+<div aria-describedby="tbl-transfer-learners-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">runs</th>
+<th style="text-align: right;">best learner, sum of all runs</th>
+<th style="text-align: right;">guesser, sum of all runs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1.62</td>
+<td style="text-align: right;">0.40</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4.85</td>
+<td style="text-align: right;">2.91</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">9.46</td>
+<td style="text-align: right;">7.32</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">19.56</td>
+<td style="text-align: right;">17.37</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The best learner always walks to the socket first, because it is close. If this fails, it does not choose between stairs and charger by lot. It has one plan for both that uses the slips.</p>
+<p>The <strong>guesser</strong> in the last column is Thompson sampling. Before each run it draws one of the possible jobs and does the best for it. It never plans for two jobs at once, and this costs about 2 over five runs. Most of it is lost in the first two.</p>
+<p>In five runs the best learner collects 3.9 for each run, while it learns. The start for three steps needs 80 runs to reach a policy of this value, and the learner with equal chances 440. The comparison is unfair in one way. The best learner uses the list of jobs, the rooms and the dice, and it breaks down when a fourth job comes. The gradient steps go on working. A meta-learner is good because of what it assumes.</p>
+<section id="sec-transfer-networks" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-transfer-networks">Networks that learn to learn</h3>
+<p>The belief recursion needs a small world. For larger ones there are networks, and most follow one of three patterns.</p>
+<ul>
+<li>a start and steps, as in MAML. The rule for learning is fixed and only the start is trained</li>
+<li>a memory. A recurrent network sees moves and rewards, and its memory is kept from one run to the next within the same job. It is trained by an ordinary RL method on the sum over several runs <span class="citation" data-cites="duan2016rl2 wang2016learning"><a href="../../references.html#ref-duan2016rl2" role="doc-biblioref">[60, p. 3]</a>, <a href="../../references.html#ref-wang2016learning" role="doc-biblioref">[240, p. 1]</a></span>. Its goal is then our <span class="math inline">\(W_n\)</span>, so at best it becomes the best learner</li>
+<li>a guess about the job. PEARL trains a network that turns past steps into a distribution over a hidden description of the job, draws one description and acts for it <span class="citation" data-cites="rakelly2019efficient"><a href="../../references.html#ref-rakelly2019efficient" role="doc-biblioref">[195, pp. 1, 2]</a></span>. This is our guesser. VariBAD gives the whole distribution to the policy, so that the policy can plan for its own uncertainty <span class="citation" data-cites="zintgraf2019varibad"><a href="../../references.html#ref-zintgraf2019varibad" role="doc-biblioref">[270, p. 1]</a></span></li>
+</ul>
+<div class="no-row-height column-margin column-container"><div id="ref-raghu2019rapid" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[194] </div><div class="csl-right-inline">A. Raghu, M. Raghu, S. Bengio, and O. Vinyals, <span>‘Rapid learning or feature reuse? <span>Towards</span> understanding the effectiveness of <span>MAML</span>’</span>, in <em>International conference on learning representations</em>, 2020. Available: <a href="https://arxiv.org/abs/1909.09157">https://arxiv.org/abs/1909.09157</a></div>
+</div></div><p>What do networks learn in MAML? One study froze all layers but the last during the steps for a new task and lost nothing on common tests. Its conclusion is that the start holds features that can be used for all tasks, and the steps change little <span class="citation" data-cites="raghu2019rapid"><a href="../../references.html#ref-raghu2019rapid" role="doc-biblioref">[194, p. 1]</a></span>. Our table of preferences has no features, so it says nothing about this.</p>
+</section>
+</section>
+<section id="sec-transfer-literature" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-transfer-literature">From 1993 to today</h2>
+<div class="cb-rows page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 41%">
+<col style="width: 46%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>year</th>
+<th>work</th>
+<th>what it added, and what it left open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1993</td>
+<td>successor representation <span class="citation" data-cites="dayan1993improving"><a href="../../references.html#ref-dayan1993improving" role="doc-biblioref">[53, pp. 4–5]</a></span></td>
+<td>value as expected visits times rewards. For one policy</td>
+</tr>
+<tr class="even">
+<td>2016</td>
+<td>successor features with generalised policy improvement <span class="citation" data-cites="barreto2016successor"><a href="../../references.html#ref-barreto2016successor" role="doc-biblioref">[18, p. 1]</a></span></td>
+<td>many policies, features in place of states, a bound for the loss. The world has to stay the same</td>
+</tr>
+<tr class="odd">
+<td>2016</td>
+<td>RL² <span class="citation" data-cites="duan2016rl2"><a href="../../references.html#ref-duan2016rl2" role="doc-biblioref">[60, p. 1]</a></span> and learning to reinforcement learn <span class="citation" data-cites="wang2016learning"><a href="../../references.html#ref-wang2016learning" role="doc-biblioref">[240, p. 1]</a></span></td>
+<td>the learner itself is a recurrent network. Long training, and the learner is only as general as its jobs</td>
+</tr>
+<tr class="even">
+<td>2017</td>
+<td>MAML <span class="citation" data-cites="finn2017maml"><a href="../../references.html#ref-finn2017maml" role="doc-biblioref">[71, p. 1]</a></span></td>
+<td>a start trained through the steps. Second derivatives are expensive</td>
+</tr>
+<tr class="odd">
+<td>2017, 2020</td>
+<td>Distral <span class="citation" data-cites="teh2017distral"><a href="../../references.html#ref-teh2017distral" role="doc-biblioref">[231, p. 1]</a></span> and gradient surgery <span class="citation" data-cites="yu2020gradient"><a href="../../references.html#ref-yu2020gradient" role="doc-biblioref">[256, p. 1]</a></span></td>
+<td>several known jobs at once, with less conflict between them</td>
+</tr>
+<tr class="even">
+<td>2018</td>
+<td>first-order MAML and Reptile <span class="citation" data-cites="nichol2018firstorder"><a href="../../references.html#ref-nichol2018firstorder" role="doc-biblioref">[166, p. 1]</a></span></td>
+<td>starts without second derivatives</td>
+</tr>
+<tr class="odd">
+<td>2019</td>
+<td>PEARL <span class="citation" data-cites="rakelly2019efficient"><a href="../../references.html#ref-rakelly2019efficient" role="doc-biblioref">[195, p. 1]</a></span> and VariBAD <span class="citation" data-cites="zintgraf2019varibad"><a href="../../references.html#ref-zintgraf2019varibad" role="doc-biblioref">[270, p. 1]</a></span></td>
+<td>a learned belief about the job</td>
+</tr>
+<tr class="even">
+<td>2025</td>
+<td>tutorial on meta-RL <span class="citation" data-cites="beck2025tutorial"><a href="../../references.html#ref-beck2025tutorial" role="doc-biblioref">[19, p. 242]</a></span></td>
+<td>sorts these methods. The Bayes-optimal learner in it is the best learner of our section</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-dayan1993improving" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[53] </div><div class="csl-right-inline">P. Dayan, <span>‘Improving generalisation for temporal difference learning: The successor representation’</span>, <em>Neural Computation</em>, vol. 5, no. 4, pp. 613–624, 1993.</div>
+</div><div id="ref-barreto2016successor" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[18] </div><div class="csl-right-inline">A. Barreto <em>et al.</em>, <span>‘Successor features for transfer in reinforcement learning’</span>, in <em>Advances in neural information processing systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1606.05312">https://arxiv.org/abs/1606.05312</a></div>
+</div><div id="ref-duan2016rl2" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[60] </div><div class="csl-right-inline">Y. Duan, J. Schulman, X. Chen, P. L. Bartlett, I. Sutskever, and P. Abbeel, <span>‘<span>RL</span><span class="math inline">\(^2\)</span>: Fast reinforcement learning via slow reinforcement learning’</span>, <em>arXiv preprint arXiv:1611.02779</em>, 2016, Available: <a href="https://arxiv.org/abs/1611.02779">https://arxiv.org/abs/1611.02779</a></div>
+</div><div id="ref-wang2016learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[240] </div><div class="csl-right-inline">J. X. Wang <em>et al.</em>, <span>‘Learning to reinforcement learn’</span>, <em>arXiv preprint arXiv:1611.05763</em>, 2016, Available: <a href="https://arxiv.org/abs/1611.05763">https://arxiv.org/abs/1611.05763</a></div>
+</div><div id="ref-finn2017maml" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[71] </div><div class="csl-right-inline">C. Finn, P. Abbeel, and S. Levine, <span>‘Model-agnostic meta-learning for fast adaptation of deep networks’</span>, in <em>International conference on machine learning</em>, 2017. Available: <a href="https://arxiv.org/abs/1703.03400">https://arxiv.org/abs/1703.03400</a></div>
+</div><div id="ref-teh2017distral" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[231] </div><div class="csl-right-inline">Y. W. Teh <em>et al.</em>, <span>‘Distral: Robust multitask reinforcement learning’</span>, in <em>Advances in neural information processing systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1707.04175">https://arxiv.org/abs/1707.04175</a></div>
+</div><div id="ref-yu2020gradient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[256] </div><div class="csl-right-inline">T. Yu, S. Kumar, A. Gupta, S. Levine, K. Hausman, and C. Finn, <span>‘Gradient surgery for multi-task learning’</span>, in <em>Advances in neural information processing systems</em>, 2020. Available: <a href="https://arxiv.org/abs/2001.06782">https://arxiv.org/abs/2001.06782</a></div>
+</div><div id="ref-nichol2018firstorder" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[166] </div><div class="csl-right-inline">A. Nichol, J. Achiam, and J. Schulman, <span>‘On first-order meta-learning algorithms’</span>, <em>arXiv preprint arXiv:1803.02999</em>, 2018, Available: <a href="https://arxiv.org/abs/1803.02999">https://arxiv.org/abs/1803.02999</a></div>
+</div><div id="ref-rakelly2019efficient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[195] </div><div class="csl-right-inline">K. Rakelly, A. Zhou, D. Quillen, C. Finn, and S. Levine, <span>‘Efficient off-policy meta-reinforcement learning via probabilistic context variables’</span>, in <em>International conference on machine learning</em>, 2019. Available: <a href="https://arxiv.org/abs/1903.08254">https://arxiv.org/abs/1903.08254</a></div>
+</div><div id="ref-zintgraf2019varibad" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[270] </div><div class="csl-right-inline">L. Zintgraf <em>et al.</em>, <span>‘<span>VariBAD</span>: A very good method for <span>Bayes</span>-adaptive deep <span>RL</span> via meta-learning’</span>, in <em>International conference on learning representations</em>, 2020. Available: <a href="https://arxiv.org/abs/1910.08348">https://arxiv.org/abs/1910.08348</a></div>
+</div><div id="ref-beck2025tutorial" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">J. Beck <em>et al.</em>, <span>‘A tutorial on meta-reinforcement learning’</span>, <em>Foundations and Trends in Machine Learning</em>, vol. 18, no. 2–3, pp. 224–384, 2025, Available: <a href="https://arxiv.org/abs/2301.08028">https://arxiv.org/abs/2301.08028</a></div>
+</div></div></div>
+<p>Open is above all what happens with jobs that are unlike those of the training. All methods here were trained and tested on the same three jobs. The next question, whether a policy still works in a flat that it has never seen, is the subject of <a href="../../chapters/69-generalisation/index.html">chapter 69</a>.</p>
+</section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<ol type="1">
+<li>A third job with the best setting 4 and the steepness 2 joins the two of the dial, with the same step size 0.5. Where does the dial wait now, with and without a step? Why does the new job change so little with a step?</li>
+<li>Fill in the three functions in <code>exercise.py</code> and run it</li>
+<li>Take <span class="math inline">\(\alpha = 1.25\)</span> for the dial. What are the factors of the two jobs, and where is the best start for one step? What does the short cut do?</li>
+<li>A plan has <span class="math inline">\(\boldsymbol\psi = (4, 0.2, 0.1, 0.5)\)</span> in the first room and another one <span class="math inline">\((2, 0.6, 0.1, 0)\)</span>, both for the same move. For which price of the charger is the first plan better, if a move costs 1, the socket pays 3 and the stairs −10?</li>
+<li>Change the slip of the floor and use the old <span class="math inline">\(\boldsymbol\psi\)</span> with the usual prices. Which step of the proof breaks? Find a case in which the combined plan is worse than an old one</li>
+<li>The robot has 3 runs in all and is told that the job is the stairs or the charger. Use <code>best_learner</code> to find the expected sum of the three runs. How much more is this than for a robot that forgets everything between runs?</li>
+<li>Research question. The start for three steps was made with exact slopes and used with slopes from 20 runs. Would a start that knows about the noise look different? Plan the smallest experiment that could show it, and say how many repetitions it needs</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solutions
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Without a step the weights are 1.6, 0.4 and 2, so the start is <span class="math inline">\((0 + 4 + 8)/4 = 3\)</span>. With a step the third job has the factor <span class="math inline">\(1 - 0.5 \times 2 = 0\)</span>. It reaches its best setting from everywhere, its weight is 0, and the start stays at 8</li>
+<li>One way to write them is</li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/67-transfer/solutions.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/67-transfer/solutions.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> one_step_losses(start, jobs, alpha):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    ends <span class="op">=</span> [start <span class="op">-</span> alpha <span class="op">*</span> a <span class="op">*</span> (start <span class="op">-</span> c) <span class="cf">for</span> c, a <span class="kw">in</span> jobs]</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [a <span class="op">/</span> <span class="dv">2</span> <span class="op">*</span> (end <span class="op">-</span> c) <span class="op">**</span> <span class="dv">2</span> <span class="cf">for</span> end, (c, a) <span class="kw">in</span> <span class="bu">zip</span>(ends, jobs)]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> best_waiting_place(jobs, alpha):</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    weights <span class="op">=</span> [a <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> alpha <span class="op">*</span> a) <span class="op">**</span> <span class="dv">2</span> <span class="cf">for</span> c, a <span class="kw">in</span> jobs]</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sum</span>(w <span class="op">*</span> c <span class="cf">for</span> w, (c, a) <span class="kw">in</span> <span class="bu">zip</span>(weights, jobs)) <span class="op">/</span> <span class="bu">sum</span>(weights)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> combined_move(counts, prices):</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    promise <span class="op">=</span> <span class="kw">lambda</span> events: <span class="bu">sum</span>(n <span class="op">*</span> p <span class="cf">for</span> n, p <span class="kw">in</span> <span class="bu">zip</span>(events, prices))</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    best <span class="op">=</span> [<span class="bu">max</span>(promise(plan[move]) <span class="cf">for</span> plan <span class="kw">in</span> counts) <span class="cf">for</span> move <span class="kw">in</span> <span class="bu">range</span>(<span class="bu">len</span>(counts[<span class="dv">0</span>]))]</span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> best.index(<span class="bu">max</span>(best)), <span class="bu">max</span>(best)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ol start="3" type="1">
+<li>The factors are <span class="math inline">\(1 - 2 = -1\)</span> for job A and <span class="math inline">\(1 - 0.5 = 0.5\)</span> for job B. Job A jumps to the other side and keeps its distance. The weights are 1.6 and 0.1, so the start is <span class="math inline">\(1/1.7 = 0.59\)</span>. The short cut has the weights −1.6 and 0.2, and their sum is negative. It walks away without end, because it pushes the start towards the far side of job A</li>
+<li>The first plan promises <span class="math inline">\(-4 + 0.6 - 1 + 0.5\,w = 0.5\,w - 4.4\)</span> and the second <span class="math inline">\(-2 + 1.8 - 1 = -1.2\)</span>. The first is better for <span class="math inline">\(w &gt; 6.4\)</span></li>
+<li>The equality in the proof breaks. It needs that <span class="math inline">\(Q_i\)</span> is the true value of plan <span class="math inline">\(i\)</span> in the present world. With old counts in a new world, the promise of a plan can be too large, and the combined plan follows it. With a slip of 0.4 the combined plan gets −1.11 from room B and the old plan for the socket −0.60</li>
+<li>The three runs are worth 8.29. A robot that forgets gets <span class="math inline">\(3 \times 1.236 = 3.71\)</span>. So the news is worth 4.58</li>
+<li>There is no solution here. The race gives the spread between repetitions, and with it the number needed for a given difference</li>
+</ol>
+</div>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImltcG9ydCB7d2FpdGluZ0RpYWwsIG9sZFBsYW5zLCBzdGFydHN9IGZyb20gXCIuL3RyYW5zZmVyLmpzXCJcbnBhZ2UgPSBGaWxlQXR0YWNobWVudChcImRhdGEvdHJhbnNmZXIuanNvblwiKS5qc29uKClcbndhaXRpbmdEaWFsKHBhZ2UpXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTIiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJvbGRQbGFucyhwYWdlKVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0zIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoic3RhcnRzKHBhZ2UpXG4ifV19
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/67-transfer";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/66-together/index.html" class="pagination-link" aria-label="Several learners">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Several learners</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/68-safety/index.html" class="pagination-link" aria-label="Rules that must hold">
+        <span class="nav-page-text">Rules that must hold</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Decide between two routes on a slippery floor, and find out how many runs a fair decision takes">
+
+<title>01 Probability – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/02-descent/index.html" rel="next">
+<link href="../../chapters/00-the-problem/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
+<link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/00-the-problem/index.html">Foundations</a></li><li class="breadcrumb-item"><a href="../../chapters/01-probability/index.html">Probability</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-probability/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-bet" id="toc-sec-bet" class="nav-link active" data-scroll-target="#sec-bet">Play first</a></li>
+  <li><a href="#sec-move" id="toc-sec-move" class="nav-link" data-scroll-target="#sec-move">One slippery move</a></li>
+  <li><a href="#sec-run" id="toc-sec-run" class="nav-link" data-scroll-target="#sec-run">A whole run</a></li>
+  <li><a href="#sec-given" id="toc-sec-given" class="nav-link" data-scroll-target="#sec-given">What a dot tells you</a></li>
+  <li><a href="#sec-expectation" id="toc-sec-expectation" class="nav-link" data-scroll-target="#sec-expectation">The long-run average</a></li>
+  <li><a href="#sec-average" id="toc-sec-average" class="nav-link" data-scroll-target="#sec-average">When nobody gives you the table</a></li>
+  <li><a href="#sec-spread" id="toc-sec-spread" class="nav-link" data-scroll-target="#sec-spread">How far off is an average?</a></li>
+  <li><a href="#sec-normal" id="toc-sec-normal" class="nav-link" data-scroll-target="#sec-normal">The shape of an average</a></li>
+  <li><a href="#sec-luck" id="toc-sec-luck" class="nav-link" data-scroll-target="#sec-luck">Sharing the luck</a></li>
+  <li><a href="#sec-fooled" id="toc-sec-fooled" class="nav-link" data-scroll-target="#sec-fooled">Two ways to be fooled by an average</a></li>
+  <li><a href="#sec-probability-next" id="toc-sec-probability-next" class="nav-link" data-scroll-target="#sec-probability-next">Where this goes</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part I, Foundations</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/00-the-problem/index.html">Foundations</a></li><li class="breadcrumb-item"><a href="../../chapters/01-probability/index.html">Probability</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">01</span> <span id="sec-probability" class="quarto-section-identifier">Probability</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>write down the distribution of an uncertain result and draw samples from it with a few lines of code</li>
+<li>compute an expectation by hand, also when it depends on what happens next</li>
+<li>say how far an average of <span class="math inline">\(n\)</span> runs is likely to be from the truth</li>
+<li>decide how many runs a comparison of two methods needs</li>
+</ul>
+</div>
+</div>
+<p>You need <a href="../../chapters/00-the-problem/index.html">chapter 00</a> and the Python used there. The mathematics is sums, products and one square root.</p>
+<section id="sec-bet" class="level2">
+<h2 class="anchored" data-anchor-id="sec-bet">Play first</h2>
+<p>The robot of the last chapter is back in its flat, and now the floor is slippery. One move in five goes wrong and takes the robot sideways, so the same route brings a different total each time.</p>
+<p>Two robots stand in room A. Blue always drives one route and orange always drives another. Both are on their way to the charger, and you are not told who takes which route. As before, each move costs 1 point and the charger pays 10, so a perfect run brings 6. A run that slips costs more moves or ends in the wrong place. Below −10 means that the robot fell down the stairs.</p>
+<p>Run them as often as you like. Each run adds a dot, and the upright line marks the average. When you believe you know which robot has the better route, place your bet. Then play a few more rounds, because one bet may be luck.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb1" data-startfrom="34" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 33;"><span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> {betGame<span class="op">,</span> sampler<span class="op">,</span> runningAverages} <span class="im">from</span> <span class="st">"./luck.js"</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>routes <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/routes.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="fu">betGame</span>(routes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Before you read on
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>How many runs did you want to see before you bet? Write the number down. At the end of <a href="#sec-spread" class="quarto-xref"><span>How far off is an average?</span></a> you can compare it with the number that a fair decision needs.</p>
+</div>
+</div>
+</section>
+<section id="sec-move" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-move">One slippery move</h2>
+<p>When the wheels are told to go right, they go right in 8 of 10 cases, up in 1 and down in 1. Before the move nobody can say which it will be, but the list of possible results with a number for each is known. Such a list is a <strong>distribution</strong>, and its numbers are <strong>probabilities</strong>. None of them is negative, and together they are 1 <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 19]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>SIDES <span class="op">=</span> {<span class="st">"up"</span>: (<span class="st">"left"</span>, <span class="st">"right"</span>), <span class="st">"down"</span>: (<span class="st">"left"</span>, <span class="st">"right"</span>),</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>         <span class="st">"left"</span>: (<span class="st">"up"</span>, <span class="st">"down"</span>), <span class="st">"right"</span>: (<span class="st">"up"</span>, <span class="st">"down"</span>)}</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> wheels(action, slip<span class="op">=</span><span class="fl">0.2</span>):</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Where the robot really goes: {direction: probability}."""</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    one, other <span class="op">=</span> SIDES[action]</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {action: <span class="dv">1</span> <span class="op">-</span> slip, one: slip <span class="op">/</span> <span class="dv">2</span>, other: slip <span class="op">/</span> <span class="dv">2</span>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>A probability of 0.8 is a statement about many tries. If the move is repeated a large number of times, about 80&nbsp;% of the tries should go right <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 2]</a></span>. It says nothing certain about the next one.</p>
+<div class="no-row-height column-margin column-container"></div><p>What the agent notices is the room it lands in. In room B there are walls above and below, so both ways of slipping leave the robot where it is. Two different accidents have the same result, and their probabilities are added.</p>
+<div id="tbl-move" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-move-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: The distribution of one move. The last two rows are what the agent can see.
+</figcaption>
+<div aria-describedby="tbl-move-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Told to go right in B</th>
+<th style="text-align: left;">Direction</th>
+<th style="text-align: left;">Result</th>
+<th style="text-align: right;">Probability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">wheels hold</td>
+<td style="text-align: left;">right</td>
+<td style="text-align: left;">room C</td>
+<td style="text-align: right;">0.8</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">slip</td>
+<td style="text-align: left;">up, a wall</td>
+<td style="text-align: left;">room B</td>
+<td style="text-align: right;">0.1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">slip</td>
+<td style="text-align: left;">down, a wall</td>
+<td style="text-align: left;">room B</td>
+<td style="text-align: right;">0.1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>room C</strong></td>
+<td style="text-align: right;"><strong>0.8</strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><strong>room B</strong></td>
+<td style="text-align: right;"><strong>0.2</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p><code>step</code> is the function from <a href="../../chapters/00-the-problem/index.html">chapter 00</a>, unchanged. <code>answers</code> runs it for each direction and adds up what lands on the same answer.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> answers(room, action):</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""All answers of the world to one action: {answer: probability}."""</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> {}</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> direction, p <span class="kw">in</span> wheels(action).items():</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>        answer <span class="op">=</span> step(room, direction)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>        result[answer] <span class="op">=</span> result.get(answer, <span class="dv">0</span>) <span class="op">+</span> p</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>These probabilities hold for one room and one action, and another room has others. The usual notation puts what is known behind a bar. <span class="math inline">\(p(\text{C} \mid \text{B}, \text{right}) = 0.8\)</span> is read as “the probability of C, given that the robot is in B and the action is right”. A table of <span class="math inline">\(p(s', r \mid s, a)\)</span>, the next state <span class="math inline">\(s'\)</span> and the reward <span class="math inline">\(r\)</span> for each state <span class="math inline">\(s\)</span> and action <span class="math inline">\(a\)</span>, describes an environment completely <span class="citation" data-cites="sutton2018reinforcement"><a href="../../references.html#ref-sutton2018reinforcement" role="doc-biblioref">[224, pp. 48–49]</a></span>, and <code>answers</code> computes one row of it.</p>
+<div class="no-row-height column-margin column-container"></div><section id="sec-sample" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sample">Drawing a sample</h3>
+<p>A computer offers one kind of chance, a random number <span class="math inline">\(u\)</span> that is equally likely to fall anywhere between 0 and 1. To turn it into an outcome, cut the interval from 0 to 1 into pieces as long as the probabilities and see which piece <span class="math inline">\(u\)</span> falls into.</p>
+<p>Take the row for E and down. Room H gets the piece from 0 to 0.8, room E the piece from 0.8 to 0.9 and the stairs the rest. If <span class="math inline">\(u\)</span> is 0.42 the robot reaches H, and if it is 0.93 it falls.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sample(distribution, rng):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Draw one outcome from {outcome: probability}."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    u <span class="op">=</span> rng.random()                 <span class="co"># anywhere between 0 and 1</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> outcome, p <span class="kw">in</span> distribution.items():</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> u <span class="op">&lt;</span> p:</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> outcome</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        u <span class="op">-=</span> p</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> outcome                   <span class="co"># rounding left a crumb of u</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Instead of adding up the borders, the loop takes the length of each piece off <span class="math inline">\(u\)</span> as it passes. The last line is there because 0.8 + 0.1 + 0.1 is not exactly 1 in floating-point numbers, and once in a very long while <span class="math inline">\(u\)</span> could slip through.</p>
+<p>Move the robot once and watch where the arrow lands. Then move it 10 and 1000 times. The bars are the shares seen so far and the dashed lines are the probabilities.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb5" data-startfrom="126" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 125;"><span id="cb5-126"><a href="#cb5-126" aria-hidden="true" tabindex="-1"></a><span class="fu">sampler</span>(routes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>After 10 moves the bars can be far off, and after 1000 they are close. How close is the subject of <a href="#sec-spread" class="quarto-xref"><span>How far off is an average?</span></a>.</p>
+</section>
+</section>
+<section id="sec-run" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-run">A whole run</h2>
+<p>A route is one action per room. The two robots differ in what they do in A. One goes right and passes C and E on its way down, right beside the stairs. The other goes down first and then along the bottom. If a slip carries a robot off its route, it continues with the action of the room it is in.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>NORTH <span class="op">=</span> {<span class="st">"A"</span>: <span class="st">"right"</span>, <span class="st">"B"</span>: <span class="st">"right"</span>, <span class="st">"C"</span>: <span class="st">"down"</span>, <span class="st">"D"</span>: <span class="st">"down"</span>,</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>         <span class="st">"E"</span>: <span class="st">"down"</span>, <span class="st">"F"</span>: <span class="st">"right"</span>, <span class="st">"G"</span>: <span class="st">"right"</span>, <span class="st">"H"</span>: <span class="st">"right"</span>}</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>WEST <span class="op">=</span> {<span class="op">**</span>NORTH, <span class="st">"A"</span>: <span class="st">"down"</span>}</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> drive(route, rng, start<span class="op">=</span><span class="st">"A"</span>):</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One run with slipping wheels. Returns the total and the end."""</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    room, total, ended <span class="op">=</span> start, <span class="dv">0</span>, <span class="va">False</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="kw">not</span> ended:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        room, reward, ended <span class="op">=</span> sample(answers(room, route[room]), rng)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        total <span class="op">+=</span> reward</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> total, room</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The total of a run is a number that depends on chance. Such a quantity is called a <strong>random variable</strong>. This book writes it with a capital letter, as in <span class="math inline">\(G\)</span>, and uses a small letter for a value it can take, as in “the probability that <span class="math inline">\(G = 6\)</span>”.</p>
+<p>What is that probability on the west route? The wheels have to hold in A, D, F, G and H. A slip in one room has no influence on the next, which is called <strong>independence</strong>, and probabilities of independent events are multiplied <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 140]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
+0.8 \times 0.8 \times 0.8 \times 0.8 \times 0.8 = 0.8^5 \approx 0.328
+\]</span></p>
+<p>There is a second way to get 6. If the robot slips to the right in A, it stands in B and follows the other route from there, which also takes five moves in all. That has probability <span class="math inline">\(0.1 \times 0.8^4 \approx 0.041\)</span>. The two ways exclude each other, so they are added, and <span class="math inline">\(\Pr\{G = 6\} \approx 0.369\)</span>. The same sum with the roles exchanged holds for the north route. Both robots have a perfect run in 37&nbsp;% of the cases, and for both it is the most frequent result.</p>
+<p>Multiply along a way, add over the ways. With this rule a program can follow all possible runs at once. It keeps the probability of every pair of room and total so far, and moves all of them one step at a time.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> totals(route, start<span class="op">=</span><span class="st">"A"</span>, moves<span class="op">=</span><span class="dv">200</span>):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""{total: probability}, by following every possible run at once."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    running, finished <span class="op">=</span> {(start, <span class="dv">0</span>): <span class="fl">1.0</span>}, {}</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> _ <span class="kw">in</span> <span class="bu">range</span>(moves):</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>        after <span class="op">=</span> {}</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> (room, so_far), p <span class="kw">in</span> running.items():</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>            found <span class="op">=</span> answers(room, route[room])</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>            <span class="cf">for</span> (new, reward, ended), q <span class="kw">in</span> found.items():</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>                total <span class="op">=</span> so_far <span class="op">+</span> reward</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>                <span class="cf">if</span> ended:</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>                    finished[total] <span class="op">=</span> finished.get(total, <span class="dv">0</span>) <span class="op">+</span> p <span class="op">*</span> q</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>                <span class="cf">else</span>:</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>                    after[new, total] <span class="op">=</span> after.get((new, total), <span class="dv">0</span>) <span class="op">+</span> p <span class="op">*</span> q</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        running <span class="op">=</span> after</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> finished</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="fig-totals" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-totals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/totals.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: The exact distribution of the total for both routes. The highest bar is the same. The difference lies in the runs that go wrong."><img src="figures/totals.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-totals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: The exact distribution of the total for both routes. The highest bar is the same. The difference lies in the runs that go wrong.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sec-given" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-given">What a dot tells you</h2>
+<p>You watch a new round. The first run of the blue robot falls down the stairs. How sure are you now that blue drives the north route?</p>
+<p>Before the run it was one half, because the routes were handed out by a coin toss. To see what the fall changes, write down every combination of route and end with its probability. For the west route and the charger that is one half times the chance that a west run ends at the charger, and so on for the other five.</p>
+<div id="tbl-joint" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-joint-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Route and end together, rounded to one decimal.
+</figcaption>
+<div aria-describedby="tbl-joint-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">charger</th>
+<th style="text-align: right;">socket</th>
+<th style="text-align: right;">stairs</th>
+<th style="text-align: right;">sum</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">blue drives west</td>
+<td style="text-align: right;">48.2&nbsp;%</td>
+<td style="text-align: right;">0.6&nbsp;%</td>
+<td style="text-align: right;">1.2&nbsp;%</td>
+<td style="text-align: right;">50&nbsp;%</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">blue drives north</td>
+<td style="text-align: right;">40.1&nbsp;%</td>
+<td style="text-align: right;">4.9&nbsp;%</td>
+<td style="text-align: right;">4.9&nbsp;%</td>
+<td style="text-align: right;">50&nbsp;%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">sum</td>
+<td style="text-align: right;">88.3&nbsp;%</td>
+<td style="text-align: right;">5.6&nbsp;%</td>
+<td style="text-align: right;">6.2&nbsp;%</td>
+<td style="text-align: right;">100&nbsp;%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>You know that the run ended on the stairs, so the other two columns are ruled out. Of the 6.2&nbsp;% that remain, 4.9 belong to the north route, which is 80&nbsp;%. In general the <strong>conditional probability</strong> of <span class="math inline">\(A\)</span> given <span class="math inline">\(B\)</span> is the part of <span class="math inline">\(B\)</span> in which <span class="math inline">\(A\)</span> holds as well <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, pp. 134–135]</a></span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-given"><span class="math display">\[
+\Pr\{A \mid B\} = \frac{\Pr\{A \text{ and } B\}}{\Pr\{B\}} .
+\tag{1}\]</span></span></p>
+<p>The order matters. A north run ends on the stairs in 10&nbsp;% of the cases, and a run that ended on the stairs was a north run in 80&nbsp;%. Taking one for the other is a frequent mistake in everyday life as well.</p>
+<p>The same table shows why the game is hard. If the first run ends at the charger, the probability that blue drives west moves from 50&nbsp;% to <span class="math inline">\(48.2 / 88.3\)</span>, which is 55&nbsp;%. Nearly nine of ten runs end there, and each of them tells you almost nothing about the route.</p>
+</section>
+<section id="sec-expectation" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-expectation">The long-run average</h2>
+<p>The two distributions have the same best total and the same most frequent total. What separates them is the average over many runs. For one move it can be done in the head. Told to go down in E, the robot gets −1 for reaching H with probability 0.8, −1 for staying in E with 0.1, and −10 on the stairs with 0.1. Out of ten moves, about nine bring −1 and one brings −10, which makes <span class="math inline">\(-19\)</span> in ten moves and −1.9 per move. This weighted average is the <strong>expectation</strong> <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 226]</a></span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-expectation"><span class="math display">\[
+\mathbb{E}[X] = \sum_x x \, \Pr\{X = x\} .
+\tag{2}\]</span></span></p>
+<p>No single move ever brings −1.9. The word “expectation” is misleading here, since the expected value need not be a value that can occur.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> expectation(distribution, f<span class="op">=</span><span class="kw">lambda</span> x: x):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The average of f(x), each x weighted by its probability."""</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">sum</span>(p <span class="op">*</span> f(x) <span class="cf">for</span> x, p <span class="kw">in</span> distribution.items())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Applied to the two distributions, it gives 4.12 for the west route and 2.57 for the north route. So the west route is the better one, by 1.55 points per run.</p>
+<p>One rule about expectations is used on nearly every page of this book. The expectation of a sum is the sum of the expectations, <span class="math inline">\(\mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]\)</span>, whether or not <span class="math inline">\(X\)</span> and <span class="math inline">\(Y\)</span> influence each other <span class="citation" data-cites="zhao2025mathematical"><a href="../../references.html#ref-zhao2025mathematical" role="doc-biblioref">[265, p. 240]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><section id="sec-total" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-total">Splitting by what happens next</h3>
+<p><code>totals</code> followed hundreds of combinations. For the average alone there is a much shorter way, and it is the idea on which reinforcement learning rests. Write <span class="math inline">\(v_H\)</span> for the expected total from room H on, and look at one move. With probability 0.8 the robot reaches the charger, which pays 10. With 0.1 it slips up into E, which costs 1, and from there it can expect <span class="math inline">\(v_E\)</span>. With 0.1 it bumps into the wall below, pays 1 and is still in H.</p>
+<p><span id="eq-two-rooms"><span class="math display">\[
+\begin{aligned}
+v_H &amp;= 0.8 \times 10 + 0.1\,(-1 + v_E) + 0.1\,(-1 + v_H) \\
+v_E &amp;= 0.8\,(-1 + v_H) + 0.1\,(-1 + v_E) + 0.1 \times (-10)
+\end{aligned}
+\tag{3}\]</span></span></p>
+<p>Two equations with two unknowns can be solved on paper. Collecting terms gives <span class="math inline">\(0.9\,v_H = 7.8 + 0.1\,v_E\)</span> and <span class="math inline">\(0.9\,v_E = -1.9 + 0.8\,v_H\)</span>. Putting the second into the first leads to <span class="math inline">\(v_H = 683/73 \approx 9.36\)</span> and <span class="math inline">\(v_E = 453/73 \approx 6.21\)</span>. The program gives the same two numbers when <code>totals</code> starts in H and in E.</p>
+<p>The step from the whole future to “one move, and then what can be expected from there” has a name, the <strong>law of total expectation</strong> <span class="citation" data-cites="zhao2025mathematical"><a href="../../references.html#ref-zhao2025mathematical" role="doc-biblioref">[265, p. 240]</a></span>:</p>
+<div class="no-row-height column-margin column-container"><div id="ref-zhao2025mathematical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[265] </div><div class="csl-right-inline">S. Zhao, <em>Mathematical foundations of reinforcement learning</em>. Springer, 2025.</div>
+</div></div><p><span id="eq-total-expectation"><span class="math display">\[
+\mathbb{E}[X] = \sum_y \Pr\{Y = y\}\; \mathbb{E}[X \mid Y = y] .
+\tag{4}\]</span></span></p>
+<p>Average within each case first, then average over the cases. To see that it holds, write out the inner expectation and exchange the two sums:</p>
+<p><span class="math display">\[
+\sum_y \Pr\{Y = y\} \sum_x x \Pr\{X = x \mid Y = y\}
+= \sum_x x \sum_y \Pr\{X = x \text{ and } Y = y\}
+= \sum_x x \Pr\{X = x\} .
+\]</span></p>
+<p>The first equality uses <a href="#eq-given" class="quarto-xref">Equation&nbsp;<span>1</span></a>. The second adds up a column, as in the last row of <a href="#tbl-joint" class="quarto-xref">Table&nbsp;<span>2</span></a>. <a href="../../chapters/07-solving/index.html">Chapter 07</a> applies <a href="#eq-total-expectation" class="quarto-xref">Equation&nbsp;<span>4</span></a> to every room at once, and the result is the Bellman equation.</p>
+</section>
+</section>
+<section id="sec-average" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-average">When nobody gives you the table</h2>
+<p>All this needed the probabilities. A learner does not have them. It has runs, and it uses their average in place of the expectation, as you did in the game. The <strong>law of large numbers</strong> justifies this. The more independent runs are averaged, the less likely it is that the average misses the expectation by more than any margin you name <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 307]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Averages have to be updated after every run, and storing all runs for that would be wasteful. Let <span class="math inline">\(\bar X_n\)</span> be the average of the first <span class="math inline">\(n\)</span> samples. Splitting off the newest one gives</p>
+<p><span id="eq-running"><span class="math display">\[
+\bar X_n = \frac{1}{n}\bigl((n-1)\,\bar X_{n-1} + X_n\bigr)
+         = \bar X_{n-1} + \frac{1}{n}\,\bigl(X_n - \bar X_{n-1}\bigr) .
+\tag{5}\]</span></span></p>
+<p>Move the old average towards the new sample, by a fraction <span class="math inline">\(1/n\)</span> of the distance. Totals of 6, 6, 5 and −13 give the averages 6, then <span class="math inline">\(6 + 0/2 = 6\)</span>, then <span class="math inline">\(6 - 1/3 \approx 5.67\)</span>, then <span class="math inline">\(5.67 - 18.67/4 = 1\)</span>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> running_average(samples):</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The average after each sample, without storing the samples."""</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    average, history <span class="op">=</span> <span class="fl">0.0</span>, []</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> n, x <span class="kw">in</span> <span class="bu">enumerate</span>(samples, start<span class="op">=</span><span class="dv">1</span>):</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        average <span class="op">+=</span> (x <span class="op">-</span> average) <span class="op">/</span> n</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>        history.append(average)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> history</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The shape “old estimate plus a step towards a target” will come back in almost every algorithm of this book <span class="citation" data-cites="sutton2018reinforcement"><a href="../../references.html#ref-sutton2018reinforcement" role="doc-biblioref">[224, p. 31]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Draw a few series and look at two things. Each line settles near the dashed one, and at 10 runs the lines are still far apart. The horizontal axis is stretched so that each tenfold increase takes the same space.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb10" data-startfrom="326" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 325;"><span id="cb10-326"><a href="#cb10-326" aria-hidden="true" tabindex="-1"></a><span class="fu">runningAverages</span>(routes)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</section>
+<section id="sec-spread" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-spread">How far off is an average?</h2>
+<p>The grey band in the last figure was computed without any series. To get it, the spread of the single runs is needed first. The <strong>variance</strong> is the expected squared distance from the expectation, and its square root is the <strong>standard deviation</strong> <span class="math inline">\(\sigma\)</span> <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 257]</a></span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-variance"><span class="math display">\[
+\operatorname{Var}[X] = \mathbb{E}\bigl[(X - \mathbb{E}[X])^2\bigr] = \sigma^2 .
+\tag{6}\]</span></span></p>
+<p>For the slippery move in E the expectation is −1.9. The distance is 0.9 with probability 0.9 and −8.1 with probability 0.1, so the variance is <span class="math inline">\(0.9 \times 0.81 + 0.1 \times 65.61 = 7.29\)</span> and the standard deviation 2.7. For whole runs the standard deviation is 3.46 on the west route and 5.82 on the north route.</p>
+<p>Now average <span class="math inline">\(n\)</span> independent runs. Multiplying a quantity by <span class="math inline">\(c\)</span> multiplies its variance by <span class="math inline">\(c^2\)</span>, and variances of independent quantities are added <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 259]</a></span>. Therefore</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-mean-variance"><span class="math display">\[
+\operatorname{Var}[\bar X_n]
+= \operatorname{Var}\Bigl[\frac{1}{n}\sum_{i=1}^{n} X_i\Bigr]
+= \frac{1}{n^2}\, n\,\sigma^2
+= \frac{\sigma^2}{n} ,
+\tag{7}\]</span></span></p>
+<p>and the standard deviation of the average, called the <strong>standard error</strong>, is <span class="math inline">\(\sigma / \sqrt{n}\)</span> <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 260]</a></span>. The square root is expensive. To halve the error you need four times as many runs, and for a tenth of the error a hundred times as many.</p>
+<div class="no-row-height column-margin column-container"></div><section id="sec-back" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-back">Back to the bet</h3>
+<p>You compared two averages, and both are uncertain. For independent runs the variances add, also for a difference. With <span class="math inline">\(n\)</span> runs of each route the difference of the averages has the standard error</p>
+<p><span class="math display">\[
+\sqrt{\frac{3.46^2 + 5.82^2}{n}} \approx \frac{6.77}{\sqrt n} .
+\]</span></p>
+<p>With 10 runs each this is 2.14, more than the 1.55 that separates the routes. The luck of the draw is larger than what you are looking for. For the difference to be twice as large as its standard error, <span class="math inline">\(n\)</span> has to be at least <span class="math inline">\((2 \times 6.77 / 1.55)^2\)</span>, which is 77 runs of each route.</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Predict before you look
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Somebody runs each robot once and bets on the higher total. How often is the bet wrong? And after 10 runs of each?</p>
+</div>
+</div>
+<div id="fig-bet" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-bet-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/bet.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: How often the better average belongs to the worse route. A tie counts as half a mistake. The points are exact, and the dashed line uses the normal curve of sec-normal."><img src="figures/bet.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-bet-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: How often the better average belongs to the worse route. A tie counts as half a mistake. The points are exact, and the dashed line uses the normal curve of <a href="#sec-normal" class="quarto-xref"><span>The shape of an average</span></a>.
+</figcaption>
+</figure>
+</div>
+<p>After one run each the bet is wrong in 46&nbsp;% of the cases, which is hardly better than tossing a coin. After 10 it is 24&nbsp;%, after 50 still 5&nbsp;%. With the 77 of the rule it is about 2&nbsp;%.</p>
+<p>The question is as old as the subject. In the seventeenth century the Chevalier de Méré is said to have bet that a pair of sixes would turn up in 24 rolls of two dice, and to have lost. The chance is 0.491, and with 25 rolls it would have been 0.506. Grinstead and Snell estimate that it takes about 27 000 tries to see on which side of one half such a number lies, and ask whether a gambler could have noticed it at the table <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, pp. 4–5]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>It is also a present problem. Two learning algorithms are compared by training each of them several times with different random numbers, and each training is one dot in the game you played. <a href="../../chapters/00-the-problem/index.html">Chapter 00</a> trained 1000 learners per bar for this reason.</p>
+</section>
+</section>
+<section id="sec-normal" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-normal">The shape of an average</h2>
+<p>The film shows the exact distribution of the average as the number of runs goes from 1 to 100. At first it has the bumps of <a href="#fig-totals" class="quarto-xref">Figure&nbsp;<span>1</span></a>. Then they melt into one hill, the hill gets narrower, and the two routes come apart.</p>
+<div class="quarto-video"><video id="video_shortcode_videojs_video1" class="video-js vjs-default-skin vjs-big-play-centered vjs-fluid" controls="" preload="auto" data-setup="{}" title="Distribution of the average of n runs for both routes, n from 1 to 100"><source src="media/averages.mp4"></video></div>
+<p>The hill has a known form. The average of many independent samples follows approximately the <strong>normal distribution</strong>, whatever the samples themselves look like, as long as their variance is finite. This is the central limit theorem <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, pp. 325, 340]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-grinstead1997introduction" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[89] </div><div class="csl-right-inline">C. M. Grinstead and J. L. Snell, <em>Introduction to probability</em>, 2nd edn. American Mathematical Society, 1997.</div>
+</div></div><p>A normal random variable can take any real value, and this needs a new kind of description. The probability of hitting one value exactly is 0. What can be given is a curve, the <strong>density</strong> <span class="math inline">\(f\)</span>, and the probability of landing between <span class="math inline">\(a\)</span> and <span class="math inline">\(b\)</span> is the area under the curve between them <span class="citation" data-cites="grinstead1997introduction"><a href="../../references.html#ref-grinstead1997introduction" role="doc-biblioref">[89, p. 59]</a></span>. You have used one already. The random number <span class="math inline">\(u\)</span> has the constant density 1 between 0 and 1, so it falls into a piece with a probability equal to the length of the piece. The normal density with mean <span class="math inline">\(\mu\)</span> and standard deviation <span class="math inline">\(\sigma\)</span> is</p>
+<p><span id="eq-normal"><span class="math display">\[
+f(x) = \frac{1}{\sigma\sqrt{2\pi}} \, e^{-(x-\mu)^2 / (2\sigma^2)} ,
+\tag{8}\]</span></span></p>
+<p>and about 95&nbsp;% of its area lies within two standard deviations of the mean. That is where the grey band and the factor 2 in the last section come from.</p>
+<p>The word “approximately” needs a check. The dashed line in <a href="#fig-bet" class="quarto-xref">Figure&nbsp;<span>2</span></a> uses the normal curve, and the points use the exact distributions. With one run the normal curve says 41&nbsp;% where the truth is 46&nbsp;%. From 5 runs on it is within 1.3 points.</p>
+</section>
+<section id="sec-luck" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-luck">Sharing the luck</h2>
+<p>There is a way to need fewer runs. Give both robots the same random numbers, so that if one slips on its third move the other slips on its third move too. Bad luck then hits both, and the difference between them is left.</p>
+<p>To say how much this helps, one more quantity is needed. The <strong>covariance</strong> measures whether two random variables tend to lie on the same side of their expectations <span class="citation" data-cites="deisenroth2020mathematics"><a href="../../references.html#ref-deisenroth2020mathematics" role="doc-biblioref">[56, p. 190]</a></span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-covariance"><span class="math display">\[
+\operatorname{Cov}[X, Y] = \mathbb{E}\bigl[(X - \mathbb{E}[X])(Y - \mathbb{E}[Y])\bigr] .
+\tag{9}\]</span></span></p>
+<p>Take four equally likely pairs, <span class="math inline">\((1, 2)\)</span>, <span class="math inline">\((3, 6)\)</span>, <span class="math inline">\((5, 4)\)</span> and <span class="math inline">\((7, 8)\)</span>. The means are 4 and 5. The products of the distances are 9, −1, −1 and 9, and their average is 4. Expanding the square in the variance of a difference shows where the covariance enters <span class="citation" data-cites="deisenroth2020mathematics"><a href="../../references.html#ref-deisenroth2020mathematics" role="doc-biblioref">[56, p. 193]</a></span>:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-difference"><span class="math display">\[
+\operatorname{Var}[X - Y] = \operatorname{Var}[X] + \operatorname{Var}[Y] - 2 \operatorname{Cov}[X, Y] .
+\tag{10}\]</span></span></p>
+<p>In the example both variances are 5, so the difference should have variance <span class="math inline">\(5 + 5 - 8 = 2\)</span>. The four differences are −1, −3, 1 and −1, with mean −1 and squared distances 0, 4, 4 and 0, and the average of those is indeed 2.</p>
+<p>For independent variables the covariance is 0 and the variances simply add. The reverse does not hold. Two variables can depend on each other and still have covariance 0 <span class="citation" data-cites="deisenroth2020mathematics"><a href="../../references.html#ref-deisenroth2020mathematics" role="doc-biblioref">[56, p. 194]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-deisenroth2020mathematics" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[56] </div><div class="csl-right-inline">M. P. Deisenroth, A. A. Faisal, and C. S. Ong, <em>Mathematics for machine learning</em>. Cambridge University Press, 2020.</div>
+</div></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11" data-filename="chapters/01-probability/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> pair(seed, shared):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""One run of each route, with shared random numbers or not."""</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    west, _ <span class="op">=</span> drive(WEST, random.Random(seed))</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    north, _ <span class="op">=</span> drive(NORTH, random.Random(seed <span class="cf">if</span> shared <span class="cf">else</span> <span class="op">-</span><span class="dv">1</span> <span class="op">-</span> seed))</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> west, north</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="fig-luck" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-luck-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/luck.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;3: 600 pairs of runs. With shared luck, perfect runs come together and lie in the top right corner. The dots are shifted a little so that they do not cover each other."><img src="figures/luck.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-luck-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: 600 pairs of runs. With shared luck, perfect runs come together and lie in the top right corner. The dots are shifted a little so that they do not cover each other.
+</figcaption>
+</figure>
+</div>
+<p>With shared random numbers the covariance of the two totals is 8.5, and the variance of the difference falls from 45.9 to 28.9. The rule of <a href="#sec-back" class="quarto-xref"><span>Back to the bet</span></a> then asks for 49 pairs instead of 77. This costs nothing but one argument in the code, and it is a reason to use the same seeds for all methods in an experiment. The gain depends on how alike the two runs are. If shared luck made one robot win whenever the other loses, the covariance would be negative and the comparison worse.</p>
+</section>
+<section id="sec-fooled" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-fooled">Two ways to be fooled by an average</h2>
+<p><strong>The rare event that has not happened yet.</strong> On the west route 2.4&nbsp;% of the runs end on the stairs. In ten runs you see none of them with probability <span class="math inline">\(0.976^{10} \approx 0.78\)</span>. Most people who try the route ten times will report that it is safe, and their average is too high. An average only knows what has occurred.</p>
+<p><strong>The winner looks better than it is.</strong> Run each route 5 times and note the higher of the two averages. Over many repetitions this number is 4.60 on average, although the better route brings only 4.12. The higher average is more often the one that was lucky. Each average on its own is right in the long run, but picking the maximum is no longer an average. Q-learning picks a maximum in every single update, and <a href="../../chapters/11-q-learning/index.html">chapter 11</a> deals with the consequences <span class="citation" data-cites="sutton2018reinforcement"><a href="../../references.html#ref-sutton2018reinforcement" role="doc-biblioref">[224, pp. 134–135]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-sutton2018reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[224] </div><div class="csl-right-inline">R. S. Sutton and A. G. Barto, <em>Reinforcement learning: An introduction</em>, 2nd edn. MIT Press, 2018.</div>
+</div></div><div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>What was predicted
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Three predictions were written into <code>validate.py</code> before the first run. Shared luck lowers the variance of the difference by at least 10&nbsp;%. From 5 runs on, the normal curve is within 2 points of the truth. With 5 runs the winner’s average is at least 0.3 too high. All three held, with 37&nbsp;%, 1.3 points and 0.48.</p>
+</div>
+</div>
+</section>
+<section id="sec-probability-next" class="level2">
+<h2 class="anchored" data-anchor-id="sec-probability-next">Where this goes</h2>
+<p>The running average moves an estimate towards a target by a chosen fraction of the distance. <a href="../../chapters/02-descent/index.html">Chapter 02</a> looks at the same move from the side of optimisation, where it is a step downhill. <a href="../../chapters/03-bandits/index.html">Chapter 03</a> returns to the bet with one change. The runs you spend on the worse route now cost you their points, so the number of runs itself becomes a decision.</p>
+</section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<ol type="1">
+<li>Write down the distribution of the next room for the action right in room A</li>
+<li>In a new round the first run of the blue robot ends at the socket. How likely is it that blue drives north? Use the unrounded numbers 0.0988 for north and 0.0123 for west</li>
+<li>Show that <span class="math inline">\(\operatorname{Var}[X] = \mathbb{E}[X^2] - \mathbb{E}[X]^2\)</span>, and check it with the four values 1, 3, 5 and 7</li>
+<li>Fill in the two functions in <code>exercise.py</code> and run it. The first one is <a href="#eq-given" class="quarto-xref">Equation&nbsp;<span>1</span></a> in code, and the second computes a standard error from samples alone</li>
+<li>The standard error from samples divides the sum of squares by <span class="math inline">\(n - 1\)</span>. Toss a fair coin twice, with the values 0 and 1, and list the four cases. In each, compute the variance around the average of the two tosses, once with <span class="math inline">\(n\)</span> and once with <span class="math inline">\(n - 1\)</span> below the line. Compare the averages over the four cases with the true variance of one toss</li>
+<li>A third route is better than the north route by half as much as the west route is, and has the spread of the west route. How many runs does the rule of <a href="#sec-back" class="quarto-xref"><span>Back to the bet</span></a> ask for?</li>
+<li>Change the chance of slipping to 0.1. Write down first whether you expect to need more or fewer runs than 77, then compute it with <code>totals</code>, <code>expectation</code> and <code>variance</code></li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solutions
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Room B with 0.8, room D with 0.1, and room A with 0.1, since up is a wall</li>
+<li><span class="math inline">\(0.0988 / (0.0988 + 0.0123) \approx 0.89\)</span>. The one half for the coin toss cancels</li>
+<li>With <span class="math inline">\(\mu = \mathbb{E}[X]\)</span>, expanding gives <span class="math inline">\(\mathbb{E}[X^2 - 2\mu X + \mu^2] = \mathbb{E}[X^2] - 2\mu^2 + \mu^2\)</span>. For the four values, <span class="math inline">\(\mathbb{E}[X^2] = 84/4 = 21\)</span> and <span class="math inline">\(\mu = 4\)</span>, so the variance is 5</li>
+<li>One way to write them is</li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/01-probability/solutions.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12" data-filename="chapters/01-probability/solutions.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> given(distribution, event):</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    kept <span class="op">=</span> {x: p <span class="cf">for</span> x, p <span class="kw">in</span> distribution.items() <span class="cf">if</span> event(x)}</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    whole <span class="op">=</span> <span class="bu">sum</span>(kept.values())</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {x: p <span class="op">/</span> whole <span class="cf">for</span> x, p <span class="kw">in</span> kept.items()}</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> standard_error(samples):</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    n <span class="op">=</span> <span class="bu">len</span>(samples)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    mean <span class="op">=</span> <span class="bu">sum</span>(samples) <span class="op">/</span> n</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    variance <span class="op">=</span> <span class="bu">sum</span>((x <span class="op">-</span> mean) <span class="op">**</span> <span class="dv">2</span> <span class="cf">for</span> x <span class="kw">in</span> samples) <span class="op">/</span> (n <span class="op">-</span> <span class="dv">1</span>)</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (variance <span class="op">/</span> n) <span class="op">**</span> <span class="fl">0.5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ol start="5" type="1">
+<li>For 00 and 11 the sum of squares is 0, for 01 and 10 it is <span class="math inline">\(1/2\)</span>. Dividing by <span class="math inline">\(n = 2\)</span> gives 0, ¼, ¼, 0 with the average ⅛. Dividing by <span class="math inline">\(n - 1 = 1\)</span> gives 0, ½, ½, 0 with the average ¼, which is the true variance. The samples lie closer to their own average than to the true mean, and <span class="math inline">\(n - 1\)</span> makes up for it</li>
+<li>Half the difference needs four times the runs, about 307</li>
+<li>More. The runs vary less, but the routes also come closer together, 5.27 against 4.32. The rule asks for 96</li>
+</ol>
+</div>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImltcG9ydCB7YmV0R2FtZSwgc2FtcGxlciwgcnVubmluZ0F2ZXJhZ2VzfSBmcm9tIFwiLi9sdWNrLmpzXCJcbnJvdXRlcyA9IEZpbGVBdHRhY2htZW50KFwiZGF0YS9yb3V0ZXMuanNvblwiKS5qc29uKClcbmJldEdhbWUocm91dGVzKVxuIn0seyJtZXRob2ROYW1lIjoiaW50ZXJwcmV0IiwiY2VsbE5hbWUiOiJvanMtY2VsbC0yIiwiaW5saW5lIjpmYWxzZSwic291cmNlIjoic2FtcGxlcihyb3V0ZXMpXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTMiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJydW5uaW5nQXZlcmFnZXMocm91dGVzKVxuIn1dfQ==
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/01-probability";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/00-the-problem/index.html" class="pagination-link" aria-label="The problem">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">The problem</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/02-descent/index.html" class="pagination-link" aria-label="Learning in small steps">
+        <span class="nav-page-text">Learning in small steps</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>videojs(video_shortcode_videojs_video1);</script>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

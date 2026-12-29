@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Games solved by hand, learners that chase each other in circles, and why a team refuses the best job when it judges by the average">
+
+<title>66 Several learners – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/67-transfer/index.html" rel="next">
+<link href="../../chapters/65-skills/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/66-together/index.html">Several learners</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/66-together/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-together-cat" id="toc-sec-together-cat" class="nav-link active" data-scroll-target="#sec-together-cat">Play first</a></li>
+  <li><a href="#sec-together-solution" id="toc-sec-together-solution" class="nav-link" data-scroll-target="#sec-together-solution">A game as a table</a></li>
+  <li><a href="#sec-together-circles" id="toc-sec-together-circles" class="nav-link" data-scroll-target="#sec-together-circles">Two learners go round</a></li>
+  <li><a href="#sec-together-selfplay" id="toc-sec-together-selfplay" class="nav-link" data-scroll-target="#sec-together-selfplay">Self-play</a></li>
+  <li><a href="#sec-together-same" id="toc-sec-together-same" class="nav-link" data-scroll-target="#sec-together-same">The same goal</a></li>
+  <li><a href="#sec-together-mix" id="toc-sec-together-mix" class="nav-link" data-scroll-target="#sec-together-mix">One value for each robot</a></li>
+  <li><a href="#sec-together-experiment" id="toc-sec-together-experiment" class="nav-link" data-scroll-target="#sec-together-experiment">Which table is learned</a></li>
+  <li><a href="#sec-together-judge" id="toc-sec-together-judge" class="nav-link" data-scroll-target="#sec-together-judge">What the judge may know</a></li>
+  <li><a href="#sec-together-literature" id="toc-sec-together-literature" class="nav-link" data-scroll-target="#sec-together-literature">Where the methods come from</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part X, Directions</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/62-memory/index.html">Directions</a></li><li class="breadcrumb-item"><a href="../../chapters/66-together/index.html">Several learners</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">66</span> <span id="sec-together" class="quarto-section-identifier">Several learners</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>solve a small game in which one side pays what the other gets</li>
+<li>explain why two learners that both improve can move away from the solution together</li>
+<li>say what self-play against the latest opponent misses, and what helps</li>
+<li>compute which team plan a sum or a rising mixture of separate values can describe, and test whether a learner finds it</li>
+<li>decide what a judge should know in training when each robot sees only its own part</li>
+</ul>
+</div>
+</div>
+<p>This is an optional chapter. You need slopes of a softmax policy from <a href="../../chapters/20-policies/index.html#sec-theorem">chapter 20</a>, baselines from <a href="../../chapters/21-reinforce/index.html">chapter 21</a>, and for one section the idea of Q-learning with a network from <a href="../../chapters/15-dqn/index.html">chapter 15</a>. Self-play in a game with turns is in <a href="../../chapters/36-muzero/index.html">chapter 36</a>.</p>
+<section id="sec-together-cat" class="level2">
+<h2 class="anchored" data-anchor-id="sec-together-cat">Play first</h2>
+<p>The robot wants to leave the room. There are two doors, and a cat sits down behind one of them. The left door is close to the charger and pays 2, the right one pays 1. If the cat sits behind the door you take, you get −1. The cat gets the opposite of your pay, and it chooses at the same moment as you.</p>
+<p>Play against the cat that watches first, and find out how it thinks. Then play against the cat with a coin.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb1" data-startfrom="27" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 26;"><span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> {catGame<span class="op">,</span> duelWalk<span class="op">,</span> liftTables} <span class="im">from</span> <span class="st">"./together.js"</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> <span class="fu">FileAttachment</span>(<span class="st">"data/together.json"</span>)<span class="op">.</span><span class="fu">json</span>()</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="fu">catGame</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>The first cat is a learner. It gets better against what you did before, and that makes it easy to read. The second cat learns nothing and cannot be beaten.</p>
+<p>For your robot the cat is a part of the world. In all chapters so far the world had fixed rules, so an average of old rewards said something about the next one. With the first cat this fails. The left door is good until you have used it, and then it is bad.</p>
+</section>
+<section id="sec-together-solution" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-solution">A game as a table</h2>
+<p>Write down what the robot gets for each pair of choices. The rows are its doors, the columns those of the cat.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: right;">cat left</th>
+<th style="text-align: right;">cat right</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>robot left</td>
+<td style="text-align: right;">−1</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>robot right</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">−1</td>
+</tr>
+</tbody>
+</table>
+<p>Call this table <span class="math inline">\(A\)</span>. A <strong>plan</strong> is a list of chances. The robot has the plan <span class="math inline">\(x\)</span> and the cat the plan <span class="math inline">\(y\)</span>, so the average pay is <span class="math inline">\(x^\top A\, y\)</span>. The robot wants it large and the cat wants it small.</p>
+<p>A plan is a <strong>best answer</strong> to the plan of the other side if no other plan would do better against it. If each of two plans is a best answer to the other, nobody has a reason to change alone. Such a pair is a <strong>Nash equilibrium</strong> <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, p. 8]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>No pair of fixed doors is one here. If the cat always sits left, the robot goes right, then the cat moves right, the robot goes left, and so on. So both have to mix. Suppose the cat sits left with chance <span class="math inline">\(c\)</span>. Then</p>
+<ul>
+<li>left brings the robot <span class="math inline">\(-c + 2(1 - c) = 2 - 3c\)</span> on average</li>
+<li>right brings <span class="math inline">\(c - (1 - c) = 2c - 1\)</span></li>
+</ul>
+<p>If one of them were better, the robot would take only that door, and the cat could use it. The cat gives nothing away only if both are equal, <span class="math inline">\(2 - 3c = 2c - 1\)</span>, so <span class="math inline">\(c = 0.6\)</span>. In the same way, a robot that goes left with chance <span class="math inline">\(p\)</span> costs the cat <span class="math inline">\(1 - 2p\)</span> at the left door and <span class="math inline">\(3p - 1\)</span> at the right one, and these are equal for <span class="math inline">\(p = 0.4\)</span>. The average pay is then <span class="math inline">\(2 - 1.8 = 0.2\)</span>. This is the <strong>value</strong> of the game.</p>
+<div id="fig-together-indifferent" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-together-indifferent-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/indifferent.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: Left, what each door brings the robot. It takes the better one, the wide line, and the cat picks the lowest point of this line. Right, the same from the other side. Both sides arrive at 0.2."><img src="figures/indifferent.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-together-indifferent-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Left, what each door brings the robot. It takes the better one, the wide line, and the cat picks the lowest point of this line. Right, the same from the other side. Both sides arrive at 0.2.
+</figcaption>
+</figure>
+</div>
+<p>Note which side each chance belongs to. The left door pays the robot more, and yet it uses it less often than the right one, because the cat watches it.</p>
+<p>For larger tables, guess which choices each side uses, and solve the equations that make the used choices of the other side equal. If no chance is negative and no unused choice is better, the guess was right.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/66-together/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="chapters/66-together/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>            B <span class="op">=</span> A[np.ix_(use_r, use_c)]</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>            one <span class="op">=</span> np.ones((size, <span class="dv">1</span>))</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>            last <span class="op">=</span> np.r_[np.zeros(size), <span class="dv">1</span>]</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>            <span class="co"># every used choice of the other side pays the same, v</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>            <span class="cf">try</span>:</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>                <span class="op">*</span>p, v <span class="op">=</span> np.linalg.solve(np.block([[B.T, <span class="op">-</span>one], [one.T, <span class="dv">0</span>]]), last)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>                <span class="op">*</span>q, v <span class="op">=</span> np.linalg.solve(np.block([[B, <span class="op">-</span>one], [one.T, <span class="dv">0</span>]]), last)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>There are too many guesses for a large table. There the problem is given to a solver as a linear program. For random tables with up to 5 choices both ways agree.</p>
+<section id="sec-together-rooms" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-together-rooms">Games with rooms</h3>
+<p>If the choices also lead to other rooms, we have a <strong>Markov game</strong>, also called a stochastic game <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, p. 7]</a></span>. When one side pays the other, planning works as in <a href="../../chapters/07-solving/index.html#sec-optimality">chapter 07</a> with one change. The largest number of a row is replaced by the value of a table:</p>
+<div class="no-row-height column-margin column-container"></div><p><span id="eq-together-rooms"><span class="math display">\[
+v(s) = \operatorname{value}_{a,\, o} \Bigl[\, \sum_{s', r} p(s', r \mid s, a, o)\, \bigl( r + \gamma\, v(s') \bigr) \Bigr] ,
+\tag{1}\]</span></span></p>
+<p>where <span class="math inline">\(o\)</span> is the choice of the opponent. Put a second room in front of ours, with two doors that pay nothing. If the robot is caught there, it gets −1 and the game ends. If it gets through, it is in our room, which is worth 0.2. The table of the new room is <span class="math inline">\(\begin{pmatrix} -1 &amp; 0.2 \\ 0.2 &amp; -1 \end{pmatrix}\)</span>. Both sides toss a fair coin, and its value is <span class="math inline">\((0.2 - 1)/2 = -0.4\)</span>. Q-learning with this value in the target is called minimax-Q <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, p. 27]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+</section>
+<section id="sec-together-circles" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-circles">Two learners go round</h2>
+<p>Now nobody knows the table, and both sides learn. Each has a softmax policy and raises the preference of a choice in proportion to what it would have brought against the present plan of the other,</p>
+<p><span id="eq-together-duel"><span class="math display">\[
+h_x \leftarrow h_x + \eta\, A\, y , \qquad h_y \leftarrow h_y - \eta\, A^\top x ,
+\tag{2}\]</span></span></p>
+<p>with the step size <span class="math inline">\(\eta\)</span>. This is the natural gradient of <a href="../../chapters/25-trust/index.html">chapter 25</a> without any noise. Each of the two rules alone, against an opponent who stands still, finds the best answer. What do they do together?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="95" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 94;"><span id="cb3-95"><a href="#cb3-95" aria-hidden="true" tabindex="-1"></a><span class="fu">duelWalk</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>They circle. When the robot likes the left door, the cat moves left. Then the robot learns to go right, the cat follows, and so on. With a small step the circle widens slowly, with a large one the learners soon run along the walls of the square.</p>
+<p>This is no accident of our numbers. Measure the distance to the solution <span class="math inline">\((x_*, y_*)\)</span> by the KL divergence of both plans together, <span class="math inline">\(D = \mathrm{KL}(x_* \| x) + \mathrm{KL}(y_* \| y)\)</span>. For a softmax, <span class="math inline">\(\mathrm{KL}(x_* \| x)\)</span> is a constant minus <span class="math inline">\(x_*^\top h_x\)</span> plus <span class="math inline">\(\ln \sum_a e^{h_x(a)}\)</span>. The slope of the last term is <span class="math inline">\(x\)</span>. If the preferences move along <a href="#eq-together-duel" class="quarto-xref">Equation&nbsp;<span>2</span></a> in tiny steps, the distance therefore changes per unit of time by</p>
+<p><span class="math display">\[
+(x - x_*)^\top A\, y \;-\; (y - y_*)^\top A^\top x \;=\; x^\top A\, y_* - x_*^\top A\, y .
+\]</span></p>
+<p>In the solution all used choices are equally good. So <span class="math inline">\(x^\top A\, y_*\)</span> is the value of the game for every <span class="math inline">\(x\)</span> that uses the same choices, and so is <span class="math inline">\(x_*^\top A\, y\)</span>. The difference is 0. In the limit of small steps the learners keep their distance for ever. Such circles are known for a whole family of learning rules <span class="citation" data-cites="mertikopoulos2017cycles"><a href="../../references.html#ref-mertikopoulos2017cycles" role="doc-biblioref">[152, p. 1]</a></span>. A step of finite size makes it worse. The function <span class="math inline">\(\ln \sum e^h\)</span> is convex, so it lies above its tangent, and every real step ends further out than the slope says. In our runs the distance grew in every single round.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-mertikopoulos2017cycles" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[152] </div><div class="csl-right-inline">P. Mertikopoulos, C. Papadimitriou, and G. Piliouras, <span>‘Cycles in adversarial regularized learning’</span>. 2017. Available: <a href="https://arxiv.org/abs/1709.02738">https://arxiv.org/abs/1709.02738</a></div>
+</div></div><p>But look at the orange dot. The average of all plans of the past does go to the solution. Learner 1 loses at most <span class="math inline">\(\ln n / \eta + 9\,\eta\, T / 8\)</span> in <span class="math inline">\(T\)</span> rounds against the best fixed choice, where <span class="math inline">\(n\)</span> is the number of choices and 9 the squared width of the pays. This is a standard bound for this rule, and we use it here without its proof. The same holds for learner 2. What the two could win by best answers to the averages is the sum of both losses divided by <span class="math inline">\(T\)</span>, so it is at most <span class="math inline">\(2 \ln 2 / (\eta T) + 9\,\eta / 4\)</span>. With <span class="math inline">\(\eta = 0.02\)</span> and 4000 rounds the bound is 0.06, and we measured 0.012.</p>
+<p>Two learners can also come to rest. The last entry of the menu above looks ahead. It counts the latest change of the gains twice, as if the other side would go on as it did. For learner 1 the step is <span class="math inline">\(h_x \leftarrow h_x + \eta A\,(2 y_t - y_{t-1})\)</span>. With this change the plans themselves converge in games with a single solution, for small enough steps and an even start <span class="citation" data-cites="daskalakis2018lastiterate"><a href="../../references.html#ref-daskalakis2018lastiterate" role="doc-biblioref">[52, p. 3]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-daskalakis2018lastiterate" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[52] </div><div class="csl-right-inline">C. Daskalakis and I. Panageas, <span>‘Last-iterate convergence: Zero-sum games and constrained min-max optimization’</span>. 2018. Available: <a href="https://arxiv.org/abs/1807.04252">https://arxiv.org/abs/1807.04252</a></div>
+</div></div></section>
+<section id="sec-together-selfplay" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-selfplay">Self-play</h2>
+<p>A program that plays against itself always has an opponent of its own strength. The simplest form is a ladder. Train a plan until it beats the latest version, make it the new latest version, and repeat. In the game of the cat this gives, with best answers,</p>
+<p><span class="math display">\[
+\text{left, left} \to \text{right, left} \to \text{right, right} \to \text{left, right} \to \text{left, left} \to \dots
+\]</span></p>
+<p>After four steps we are back. Every version of the robot beat the cat before it, and none is better than the first. “It beats its older self” is not evidence of progress in a game with circles. In a game without circles the ladder does climb. Few games are purely one or the other <span class="citation" data-cites="balduzzi2019openended"><a href="../../references.html#ref-balduzzi2019openended" role="doc-biblioref">[17, p. 3]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-balduzzi2019openended" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[17] </div><div class="csl-right-inline">D. Balduzzi <em>et al.</em>, <span>‘Open-ended learning in symmetric zero-sum games’</span>, in <em>Proceedings of the 36th international conference on machine learning</em>, 2019.</div>
+</div></div><p>If the opponent is the average of all earlier ones, the circle breaks. This is <strong>fictitious play</strong>, one of the oldest methods for games <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, p. 30]</a></span>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/66-together/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-filename="chapters/66-together/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> against <span class="op">==</span> <span class="st">"latest"</span>:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>            seen_x, seen_y <span class="op">=</span> np.zeros(<span class="bu">len</span>(A)), np.zeros(A.shape[<span class="dv">1</span>])</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>        seen_x[i] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>        seen_y[j] <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        i, j <span class="op">=</span> (A <span class="op">@</span> seen_y).argmax(), (seen_x <span class="op">@</span> A).argmin()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>To judge a pair of plans, ask what both sides could still win with best answers, <span class="math inline">\(\max_i (A y)_i - \min_j (x^\top A)_j\)</span>. This gap is 0 in the solution and nowhere else. For the averages of the ladder it stays at 0.5. With fictitious play it is 0.18 after 100 rounds and 0.017 after 10 000.</p>
+<p>Large systems keep a pool of old versions and train new ones against a mixture of the pool. In policy-space response oracles each new member is a best answer, learned by RL, to a mixture that is chosen by solving the small game among the members <span class="citation" data-cites="lanctot2017unified"><a href="../../references.html#ref-lanctot2017unified" role="doc-biblioref">[137, p. 3]</a></span>. Neural fictitious self-play lets a network imitate its own average behaviour <span class="citation" data-cites="heinrich2016deep"><a href="../../references.html#ref-heinrich2016deep" role="doc-biblioref">[107, pp. 1–2]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-together-same" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-same">The same goal</h2>
+<p>Now two robots work together and both get the same pay. There is a heavy table to be moved. Each robot can lift, sweep or dust.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: right;">lift</th>
+<th style="text-align: right;">sweep</th>
+<th style="text-align: right;">dust</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>lift</strong></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">−12</td>
+<td style="text-align: right;">−12</td>
+</tr>
+<tr class="even">
+<td><strong>sweep</strong></td>
+<td style="text-align: right;">−12</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td><strong>dust</strong></td>
+<td style="text-align: right;">−12</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>If only one lifts, the table falls. The numbers are those of a well-known test case <span class="citation" data-cites="son2019qtran"><a href="../../references.html#ref-son2019qtran" role="doc-biblioref">[218, p. 6]</a></span>, and the idea behind it is older <span class="citation" data-cites="claus1998dynamics"><a href="../../references.html#ref-claus1998dynamics" role="doc-biblioref">[42, p. 4]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>Nobody is against anybody here, and the best plan is plain to see. Can each robot learn on its own and treat the other as a part of the world? Such <strong>independent learners</strong> see only their own choice and the pay. At the start the other robot picks each job with chance 1/3. Lifting then brings <span class="math inline">\((8 - 24)/3 = -5.3\)</span> and sweeping <span class="math inline">\(-12/3 = -4\)</span>. So both learn not to lift. The less one of them lifts, the worse lifting becomes for the other, and they end at 0 for good. That is an equilibrium too, since nobody gains by lifting alone.</p>
+<p>In general, lifting is worth it only if the other lifts with a chance above <span class="math inline">\(3/8\)</span>. From equal chances both learn to lift only if the pay for it is above 12. This trap, where a job looks bad because it is judged by the average over a partner who has not learned yet, is called <strong>relative overgeneralisation</strong> <span class="citation" data-cites="wei2016lenient"><a href="../../references.html#ref-wei2016lenient" role="doc-biblioref">[246, p. 6]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-wei2016lenient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[246] </div><div class="csl-right-inline">E. Wei and S. Luke, <span>‘Lenient learning in independent-learner stochastic cooperative games’</span>, <em>Journal of Machine Learning Research</em>, vol. 17, no. 84, pp. 1–42, 2016.</div>
+</div></div></section>
+<section id="sec-together-mix" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-mix">One value for each robot</h2>
+<p>The obvious remedy is one learner for the pair. It has a table with 9 entries, tries them all and sees the 8. With 10 robots the table has <span class="math inline">\(3^{10} = 59\,049\)</span> entries, and each robot would have to know what all the others see.</p>
+<p>A middle way uses the fact that training often happens in a laboratory. During training one learner sees everything. Afterwards each robot has to act on what it sees itself. So we want a value <span class="math inline">\(Q_{\text{tot}}(a_1, a_2)\)</span> of the pair that is built from one number per robot and choice, <span class="math inline">\(Q_1(a_1)\)</span> and <span class="math inline">\(Q_2(a_2)\)</span>, in such a way that the best pair consists of the best choice of each robot. Two constructions are</p>
+<ul>
+<li>the sum <span class="math inline">\(Q_1(a_1) + Q_2(a_2)\)</span>, called value decomposition or VDN <span class="citation" data-cites="sunehag2017value"><a href="../../references.html#ref-sunehag2017value" role="doc-biblioref">[222, p. 4]</a></span></li>
+<li>any function <span class="math inline">\(f(Q_1(a_1), Q_2(a_2))\)</span> that never falls when one of its inputs rises. In <strong>QMIX</strong> <span class="math inline">\(f\)</span> is a small network whose weights are made non-negative by taking absolute values <span class="citation" data-cites="rashid2018qmix"><a href="../../references.html#ref-rashid2018qmix" role="doc-biblioref">[197, p. 4]</a></span></li>
+</ul>
+<div class="no-row-height column-margin column-container"></div><p>In both cases each robot takes the largest of its own numbers, and the pair gets the largest total.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/66-together/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/66-together/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        pair <span class="op">=</span> torch.stack([own[:, <span class="dv">0</span>, i], own[:, <span class="dv">1</span>, j]], dim<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        hidden <span class="op">=</span> torch.nn.functional.elu(pair <span class="op">@</span> W1.<span class="bu">abs</span>() <span class="op">+</span> b1)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        <span class="co"># no weight is negative, so it rises with both numbers</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        total <span class="op">=</span> (hidden <span class="op">@</span> W2.<span class="bu">abs</span>() <span class="op">+</span> b2)[:, :, <span class="dv">0</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>There is only one situation here, so the numbers and the weights are plain parameters. In QMIX proper, each robot has a network for its own numbers, and the weights of <span class="math inline">\(f\)</span> come from further networks that see the full state.</p>
+<section id="sec-together-describe" class="level3">
+<h3 class="anchored" data-anchor-id="sec-together-describe">What can be described</h3>
+<p>Neither construction can hold our table. Suppose <span class="math inline">\(f\)</span> rises with both inputs. If lifting is my best choice when you lift, my number for it is the largest, so it is my best choice when you sweep, too. In the table it is not.</p>
+<p>So a learner that makes the squared error small has to compromise, and we can compute the best compromise. For the sum it is the row average plus the column average minus the average of all,</p>
+<p><span class="math display">\[
+\begin{pmatrix} -6.2 &amp; -4.9 &amp; -4.9 \\ -4.9 &amp; -3.6 &amp; -3.6 \\ -4.9 &amp; -3.6 &amp; -3.6 \end{pmatrix} .
+\]</span></p>
+<p>Lifting gets the lowest number. The sum looks at row averages, like the independent learners, and has the same limit of 12.</p>
+<p>For QMIX, sort each robot’s choices from the smallest to the largest number. Then the table must rise along the rows and along the columns. With lifting at the lower end, the entry 8 may not be larger than the four entries −12, and the best is to give all five their average, <span class="math inline">\((8 - 48)/5 = -8\)</span>. The squared error is <span class="math inline">\(16^2 + 4 \times 4^2 = 320\)</span>. With lifting at the upper end, the 8 can stay, but now the entries −12 may not be smaller than the zeros, and all eight get −6. The error is <span class="math inline">\(8 \times 6^2 = 288\)</span>.</p>
+<p>This is less. The best rising table for these numbers has lifting on top. You can check that QMIX is able to describe it. Take <span class="math inline">\(Q = 1\)</span> for lifting, <span class="math inline">\(Q = 0\)</span> for the rest, and <span class="math inline">\(f(q_1, q_2) = -6 + 14 \max(0,\, q_1 + q_2 - 1)\)</span>.</p>
+<p>The exact search tries all orders of the rows and columns. For a fixed order the nearest rising table has a formula. It is a maximum over lower corners of a minimum of averages. A second search with non-negative least squares found the same errors.</p>
+<p>Does QMIX find it? With a pay of <span class="math inline">\(a\)</span> for lifting together, the errors are <span class="math inline">\(\tfrac{4}{5}(a + 12)^2\)</span> without and 288 with lifting. So from <span class="math inline">\(a = 6.97\)</span> on, the best rising table says lift. Move the slider before you read on.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb6" data-startfrom="194" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 193;"><span id="cb6-194"><a href="#cb6-194" aria-hidden="true" tabindex="-1"></a><span class="fu">liftTables</span>(page)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="sec-together-experiment" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-experiment">Which table is learned</h2>
+<p>We trained QMIX on the exact pays, all nine pairs in each step, so there is no noise and no lack of exploration. Each row of the test has 100 learners that differ only in their starting numbers.</p>
+<div id="fig-together-lift" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-together-lift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/lift.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: Share of learners that lift, for ten pays. The orange line is the exact answer for the best rising table. Small starting numbers have a spread of 0.1, large ones of 1."><img src="figures/lift.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-together-lift-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Share of learners that lift, for ten pays. The orange line is the exact answer for the best rising table. Small starting numbers have a spread of 0.1, large ones of 1.
+</figcaption>
+</figure>
+</div>
+<p>With small starting numbers no learner lifts at a pay of 8 or 10, where the best table says lift. At 12 it is 48 of 100, and from 14 on it is all of them. So the learner changes its mind at 12, the limit of the averages.</p>
+<p>The reason is the start. All totals are nearly equal at first, so a choice is pushed up or down by the sum of the errors in its row, and this is the row average again. The averages decide the order of the choices. After that, the two orders are separated by worse tables, and gradient descent does not cross them. We tested this explanation with a table of five jobs. There the best table lifts from a pay of 17.4 on, and the averages say lift from 36 on. At a pay of 27 none of 50 learners lifted, at 45 all of them did.</p>
+<p>With large starting numbers the order is partly given by lot. Then 3 of 100 lift at a pay of 8 and 13 at a pay of 10. But at 18, where the averages are right, 8 of 100 still do not.</p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>What was predicted, and what failed
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Written down after a pilot with 40 learners and before the full run. At pays of 8 and 10 fewer than 5 % of the learners with small numbers lift (none did). At 12 it is between 30 and 70 % and at 14 at least 95 % (48 % and 100 %). For five jobs, fewer than 5 % at 27 and at least 95 % at 45, without a pilot but after a smoke run with two learners each (0 and 100 %). With large numbers, between 2 and 25 % at a pay of 8 (3 %). With the weights of the next section, at least 95 % (100 %). None of the five failed. The pilot had already shown most of it, so the only bold one was that for five jobs.</p>
+</div>
+</div>
+<section id="sec-together-paper" class="level3 page-columns page-full">
+<h3 class="anchored" data-anchor-id="sec-together-paper">A table in a paper</h3>
+<p>The same game with the pay 8 appears in two papers. The first trained QMIX on it and prints −8.08 for the five entries with lifting and about 0 for the others <span class="citation" data-cites="son2019qtran"><a href="../../references.html#ref-son2019qtran" role="doc-biblioref">[218, p. 6]</a></span>. Our learners with small starting numbers agree within 0.08. The second paper uses the game to show that the best rising table itself is wrong, and prints −12 for the five entries <span class="citation" data-cites="rashid2020weighted"><a href="../../references.html#ref-rashid2020weighted" role="doc-biblioref">[196, p. 4]</a></span>. That table has the squared error <span class="math inline">\(20^2 = 400\)</span>. By our calculation it is not the nearest one, and the nearest one lifts. The argument of the paper is right for pays below 6.97. For a pay of 8 the fault lies in the way down, since gradient descent settles in the worse of two valleys.</p>
+<div class="no-row-height column-margin column-container"></div><p>The remedy of that paper works for both causes. Entries that are estimated too high count less in the loss than those that are too low <span class="citation" data-cites="rashid2020weighted"><a href="../../references.html#ref-rashid2020weighted" role="doc-biblioref">[196, p. 5]</a></span>. The large pay of a rare good pair then weighs more than the many bad ones. With the weight 0.1 for entries that are too high, all 100 learners lifted at a pay of 8, and at a pay of 4 as well.</p>
+</section>
+</section>
+<section id="sec-together-judge" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-judge">What the judge may know</h2>
+<p>Policies can use the laboratory, too. In an actor-critic method the critic is needed only in training. It may see more than the robots do.</p>
+<p>Take two robots and one charger. Each battery is low with chance 1/2, and each robot knows only its own. Driving to the charger alone pays the team 4 with a low battery and 1 with a full one. If both drive, they block each other, and the team gets −2. Both start with a chance of 1/2 for driving. If nobody drives, the pay is 0. We listed all 16 cases and computed the slope for the first robot with five signals. In one case the slope is the signal times 0.5 if the first robot drives and times −0.5 if it does not. The table gives the average of this over the cases, and its variance.</p>
+<div id="tbl-together-judges" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-together-judges-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Exact averages and variances, for critics without errors
+</figcaption>
+<div aria-describedby="tbl-together-judges-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>signal in the slope</th>
+<th style="text-align: right;">slope, full battery</th>
+<th style="text-align: right;">slope, low battery</th>
+<th style="text-align: right;">variance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>the pay itself</td>
+<td style="text-align: right;">−0.44</td>
+<td style="text-align: right;">−0.06</td>
+<td style="text-align: right;">1.21</td>
+</tr>
+<tr class="even">
+<td>pay − average for my battery</td>
+<td style="text-align: right;">−0.44</td>
+<td style="text-align: right;">−0.06</td>
+<td style="text-align: right;">1.04</td>
+</tr>
+<tr class="odd">
+<td>pay − average for both batteries</td>
+<td style="text-align: right;">−0.44</td>
+<td style="text-align: right;">−0.06</td>
+<td style="text-align: right;">1.00</td>
+</tr>
+<tr class="even">
+<td>pay − average for both batteries and the other’s move</td>
+<td style="text-align: right;">−0.44</td>
+<td style="text-align: right;">−0.06</td>
+<td style="text-align: right;">0.87</td>
+</tr>
+<tr class="odd">
+<td>my own critic’s value of my move − average for my battery</td>
+<td style="text-align: right;">−0.44</td>
+<td style="text-align: right;">−0.06</td>
+<td style="text-align: right;">0.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The slopes are all equal, because nothing that is subtracted depends on the robot’s own move. This is the argument for baselines from <a href="../../chapters/21-reinforce/index.html">chapter 21</a>. The more a baseline knows, the less noise is left. The third row is the choice of <strong>MAPPO</strong>, which is PPO from <a href="../../chapters/26-ppo/index.html">chapter 26</a> for each robot with a critic that gets information about the whole team <span class="citation" data-cites="yu2021surprising"><a href="../../references.html#ref-yu2021surprising" role="doc-biblioref">[254, p. 3]</a></span>. The fourth row is the counterfactual baseline of COMA. It asks what the team would have got if only this robot had moved differently <span class="citation" data-cites="foerster2017counterfactual"><a href="../../references.html#ref-foerster2017counterfactual" role="doc-biblioref">[72, p. 1]</a></span>.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-lyu2021contrasting" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[150] </div><div class="csl-right-inline">X. Lyu, Y. Xiao, B. Daley, and C. Amato, <span>‘Contrasting centralized and decentralized critics in multi-agent reinforcement learning’</span>, in <em>Proceedings of the 20th international conference on autonomous agents and multiagent systems</em>, 2021.</div>
+</div></div><p>The last row looks like a reason for the opposite. A robot’s own critic of its moves has already averaged over what the others do. A critic of the joint moves in its place gives the row three values again, with their noise. That the average slope is the same and the variance larger is a theorem <span class="citation" data-cites="lyu2021contrasting"><a href="../../references.html#ref-lyu2021contrasting" role="doc-biblioref">[150, pp. 1, 3]</a></span>. But the zero in the last row assumes a critic without errors. While the other robot learns, the own critic describes a partner who no longer exists. In practice this is a trade between bias and variance <span class="citation" data-cites="lyu2021contrasting"><a href="../../references.html#ref-lyu2021contrasting" role="doc-biblioref">[150, p. 8]</a></span>.</p>
+<p>How much does the wider view help? In the study that made MAPPO popular, PPO was as good as or better than methods that learn from replay in most of the environments <span class="citation" data-cites="yu2021surprising"><a href="../../references.html#ref-yu2021surprising" role="doc-biblioref">[254, p. 4]</a></span>. Another group found that PPO with purely local critics did as well as the joint methods on a common StarCraft benchmark <span class="citation" data-cites="witt2020independent"><a href="../../references.html#ref-witt2020independent" role="doc-biblioref">[206, p. 1]</a></span>. The authors of MAPPO suspect that few passes over the same data help, since the partners then move less between two updates <span class="citation" data-cites="yu2021surprising"><a href="../../references.html#ref-yu2021surprising" role="doc-biblioref">[254, p. 9]</a></span>. None of these changes the trap of the heavy table. With exact slopes and equal chances at the start, robots of this kind do not lift.</p>
+<div class="no-row-height column-margin column-container"></div></section>
+<section id="sec-together-literature" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-together-literature">Where the methods come from</h2>
+<div class="cb-rows page-columns page-full">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 12%">
+<col style="width: 41%">
+<col style="width: 46%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>year</th>
+<th>work</th>
+<th>what it added, and what it left open</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1951 to 1994</td>
+<td>equilibria, fictitious play, stochastic games and minimax-Q, cited here through a survey <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, pp. 7, 27, 30]</a></span></td>
+<td>solutions for two sides with opposite goals. For other games an equilibrium may be bad, and there may be many</td>
+</tr>
+<tr class="even">
+<td>1998</td>
+<td>Claus and Boutilier <span class="citation" data-cites="claus1998dynamics"><a href="../../references.html#ref-claus1998dynamics" role="doc-biblioref">[42, p. 1]</a></span></td>
+<td>independent learners against learners of joint moves, in tables like ours</td>
+</tr>
+<tr class="odd">
+<td>2016, 2017</td>
+<td>neural fictitious self-play <span class="citation" data-cites="heinrich2016deep"><a href="../../references.html#ref-heinrich2016deep" role="doc-biblioref">[107, p. 1]</a></span>, policy-space response oracles <span class="citation" data-cites="lanctot2017unified"><a href="../../references.html#ref-lanctot2017unified" role="doc-biblioref">[137, p. 1]</a></span></td>
+<td>averages and pools of opponents with networks</td>
+</tr>
+<tr class="even">
+<td>2017</td>
+<td>MADDPG <span class="citation" data-cites="lowe2017multiagent"><a href="../../references.html#ref-lowe2017multiagent" role="doc-biblioref">[147, p. 2]</a></span> and COMA <span class="citation" data-cites="foerster2017counterfactual"><a href="../../references.html#ref-foerster2017counterfactual" role="doc-biblioref">[72, p. 1]</a></span></td>
+<td>critics that see everything, actors that do not</td>
+</tr>
+<tr class="odd">
+<td>2017</td>
+<td>learning with awareness of the opponent’s learning, LOLA <span class="citation" data-cites="foerster2018learning"><a href="../../references.html#ref-foerster2018learning" role="doc-biblioref">[73, p. 1]</a></span></td>
+<td>a step that takes into account how the other will learn from it. It led to cooperation in the repeated prisoner’s dilemma</td>
+</tr>
+<tr class="even">
+<td>2017, 2018</td>
+<td>VDN <span class="citation" data-cites="sunehag2017value"><a href="../../references.html#ref-sunehag2017value" role="doc-biblioref">[222, p. 1]</a></span> and QMIX <span class="citation" data-cites="rashid2018qmix"><a href="../../references.html#ref-rashid2018qmix" role="doc-biblioref">[197, p. 1]</a></span></td>
+<td>one value per robot. Tables in which my best choice depends on yours do not fit</td>
+</tr>
+<tr class="odd">
+<td>2019, 2020</td>
+<td>QTRAN <span class="citation" data-cites="son2019qtran"><a href="../../references.html#ref-son2019qtran" role="doc-biblioref">[218, p. 1]</a></span> and weighted QMIX <span class="citation" data-cites="rashid2020weighted"><a href="../../references.html#ref-rashid2020weighted" role="doc-biblioref">[196, pp. 1–2]</a></span></td>
+<td>ways around this limit, at the price of a second value for the joint moves</td>
+</tr>
+<tr class="even">
+<td>2020</td>
+<td>other-play <span class="citation" data-cites="hu2020otherplay"><a href="../../references.html#ref-hu2020otherplay" role="doc-biblioref">[113, p. 1]</a></span></td>
+<td>robots trained together invent private habits and fail with strangers. This work trains for strangers</td>
+</tr>
+<tr class="odd">
+<td>2020, 2021</td>
+<td>PPO with local <span class="citation" data-cites="witt2020independent"><a href="../../references.html#ref-witt2020independent" role="doc-biblioref">[206, p. 1]</a></span> and with central critics <span class="citation" data-cites="yu2021surprising"><a href="../../references.html#ref-yu2021surprising" role="doc-biblioref">[254, p. 1]</a></span></td>
+<td>simple methods with little tuning are strong baselines</td>
+</tr>
+</tbody>
+</table>
+<div class="no-row-height column-margin column-container"><div id="ref-claus1998dynamics" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[42] </div><div class="csl-right-inline">C. Claus and C. Boutilier, <span>‘The dynamics of reinforcement learning in cooperative multiagent systems’</span>, in <em>Proceedings of the 15th national conference on artificial intelligence</em>, 1998.</div>
+</div><div id="ref-heinrich2016deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[107] </div><div class="csl-right-inline">J. Heinrich and D. Silver, <span>‘Deep reinforcement learning from self-play in imperfect-information games’</span>. 2016. Available: <a href="https://arxiv.org/abs/1603.01121">https://arxiv.org/abs/1603.01121</a></div>
+</div><div id="ref-lanctot2017unified" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[137] </div><div class="csl-right-inline">M. Lanctot <em>et al.</em>, <span>‘A unified game-theoretic approach to multiagent reinforcement learning’</span>, in <em>Advances in neural information processing systems 30</em>, 2017.</div>
+</div><div id="ref-lowe2017multiagent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[147] </div><div class="csl-right-inline">R. Lowe, Y. Wu, A. Tamar, J. Harb, P. Abbeel, and I. Mordatch, <span>‘Multi-agent actor-critic for mixed cooperative-competitive environments’</span>, in <em>Advances in neural information processing systems 30</em>, 2017.</div>
+</div><div id="ref-foerster2017counterfactual" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[72] </div><div class="csl-right-inline">J. N. Foerster, G. Farquhar, T. Afouras, N. Nardelli, and S. Whiteson, <span>‘Counterfactual multi-agent policy gradients’</span>. 2017. Available: <a href="https://arxiv.org/abs/1705.08926">https://arxiv.org/abs/1705.08926</a></div>
+</div><div id="ref-foerster2018learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[73] </div><div class="csl-right-inline">J. Foerster, R. Y. Chen, M. Al-Shedivat, S. Whiteson, P. Abbeel, and I. Mordatch, <span>‘Learning with opponent-learning awareness’</span>. 2018. Available: <a href="https://arxiv.org/abs/1709.04326">https://arxiv.org/abs/1709.04326</a></div>
+</div><div id="ref-sunehag2017value" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[222] </div><div class="csl-right-inline">P. Sunehag <em>et al.</em>, <span>‘Value-decomposition networks for cooperative multi-agent learning’</span>. 2017. Available: <a href="https://arxiv.org/abs/1706.05296">https://arxiv.org/abs/1706.05296</a></div>
+</div><div id="ref-rashid2018qmix" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[197] </div><div class="csl-right-inline">T. Rashid, M. Samvelyan, C. Schroeder de Witt, G. Farquhar, J. Foerster, and S. Whiteson, <span>‘<span>QMIX</span>: Monotonic value function factorisation for deep multi-agent reinforcement learning’</span>, in <em>Proceedings of the 35th international conference on machine learning</em>, 2018.</div>
+</div><div id="ref-son2019qtran" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[218] </div><div class="csl-right-inline">K. Son, D. Kim, W. J. Kang, D. Hostallero, and Y. Yi, <span>‘<span>QTRAN</span>: Learning to factorize with transformation for cooperative multi-agent reinforcement learning’</span>, in <em>Proceedings of the 36th international conference on machine learning</em>, 2019.</div>
+</div><div id="ref-rashid2020weighted" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[196] </div><div class="csl-right-inline">T. Rashid, G. Farquhar, B. Peng, and S. Whiteson, <span>‘Weighted <span>QMIX</span>: Expanding monotonic value function factorisation for deep multi-agent reinforcement learning’</span>, in <em>Advances in neural information processing systems 33</em>, 2020.</div>
+</div><div id="ref-hu2020otherplay" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[113] </div><div class="csl-right-inline">H. Hu, A. Lerer, A. Peysakhovich, and J. Foerster, <span>‘<span>"Other-Play"</span> for zero-shot coordination’</span>. 2020. Available: <a href="https://arxiv.org/abs/2003.02979">https://arxiv.org/abs/2003.02979</a></div>
+</div><div id="ref-witt2020independent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[206] </div><div class="csl-right-inline">C. Schroeder de Witt <em>et al.</em>, <span>‘Is independent learning all you need in the <span>StarCraft</span> multi-agent challenge?’</span> 2020. Available: <a href="https://arxiv.org/abs/2011.09533">https://arxiv.org/abs/2011.09533</a></div>
+</div><div id="ref-yu2021surprising" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[254] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>‘The surprising effectiveness of <span>PPO</span> in cooperative multi-agent games’</span>. 2021. Available: <a href="https://arxiv.org/abs/2103.01955">https://arxiv.org/abs/2103.01955</a></div>
+</div></div></div>
+<p>Games with more than two sides, or with partly shared goals, are the open field. An equilibrium is hard to compute there even for a single table <span class="citation" data-cites="zhang2021multiagent"><a href="../../references.html#ref-zhang2021multiagent" role="doc-biblioref">[263, p. 35]</a></span>, and several equilibria with different pays raise the question of which one the learners should agree on. Our examples are single tables, known exactly. Nothing here shows how the methods rank in large games.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-zhang2021multiagent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[263] </div><div class="csl-right-inline">K. Zhang, Z. Yang, and T. Başar, <span>‘Multi-agent reinforcement learning: A selective overview of theories and algorithms’</span>. 2021. Available: <a href="https://arxiv.org/abs/1911.10635">https://arxiv.org/abs/1911.10635</a></div>
+</div></div></section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<ol type="1">
+<li>The right door now pays 3 in place of 1. Which door does the cat prefer now, and how large is the value? Work it out by hand</li>
+<li>Fill in the three functions in <code>exercise.py</code> and run it</li>
+<li>Two robots can share a tool or keep it. Both share, each gets 3. Both keep, each gets 1. If one shares and the other keeps, the one who keeps gets 4 and the other 0. Find the equilibrium. What is wrong with it?</li>
+<li>A colleague reports that version 50 of a self-play program beats version 40 in 90 % of the games, and version 40 beats version 30 in 90 %. What would you like to see before you believe that version 50 is stronger than version 30?</li>
+<li>Replace the 0 entries of the table game by −12. Can QMIX describe the new table without error? Can the sum?</li>
+<li>In a table with 5 jobs instead of 3, all other numbers alike, at which pay does the best rising table lift, and at which pay do independent learners with equal chances?</li>
+<li>Research question. The learners with large starting numbers find the better table more often at a pay of 8. Is it enough to start several learners and keep the one with the smallest error? How does the number of starts have to grow with the number of jobs and robots?</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solutions
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>The table is <span class="math inline">\(\begin{pmatrix} -1 &amp; 2 \\ 3 &amp; -1 \end{pmatrix}\)</span>. With <span class="math inline">\(c\)</span> for cat left, <span class="math inline">\(2 - 3c = 4c - 1\)</span>, so <span class="math inline">\(c = 3/7\)</span>. The cat now sits right more often. The value is <span class="math inline">\(2 - 9/7 = 5/7\)</span></li>
+<li>One way to write them is</li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/66-together/solutions.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/66-together/solutions.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> indifferent(a, b, c, d):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    total <span class="op">=</span> a <span class="op">-</span> b <span class="op">-</span> c <span class="op">+</span> d</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (d <span class="op">-</span> c) <span class="op">/</span> total, (d <span class="op">-</span> b) <span class="op">/</span> total, (a <span class="op">*</span> d <span class="op">-</span> b <span class="op">*</span> c) <span class="op">/</span> total</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> best_answers(table, i, j):</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    column <span class="op">=</span> [row[j] <span class="cf">for</span> row <span class="kw">in</span> table]</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> table[i][j] <span class="op">==</span> <span class="bu">max</span>(table[i]) <span class="kw">and</span> table[i][j] <span class="op">==</span> <span class="bu">max</span>(column)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> additive(table):</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    mean <span class="op">=</span> <span class="kw">lambda</span> numbers: <span class="bu">sum</span>(numbers) <span class="op">/</span> <span class="bu">len</span>(numbers)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    rows, columns <span class="op">=</span> [mean(r) <span class="cf">for</span> r <span class="kw">in</span> table], [mean(c) <span class="cf">for</span> c <span class="kw">in</span> <span class="bu">zip</span>(<span class="op">*</span>table)]</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [[r <span class="op">+</span> c <span class="op">-</span> mean(rows) <span class="cf">for</span> c <span class="kw">in</span> columns] <span class="cf">for</span> r <span class="kw">in</span> rows]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ol start="3" type="1">
+<li>Whatever the other does, keeping brings 1 more. So both keep and get 1 each, although both sharing would give 3 each. An equilibrium only says that nobody gains by changing alone. This is the prisoner’s dilemma</li>
+<li>Version 50 against version 30, and against the whole pool. In a game with circles all three statements can hold together with version 30 beating version 50</li>
+<li>Yes for QMIX. The table is 8 for the pair that lifts and −12 elsewhere, and <span class="math inline">\(f = -12 + 20 \max(0, q_1 + q_2 - 1)\)</span> does it. No for the sum. It gives <span class="math inline">\(-12 + 20\,(1/3 + 1/3 - 1/9) = -0.9\)</span> for lifting together. Its largest entry is still the right one</li>
+<li>Without lifting on top, 9 entries share the average and the error is <span class="math inline">\(\tfrac{8}{9}(a + 12)^2\)</span>. With it, 8 entries −12 and 16 zeros share −4, and the error is <span class="math inline">\(8 \times 64 + 16 \times 16 = 768\)</span>. They are equal at <span class="math inline">\(a = 17.4\)</span>. Independent learners compare <span class="math inline">\((a - 48)/5\)</span> with <span class="math inline">\(-12/5\)</span> and need <span class="math inline">\(a &gt; 36\)</span></li>
+<li>There is no solution here. The error of the learners is known in training, so the choice is honest. Begin with the share of good starts for 3, 4 and 5 jobs</li>
+</ol>
+</div>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImltcG9ydCB7Y2F0R2FtZSwgZHVlbFdhbGssIGxpZnRUYWJsZXN9IGZyb20gXCIuL3RvZ2V0aGVyLmpzXCJcbnBhZ2UgPSBGaWxlQXR0YWNobWVudChcImRhdGEvdG9nZXRoZXIuanNvblwiKS5qc29uKClcbmNhdEdhbWUocGFnZSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMiIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImR1ZWxXYWxrKHBhZ2UpXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTMiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJsaWZ0VGFibGVzKHBhZ2UpXG4ifV19
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/66-together";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/65-skills/index.html" class="pagination-link" aria-label="Plans made of plans">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Plans made of plans</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/67-transfer/index.html" class="pagination-link" aria-label="Learning to learn">
+        <span class="nav-page-text">Learning to learn</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

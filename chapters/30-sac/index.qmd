@@ -1,0 +1,377 @@
+---
+description: "What happens to values, policies and learners when being unpredictable is part of the reward"
+---
+
+# Reward for staying random {#sec-sac .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say which shares are best when unpredictability is paid, and what every other choice loses
+- solve a small world exactly for reward plus entropy, and notice when the solution no longer exists
+- write soft actor-critic from an empty file and test it on a problem whose answer is known
+- let the temperature adjust itself, and tell in which units it is measured
+- find mistakes in such a program with a test at the exact answer, without training
+:::
+
+You need the entropy from [chapter 22](../22-actor-critic/index.qmd#sec-critic-entropy), the squashed normal distribution from [chapter 27](../27-continuous/index.qmd#sec-continuous-squash), and the learners of [chapter 28](../28-ddpg/index.qmd) and [chapter 29](../29-td3/index.qmd).
+
+## Play first {#sec-sac-play}
+
+A robot fetches parcels through one of three doors, and the doors pay differently. Somebody watches it and would like to know in advance which door it takes. So the robot gets something extra for being hard to predict. The extra is a number called the temperature times the entropy of its choice. Set the shares of the doors so that the sum is as large as possible.
+
+```{ojs}
+//| echo: false
+import {sharesGame, softFlat, peaksLab} from "./sac.js"
+sharesGame()
+```
+
+Two extremes are easy to see. Always taking the best door gives no extra. Equal shares give the largest extra, and a third of the trips goes to the worst door. The next section finds the best mixture for every case.
+
+Why should anybody pay for randomness? A learner has to try things out, and up to now that was added from outside, as a share $\varepsilon$ of random moves or as noise on the action. If randomness is part of what the robot wants, it decides by itself where trying costs little and where it costs much.
+
+## The best shares {#sec-sac-one}
+
+Let door $a$ pay $q(a)$, let $\pi(a)$ be its share, and call the temperature $\alpha$. In the chapters before, $\alpha$ was a step size. Here we follow the papers and programs on this method, which all write $\alpha$ for the temperature. We want the largest value of
+
+$$
+J(\pi) = \sum_a \pi(a)\, q(a) + \alpha H(\pi) = \sum_a \pi(a) \bigl[ q(a) - \alpha \ln \pi(a) \bigr] .
+$$ {#eq-sac-one}
+
+The bracket says that every action is paid twice, by its door and by its surprise $-\ln \pi(a)$. A rare action is a large surprise. [Chapter 22](../22-actor-critic/index.qmd#sec-critic-entropy) found the best shares by setting slopes to 0. There is a way that shows more. Write
+
+$$
+\pi^*(a) = e^{(q(a) - v)/\alpha} , \qquad v = \alpha \ln \sum_a e^{q(a)/\alpha} .
+$$ {#eq-sac-best}
+
+The number $v$ is chosen so that the shares add up to 1. Solve the first equation for $q(a) = v + \alpha \ln \pi^*(a)$ and put it into @eq-sac-one:
+
+$$
+J(\pi) = v - \alpha \sum_a \pi(a) \ln \frac{\pi(a)}{\pi^*(a)} .
+$$ {#eq-sac-gap}
+
+The sum is the KL divergence between $\pi$ and $\pi^*$ from [chapter 25](../25-trust/index.qmd). It is never negative, and it is 0 only for $\pi = \pi^*$. So the shares in @eq-sac-best are the best ones, their worth is $v$, and any other policy loses exactly $\alpha$ times its divergence from them.
+
+With payments of 3, 2 and 1 and a temperature of 1, the powers of $e$ stand in the ratio $1 : 0.368 : 0.135$. The shares are 66.5 %, 24.5 % and 9.0 %, and $v = 3 + \ln 1.503 = 3.41$. That is more than the best door pays, because having a choice is worth something. The function $v$ is called the **soft maximum** of the payments. For $\alpha \to 0$ it becomes the ordinary maximum.
+
+## Entropy that is still to come {#sec-sac-plan}
+
+In chapter 22 the entropy was a bonus on the slope, in the state where the robot was. Now it becomes part of the reward, in every state that the robot will visit. The robot plans for it. The size to be made large is
+
+$$
+\mathbb E \Bigl[ \sum_t \gamma^t \bigl( R_{t+1} + \alpha H(\pi(\cdot \mid S_t)) \bigr) \Bigr] ,
+$$ {#eq-sac-goal}
+
+the maximum entropy objective [@haarnoja2018applications, p. 4].
+
+A small house shows the difference. From the start, one way leads to a corridor and one to a hall. Behind the corridor is a single door to the prize, behind the hall there are three. The prize is 1 everywhere, and nothing costs anything. With the bonus of chapter 22 both ways are equal, and the robot takes each half of the time. With @eq-sac-goal the corridor is worth 1 and the hall $1 + \alpha \ln 3$. By @eq-sac-best the shares are in the ratio $1 : e^{\ln 3} = 1 : 3$, for every temperature. The hall gets 75 %, and each of the four routes to the prize is taken a quarter of the time.
+
+In general the value of a state includes the entropy from there on, and the value of an action is what follows after it. The entropy of the choice that was just made is not in $q$.
+
+$$
+\begin{aligned}
+q(s, a) &= \mathbb E \bigl[ R_{t+1} + \gamma\, v(S_{t+1}) \mid s, a \bigr] \\
+v(s) &= \sum_a \pi(a \mid s) \bigl[ q(s, a) - \alpha \ln \pi(a \mid s) \bigr]
+\end{aligned}
+$$ {#eq-sac-soft}
+
+These are the soft Bellman equations [@haarnoja2018applications, pp. 4-5]. After a real end $v = 0$, because nothing is chosen any more. For the best policy the second line is the soft maximum of the row $q(s, \cdot)$, by @eq-sac-gap. So we can solve a world as in [chapter 07](../07-solving/index.qmd), with the soft maximum in the place of the maximum.
+
+```{.python filename="chapters/30-sac/scratch.py"}
+        q = r + gamma * P @ V
+        new = soft_max(q, alpha)
+```
+
+If no $q$ of a row changes by more than $c$, the soft maximum doesn't either. That was the property of the maximum which made value iteration settle for $\gamma < 1$, and it still does. The same argument gives a policy improvement. Take any policy, compute its $q$, and replace it by $e^{q/\alpha}$, made to add up to 1. By @eq-sac-gap this raises the worth of the choice in every state, and so the values everywhere [@haarnoja2018applications, p. 5].
+
+### The robot that didn't come home {#sec-sac-hot}
+
+Here is the slippery flat. Its runs end at the socket, the stairs or the charger, every move costs 1, and there is no discount.
+
+```{ojs}
+//| echo: false
+softFlat(await FileAttachment("data/flat.json").json())
+```
+
+| temperature | reward of a run from A | entropy of a run | moves | goes down in A |
+|--:|--:|--:|--:|--:|
+| 0.1 | 4.12 | 0.02 | 6.3 | 100 % |
+| 0.3 | 3.62 | 2.18 | 6.8 | 91 % |
+| 0.5 | 1.28 | 7.86 | 9.2 | 65 % |
+| 0.6 | −1.70 | 13.23 | 12.1 | 51 % |
+| 0.7 | −11.62 | 28.21 | 22.1 | 38 % |
+
+: The best robot for reward plus entropy, exactly computed. The largest possible reward is 4.12 {#tbl-sac-flat}
+
+With a small temperature nothing happens, because in this flat a wrong move costs a lot compared with 0.1. Then the robot becomes undecided, first where it matters little. With 0.6 it brings home less than nothing. It isn't confused. It takes twice as many moves because it likes to take moves. Each one costs 1 and pays up to $0.6 \cdot \ln 4 = 0.83$ for being undecided.
+
+Above a certain temperature a move pays more than it costs, and the best plan is to walk around for ever. We searched for the point where the values stop settling, and it lies between 0.775 and 0.778. It can be checked with another program. A robot that wants to stay has to avoid moves that could slip into an end. The most undecided robot of that kind has an entropy of 1.286 per move, less than $\ln 4 = 1.386$. It gains if $1.286\,\alpha > 1$, so for $\alpha > 0.7776$.
+
+![Reward and moves of a run from A for the best policy at each temperature. The dashed line is the temperature above which the robot never leaves.](figures/flat.svg){#fig-sac-flat}
+
+A discount below 1 keeps the values finite. It doesn't remove the wish to stay. In tasks with real ends the entropy is a payment for every further move, or a fine if it is negative, and we will see negative ones soon. A program that switches the entropy on changes the task, and this is where it shows.
+
+## Learning it from moves {#sec-sac-table}
+
+A learner has no table of the world. It has a memory of moves $(s, a, r, s')$, as in [chapter 15](../15-dqn/index.qmd). For the target it draws a next action $a'$ from its present policy in $s'$ and takes
+
+$$
+r + \gamma \bigl( Q(s', a') - \alpha \ln \pi(a' \mid s') \bigr) ,
+$$ {#eq-sac-target}
+
+or $r$ alone, if the move ended the run. The average over $a'$ is the soft value of $s'$. The move in the memory may come from any policy, because $q(s, a)$ asks what follows after $a$, however it was chosen.
+
+In a table the policy is @eq-sac-best itself. We let 200 learners make 40 000 corrections each at a temperature of 0.3, and compared them with the exact solution. Then we did the same with three mistakes that are easy to make. Each one has an exact solution as well, the wrong one.
+
+::: {.cb-rows}
+| target | the learners say that "down" in A is worth | its exact solution | what the robot does |
+|:---|--:|--:|:---|
+| as in @eq-sac-target | 4.246 ± 0.006 | 4.239 | reward 3.62, 6.8 moves |
+| $+\,\alpha \ln \pi$ in place of $-$ | 3.522 ± 0.008 | 3.527 | less undecided than it should be, reward 3.81 |
+| the entropy is added after an end, too | 4.662 ± 0.006 | 4.655 | here the same as in the first row |
+| $-\alpha \ln \pi(a \mid s)$ of the move itself is added to $r$ | 6.013 ± 0.006 | 6.037 | reward −1.70, 12.1 moves |
+:::
+
+None of the three mistakes looks broken from outside. The learning settles, and the second row even earns more than the first. Only the comparison with a known answer tells them apart.
+
+The second mistake, in the third row, shifts all values by the same $0.3 \ln 4 = 0.42$, since every run ends once, and equal shifts change no choice. With a discount, or if a run can go on for ever, that is no longer true. Ending then pays a prize that doesn't exist.
+
+The third one pays for the entropy twice. Its robot is the one of @tbl-sac-flat with a temperature of 0.6. To see why, call the learned values $\tilde q = q - \alpha \ln \pi$. The policy is $\pi \propto e^{\tilde q / \alpha} = e^{q/\alpha} / \pi$, so $\pi^2 \propto e^{q/\alpha}$, and $\pi \propto e^{q / 2\alpha}$. The next state's value also contains $\alpha H$ two times. That is the soft solution for $2\alpha$.
+
+The first three rows agree with the exact numbers within the noise. The last one is 0.024 too low, which is four standard errors. It hadn't arrived yet. Its average error over the whole table was still falling, from 0.035 after 35 000 corrections to 0.023 at the end.
+
+## An action that is a number {#sec-sac-number}
+
+For a motor, sums over actions become integrals over densities, and @eq-sac-gap stays true. The best density is $e^{(q(a) - v)/\alpha}$. It can have any shape. The next world has one state, a push between −1 and 1, and two good places. The left one pays more, 1 at the top, and is narrow. The right one pays 0.9 and is three times as wide.
+
+```{ojs}
+//| echo: false
+peaksLab()
+```
+
+The orange curve is the best density. At a temperature of 0.05 it puts 74 % of the pushes on the left peak, at 0.2 only 36 %. The wide peak has more good pushes, and a soft maximum counts them. So the temperature also expresses a taste for places where a small error does no harm.
+
+We cannot give the actor this curve. On a real task $q$ is a network, and nobody can draw from $e^{q/\alpha}$ directly. The usual actor is the squashed normal distribution of [chapter 27](../27-continuous/index.qmd#sec-continuous-squash). By @eq-sac-gap the best one is the one with the smallest divergence from the orange curve, and we find it by going uphill on $J$.
+
+| temperature | best density | best normal on the left | best normal on the right |
+|--:|--:|--:|--:|
+| 0.05 | 0.882 | 0.867 | 0.814 |
+| 0.2 | 0.804 | 0.591 | 0.709 |
+| 1 | 1.199 | 1.157 | 1.157 |
+
+: What the policies are worth, pay plus temperature times entropy {#tbl-sac-peaks}
+
+At 0.2 the normal policy settles on one of the two peaks, and the start decides which. From the left it stays at 0.591, although 0.709 is to be had on the right. At a temperature of 1 one broad hill covers both, and the start no longer matters. One reads that this method keeps several ways of solving a task open. That holds for the best density [@haarnoja2018applications, p. 4]. An actor with one peak cannot do it.
+
+### A slope through the action {#sec-sac-slope}
+
+How does the actor go uphill? In [chapter 20](../20-policies/index.qmd#sec-one-decision) we drew an action, looked at its pay, and followed $\nabla \ln \pi$ times the pay. This never asks how the pay changes with the action. A critic can tell us that, as in [chapter 28](../28-ddpg/index.qmd). What is new here is the noise. Draw a number $\varepsilon$ from a normal distribution with spread 1 first, and compute the action from it,
+
+$$
+u = \mu + \sigma \varepsilon , \qquad a = \tanh u .
+$$ {#eq-sac-draw}
+
+Now $\varepsilon$ is a fixed number, $a$ is a smooth function of $\mu$ and $\sigma$, and the chain rule leads from $q(a) - \alpha \ln \pi(a)$ back to both. This is called **reparameterisation**.
+
+```{.python filename="chapters/30-sac/scratch.py"}
+        u = knobs[0] + torch.exp(knobs[1]) * torch.randn(draws, 1)
+        gain = pay(torch.tanh(u[:, 0])) - alpha * log_squashed(u, knobs[:1], knobs[1:])
+        slope, = torch.autograd.grad(gain.mean(), knobs)
+```
+
+Its average agrees with a numerical derivative of the exact $J$. And it is quieter than the old estimate. Take the parabola of the rail in chapter 27, $q = -8\,(a - a^*)^2$, and a normal policy whose mean is $d$ away from the best push. Both estimates of the slope for $\mu$ average $-16 d$. For one drawn action the noise, the average squared distance from the right slope, is
+
+$$
+\begin{aligned}
+\text{through the action} \quad & 256\, \sigma^2 , \\
+\text{by the log-density} \quad & 64\,(8 d^2 + 10 \sigma^2) ,
+\end{aligned}
+$$ {#eq-sac-noise}
+
+if the second one subtracts the exact value of the state. The first follows from $q' = -16 (d + \sigma \varepsilon)$, the second from the averages of $\varepsilon^2$, $\varepsilon^4$ and $\varepsilon^6$, which are 1, 3 and 15. With $d = 0.5$ and a spread of 0.5 the second is 4.5 times as noisy. With a spread of 0.1 it is 52 times. The noise of the first estimate goes to 0 with the spread, and that of the second doesn't. That is the way out of the dilemma of [chapter 27](../27-continuous/index.qmd#sec-continuous-learning).
+
+There is a price. The first estimate needs the slope of the critic to be right, and a critic is only trained on values.
+
+## Soft actor-critic {#sec-sac-method}
+
+All parts are there. **Soft actor-critic**, or SAC, puts them together. Haarnoja and colleagues published it in two versions. The first had a third network for $v$ [@haarnoja2018soft, p. 5]. The second is the usual one today [@haarnoja2018applications, p. 8], and we write that.
+
+- two critics learn @eq-sac-target, with slowly following copies as in [chapter 28](../28-ddpg/index.qmd#sec-ddpg-copies), and the smaller of the two values as in [chapter 29](../29-td3/index.qmd)
+- the actor goes uphill on $\min(Q_1, Q_2) - \alpha \ln \pi$ through its own actions
+- the robot acts with the same noisy policy, so no noise is added from outside
+
+```{mermaid}
+flowchart TB
+  W["world"] -->|"moves"| M["memory"]
+  M -->|"r, s'"| T["target with a new action<br>and its entropy"]
+  K["slow copies"] --> T
+  T --> C["two critics"]
+  C -->|"follow"| K
+  C -->|"slope of the smaller value"| A["actor, mean and spread"]
+  H["temperature"] --> A
+  H --> T
+  A -->|"entropy against the goal"| H
+  A -->|"action"| W
+```
+
+```{.python filename="chapters/30-sac/scratch.py"}
+def soft_target(reward, terminated, values, log_next, alpha, gamma):
+    """`values` are those of the critics for the next action. Nothing follows a real end, and that includes the entropy."""
+    promise = values.min(0).values - alpha * log_next
+    return reward + gamma * (1 - terminated) * promise
+
+
+def actor_loss(actor, critics, state, alpha):
+    action, log_p = actor.draw(state)
+    promise = twin_values(critics, state, action).min(0).values
+    return (alpha * log_p - promise).mean(-1).sum(), log_p.detach()
+```
+
+The next action in the target is a fresh draw from the present actor. The one in the memory belongs to an old policy. The brackets in `soft_target` keep the entropy behind `1 - terminated`. As in the last two chapters several learners run side by side, and the first index of each array is the learner.
+
+The actor is a network with two outputs per motor, the mean and the logarithm of the spread. In chapter 27 the spread was the same in all states. Here it depends on the state, since the robot should decide where to be undecided.
+
+## Which temperature {#sec-sac-temperature}
+
+The temperature has a unit. In @eq-sac-one it is multiplied by a number without a unit and added to a reward, so it is measured in rewards. If a task pays in cents and not in euros, all rewards are a hundred times as large, and the same policy needs a hundred times the temperature. The first version of SAC had to be tuned for each task for this reason [@haarnoja2018soft, p. 8].
+
+The entropy is easier to name. So we fix how undecided the robot should be on average, and look for the temperature that does it. Let the goal be $\bar H$. We want the largest pay among all policies with an entropy of at least $\bar H$. For one state consider
+
+$$
+L(\alpha) = \max_\pi \Bigl[ \sum_a \pi(a)\, q(a) + \alpha \bigl( H(\pi) - \bar H \bigr) \Bigr] .
+$$ {#eq-sac-dual}
+
+For $\alpha \ge 0$ this is never below the pay that we look for, because a policy that reaches the goal gets its pay plus something that isn't negative. So the lowest $L$ is the closest. Its slope is
+
+$$
+\frac{dL}{d\alpha} = H(\pi_\alpha) - \bar H ,
+$$ {#eq-sac-heat-slope}
+
+where $\pi_\alpha$ is the best policy at this temperature. That the best policy moves with $\alpha$ adds nothing, because at a maximum small changes of $\pi$ don't count. A step downhill lowers the temperature while the robot is more undecided than the goal, and raises it when it is less. At the bottom the entropy is $\bar H$, the bracket is 0, and $L$ is the pay of a policy that is allowed. SAC takes one such step per move, with the entropy measured on the batch [@haarnoja2018applications, p. 8].
+
+```{.python filename="chapters/30-sac/scratch.py"}
+def temperature_loss(log_alpha, log_p, goal):
+    """The entropy is the average of -log_p. While it is above the goal, this loss falls if alpha falls."""
+    entropy = -log_p.mean(-1, keepdim=True)
+    return (log_alpha.exp() * (entropy - goal)).sum()
+```
+
+The learned number is $\ln \alpha$, so that $\alpha$ stays positive. Many programs write `log_alpha` in the last line without the `exp()`. The slope then lacks a factor of $\alpha$. Its sign and its resting place are the same.
+
+The usual goal is minus the number of motors [@haarnoja2018applications, p. 17]. For one motor that is −1. The even density on an interval of width $w$ has the entropy $\ln w$, so −1 means as undecided as an even choice from an interval of width $e^{-1} = 0.37$. The whole range has the width 2.
+
+This width counts in units where the motor goes from −1 to 1. If the density is computed for the torque of a pendulum, from −2 to 2, every density is half as large, and every entropy is larger by $\ln 2$. The goal −1 then asks for half the spread. Both conventions are in use. CleanRL computes the density for the motor [@cleanrl2026sac], Spinning Up for the range from −1 to 1 [@achiam2018spinning]. Neither is wrong, but a goal can't be carried from one to the other.
+
+## A test with a known answer {#sec-sac-rail}
+
+Before SAC gets a task that nobody can solve on paper, it should solve the rail of [chapter 27](../27-continuous/index.qmd#sec-continuous-rail). There $q(s, a)$ is a parabola in $a$ that bends with $4 + 0.8\,p = 8$. By @eq-sac-best the best density is $e^{-8 (a - a^*)^2/\alpha}$ times a constant, and this is a normal distribution with
+
+$$
+a^* = -\tfrac12 s , \qquad \sigma^2 = \frac{\alpha}{16} .
+$$ {#eq-sac-rail}
+
+So a normal actor can be perfect here. The entropy moves the constant part of the value and nothing else, since it is the same in all states. The best rule is still to push half the distance.
+
+The goal fixes the temperature too. A normal distribution has the entropy $\ln(\sigma \sqrt{2 \pi e})$. The actor of this test works in units from −1 to 1, and the push on the rail is twice its action. So for the goal −1 the spread of the push is $\sigma = 2\, e^{-1}/4.133 = 0.178$, and @eq-sac-rail gives $\alpha = 0.507$. The program multiplies all rewards by 0.1, so it should find 0.0507.
+
+The critic of this test has the right form, a weight for each of $1$, $s^2$, $sa$ and $a^2$, and the actor has one weight and one spread. We trained 20 learners for 5000 moves. In 18 of them the push per metre ended within 0.05 of 0.5. Their temperature was 0.0504 on average, and the spread of all 20 was 0.178.
+
+Two learners missed it, with 0.90 and 0.94. A pilot run had shown one such case, and we had a guess. If a robot once gets far out, the squares of that position rule the loss of its critic. The robots of the two learners had been at 40 and at 67, farther out than all others. To test the guess, we let the clock stop a run also when the robot is farther out than 20. Then all 20 learners came within 0.05, as we had predicted.
+
+![Push per metre, spread and temperature of 20 learners on the rail. The dashed lines are the exact answers.](figures/rail.svg){#fig-sac-rail}
+
+There is a sharper test that needs no training. Set the actor, the critics and the temperature to the exact answer, draw a million moves, and look at the average step that each of them wants to take. It must be 0 up to the noise. There are seven such steps. This test takes the rewards as they are, without the factor 0.1. At a temperature of 0.1 the largest step was 2.5 standard errors. With the wrong sign of the entropy it is 23.6, with the entropy counted twice 679, and with every tenth move taken for an end 174. The test takes a few seconds, and it can be put to any program.
+
+Our first try used a temperature of 1. There the best spread is 0.25 and the entropy happens to be 0.03, so its sign hardly matters, and with 200 000 moves the wrong program stayed at 3.5 standard errors, below our limit of 4.5. It passed. A test for a mistake has to be tried on the mistake.
+
+## The pendulum {#sec-sac-pendulum}
+
+Now the critics and the actor are networks, and there is no exact answer. The world is the pendulum of [chapter 27](../27-continuous/index.qmd#sec-continuous-pendulum). Each learner makes 6000 moves, the first 1000 of them at random, and one step of every network after each later move. Rewards are multiplied by 0.1. Every 500 moves the mean of the policy, without noise, drives 20 pendulums from fixed starts.
+
+Pilot runs with five learners came first. The learners of one setting scattered by about 5 points if the setting worked, and by about 100 without the correction for tanh. With ten new learners per setting we could then expect to see differences of 6 and of 90. We wrote down eight predictions, two for the rail and six for the pendulum, and ran this.
+
+::: {.cb-rows}
+| setting | reward after 4000 moves | after 6000 moves | final temperature | final entropy |
+|:---|--:|--:|--:|--:|
+| automatic temperature, goal −1 | −483 ± 80 | −164 ± 1 | 0.070 | −0.06 |
+| automatic, rewards a tenth as large | −1151 ± 4 | −1057 ± 26 | 0.056 | 0.66 |
+| fixed at 0.01 | −333 ± 81 | −168 ± 16 | 0.010 | −1.16 |
+| fixed at 0.1 | −425 ± 91 | −167 ± 1 | 0.100 | 0.12 |
+| fixed at 1 | −1095 ± 12 | −958 ± 47 | 1.000 | 0.67 |
+| automatic with `log_alpha` in the loss | −221 ± 20 | −170 ± 23 | 0.021 | −0.63 |
+| automatic with the wrong sign | −182 ± 6 | −142 ± 1 | 0.0015 | −2.32 |
+| no correction for tanh | −744 ± 107 | −178 ± 12 | 0.054 | −59 |
+| the clock is taken for an end | −659 ± 77 | −171 ± 2 | 0.070 | −0.08 |
+:::
+
+![Reward without noise and temperature during the training, averages of ten learners with standard errors. The upper dotted line is the program with the wrong sign.](figures/pendulum.svg){#fig-sac-pendulum}
+
+### The best score belongs to a wrong program {#sec-sac-wrong}
+
+A tutorial that we read puts the entropy into the loss of the temperature where the log-density belongs. The temperature then falls whenever the entropy is below 1, and on the range from −1 to 1 it is never above $\ln 2 = 0.69$. It ended at 0.0015, and the entropy at −2.32 instead of −1. On this pendulum that is an advantage of 22 ± 1.3 points. This robot seems to need little trying out, and with less noise it could learn to balance better. From the reward alone we would have called it an improvement. We didn't test a task that needs more trying out. An entropy below its goal while the temperature is still falling shows that something is wrong, since a low entropy should raise the temperature. So a program should print both.
+
+### How automatic is it? {#sec-sac-automatic}
+
+The entropy of the right program had reached −0.06 after 6000 moves, not −1. With rewards a tenth as large the robot learned next to nothing in the same time. Adam changes $\ln \alpha$ by about 0.001 per step at most, and the temperature starts at 1. From there to 0.007, a tenth of the usual one, it is 5000 steps. So the size of the rewards still matters, if one doesn't choose the start of the temperature to fit.
+
+With `log_alpha` in place of $\alpha$ in the loss, the slope has no factor $\alpha$, and the temperature falls faster. After 4000 moves this variant was ahead by 262 ± 82 points. At the end there was no difference that we could see.
+
+### What we got wrong {#sec-sac-failed}
+
+Seven of the eight predictions held. The other one was about the correction for tanh. We had expected the program without the correction for tanh to end at least 50 points below the right one, since it did so in the pilot after 5000 moves. After 5000 moves it did again, with −301 against −170. After 6000 it had nearly caught up. The mistake shows elsewhere, in a true entropy of −59. The program measures its noise before the squashing. It can have as much of that as it likes far out, where tanh turns everything into nearly the same action. The pendulum can live with pushes at the limit.
+
+Taking the clock for an end costs 8 ± 2 points in this task, where one move in 200 is affected. That is within the 20 we had allowed, and still a difference.
+
+All this is one small task with one set of step sizes. The order of the rows will be another one elsewhere.
+
+## What is left open {#sec-sac-next}
+
+The entropy is a tool here and not the aim. The robot is judged by its reward, and it was trained for something else. In the flat we could compute what that costs. For the pendulum the program with the wrong sign suggests about 20 points, and in general nobody knows it. Tests are therefore usually run without the noise, with the mean of the policy [@haarnoja2018soft, p. 7]. That is a third policy, trained for neither goal.
+
+The same formulas return twice in this book. [Chapter 40](../40-motives/index.qmd) reads them backwards. It sees shares and asks which rewards would produce them. In [chapter 48](../48-rlhf/index.qmd) the robot is a language model, and it is paid for staying close to an earlier version of itself instead of for staying random.
+
+Per move SAC takes one step of each network. Nothing in the method says that one is the right number. [Chapter 31](../31-efficient/index.qmd) takes more, and compares SAC with TD3 and PPO.
+
+## Exercises
+
+1. Three doors pay 1, 1 and 0, and the temperature is 0.5. What are the best shares, and what are they worth? What does a robot lose that always takes the first door? Use @eq-sac-gap for the last part
+2. In the small house, the prize behind the corridor is raised to 2. At which temperature does the robot take both ways equally often?
+3. Fill in the four functions in `exercise.py` and run it
+4. In the flat, set the temperature to 0.75. The robot loses about 49 points per run. Why is that the best it can do for its goal? How many moves does a run take?
+5. In the part with the two peaks, start on the left at a temperature of 0.2, let the policy settle, then raise the temperature to 0.5 and lower it again to 0.2. Where does it end, and why?
+6. A robot lives for ever in one room, gets 1 per move and chooses evenly between four moves. With $\gamma = 0.99$ and $\alpha = 0.5$, what is the soft value of the room? What does the learner find if its runs are cut after 200 moves and it takes the cut for an end? Assume that every move is equally frequent in the memory
+7. A program trains with the goal −1 for a motor from −0.4 to 0.4 and computes the densities in units of the motor. Which goal does that correspond to in units from −1 to 1?
+8. Research question. In a task with real ends, an entropy goal below 0 makes every move cost $\alpha\,|\bar H|$ on average, and this cost changes during training. Does it change when a learned robot ends its runs? Plan an experiment in which the entropy is left out of the critics' target and kept in the actor's loss, and say what you would measure
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The powers of $e$ are $1 : 1 : e^{-2} = 0.135$, so the shares are 46.8 %, 46.8 % and 6.3 %, worth $1 + 0.5 \ln 2.135 = 1.38$. The first door alone is worth 1, so 0.38 is lost. The divergence is $\ln(1/0.468) = 0.76$, and half of it is 0.38
+2. The corridor is worth 2 and the hall $1 + \alpha \ln 3$. They are equal for $\alpha = 1/\ln 3 = 0.91$
+3. One way to write them is
+
+```{.python filename="chapters/30-sac/solutions.py"}
+def soft_max(q, alpha):
+    top = max(q)
+    return top + alpha * math.log(sum(math.exp((x - top) / alpha) for x in q))
+
+
+def soft_target(reward, terminated, q1, q2, log_p, alpha, gamma):
+    return reward + (0 if terminated else gamma * (min(q1, q2) - alpha * log_p))
+
+
+def new_log_alpha(log_alpha, log_ps, goal, size):
+    entropy = -sum(log_ps) / len(log_ps)
+    return log_alpha - size * math.exp(log_alpha) * (entropy - goal)
+
+
+def goal_in_motor_units(goal, lows, highs):
+    return goal + sum(math.log((high - low) / 2) for low, high in zip(lows, highs))
+```
+
+4. A run takes 59 moves and collects an entropy of 79. With the temperature that is worth 60, so reward and entropy together make 10.3. The robot that goes straight home gets 4.1
+5. On the right. At 0.5 there is only one hill, whose top lies a little to the right of the middle. From there the way uphill leads to the right peak when the temperature falls. Lowering the temperature slowly from a high value is a way to avoid a poor start
+6. $(1 + 0.5 \ln 4) / (1 - 0.99) = 169.3$. With the cut taken for an end, 1 move in 200 is followed by nothing, so the learner uses $0.99 \cdot 0.995 = 0.985$ in place of the discount and finds $1.693 / 0.01495 = 113.3$
+7. Every density is $1/0.4 = 2.5$ times as large, so every entropy is lower by $\ln 2.5 = 0.92$. An entropy of −1 in units of the motor is −0.08 in units from −1 to 1. The robot is asked to be much more undecided than the usual goal asks
+8. There is no solution here. A helpful world is one in which the best moment to end is known, for instance a corridor in which every move costs a little
+:::

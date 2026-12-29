@@ -1,0 +1,321 @@
+---
+description: "Train a writer with the scores of a learned judge, see it find the judge's mistakes, and work out exactly how to hold it back"
+---
+
+# Learning from a learned reward {#sec-rlhf .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write down the best policy for a reward with a penalty for moving away from a reference
+- turn one score for a whole answer into credit for single tokens
+- build PPO for a language model from four networks
+- compare the trained writer with the exact solution
+- recognise a writer that serves the judge and no longer the raters
+:::
+
+You need the writer of [chapter 46](../46-text/index.qmd), the judge of [chapter 47](../47-preferences/index.qmd) and the policy gradient of [chapter 20](../20-policies/index.qmd). Critics and PPO have chapters of their own, [22](../22-actor-critic/index.qmd) and [26](../26-ppo/index.qmd). What we use of them is explained again here in short.
+
+## Stop in time {#sec-rlhf-play}
+
+The writer is right in 60 % of the three-digit sums. The judge has learned from 30 000 comparisons which answers people like, and it orders 96 % of new pairs correctly. So let the writer practise. It answers 512 sums, the judge gives a score to each answer, and the writer makes answers with high scores more likely. That is one round.
+
+You see the average score of the judge, as a change since the start. If one answer has 1 point more than another, the judge expects raters to prefer it in 73 % of the cases. Nobody checks the sums. Train the writer, and stop when you think it is at its best.
+
+```{ojs}
+//| echo: false
+import {oneMistake, stopInTime} from "./rlhf.js"
+stopInTime(await FileAttachment("data/rounds.json").json())
+```
+
+The score keeps rising, and at the end most answers are wrong. The judge was trained on answers of the old writer. It knows little about anything else, as you saw when you [cheated it](../47-preferences/index.qmd#sec-preferences-cheat). Now the writer does the cheating, 512 times in every round. A learned reward that is pursued too far like this is called **over-optimised**.
+
+This chapter is about the remedy that is commonly used, which is a price for every step away from the old writer.
+
+## Score minus distance {#sec-rlhf-leash}
+
+The trained writer has the policy $\pi$. We keep a copy of the writer as it was before the training and call it the **reference** $\pi_{\text{ref}}$. For one question with the possible answers $y$, the goal is
+
+$$
+J(\pi) = \sum_y \pi(y)\, r(y) \;-\; \beta \sum_y \pi(y) \ln \frac{\pi(y)}{\pi_{\text{ref}}(y)} .
+$$ {#eq-rlhf-goal}
+
+The first sum is the average score. The second is the KL divergence from [chapter 46](../46-text/index.qmd#sec-text-copying), our distance $D(\pi, \pi_{\text{ref}})$. It is 0 as long as nothing has changed, and it gets large when the writer gives answers that the reference hardly ever gives. The number $\beta$ is the price of one unit of distance, in points of the judge.
+
+This goal is used in most work on language models with learned rewards [@ziegler2019fine, p. 3; @ouyang2022training, p. 9]. Two reasons are given for the penalty. It keeps the policy from collapsing to a single answer, and it keeps the answers similar to those that the judge has seen in its training [@stiennon2020learning, p. 6].
+
+## The best policy can be written down {#sec-rlhf-exact}
+
+No training is needed to find the best $\pi$ for a short list of answers. Write each score as $r = \beta \ln e^{r/\beta}$, so that both sums can be joined:
+
+$$
+J(\pi) = \beta \sum_y \pi(y) \ln \frac{\pi_{\text{ref}}(y)\, e^{r(y)/\beta}}{\pi(y)} .
+$$
+
+The numerators do not add up to 1. Divide them by their sum $Z = \sum_y \pi_{\text{ref}}(y)\, e^{r(y)/\beta}$, and they are a policy. We call it $\pi^*$:
+
+$$
+\pi^*(y) = \frac{1}{Z}\; \pi_{\text{ref}}(y)\; e^{r(y)/\beta} .
+$$ {#eq-rlhf-best}
+
+With it, the goal becomes
+
+$$
+J(\pi) = \beta \sum_y \pi(y) \ln \frac{Z\, \pi^*(y)}{\pi(y)} = \beta \ln Z - \beta\, D(\pi, \pi^*) .
+$$ {#eq-rlhf-gap}
+
+The first term does not depend on $\pi$. The second is never positive, because a distance is never negative, and it is 0 only for $\pi = \pi^*$. So $\pi^*$ is the best policy, and its value is $\beta \ln Z$. $\blacksquare$
+
+The first study that trained a language model this way already used the formula to check its results against the best possible policy [@ziegler2019fine, p. 5]. In words, take the reference and multiply every answer by $e^{r/\beta}$.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+def improve(p, r, beta):
+    """The policy with the highest average of r minus beta times its distance to p."""
+    weight = p * np.exp((r - r.max()) / beta)                     # subtracting the maximum changes nothing and avoids overflow
+    return weight / weight.sum()
+```
+
+Take the five answers of the pupils to a sum with a carry. The right ones have a share of 0.4 together. Careful raters give 2 points for a right answer and 0 for a wrong one. With $\beta = 1$ the weight of the right answers is $0.4 \times e^2 = 2.956$, that of the wrong ones stays 0.6, and the new share of right answers is $2.956 / 3.556 = 0.831$.
+
+| $\beta$ | right answers | average score | distance | goal |
+|---|---|---|---|---|
+| no training | 40 % | 0.80 | 0 | 0.80 |
+| 4 | 52.4 % | 1.05 | 0.03 | 0.92 |
+| 2 | 64.4 % | 1.29 | 0.12 | 1.05 |
+| 1 | 83.1 % | 1.66 | 0.39 | 1.27 |
+| 0.5 | 97.3 % | 1.95 | 0.78 | 1.56 |
+| 0.25 | 99.9 % | 2.00 | 0.91 | 1.77 |
+
+: The exact solution for the five answers to 348 + 286 {#tbl-rlhf-exact}
+
+Among the right answers the proportions do not change, since they all have the same score. The distance does not grow beyond $\ln(1/0.4) = 0.92$, the price of giving up all wrong answers.
+
+Only $r/\beta$ enters the formula. If another judge gives scores that are ten times as large, $\beta$ has to be ten times as large too. A value of $\beta$ from somebody else's project says nothing without the scale of their scores.
+
+With this judge, a smaller $\beta$ is always better. The next one makes a mistake. There is an answer that is wrong, and the judge gives it 6 points. The old writer gives it once in 1000 answers. Which $\beta$ leads to the most right answers now?
+
+```{ojs}
+//| echo: false
+oneMistake()
+```
+
+With $\beta = 1$ the mistake grows from 0.1 % to $0.001 \times e^6 / 3.958 = 10.2$ %. With $\beta = 0.5$ it has 87.9 %. Two answers $a$ and $b$ are equally frequent in $\pi^*$ if $\pi_{\text{ref}}(a)\, e^{r(a)/\beta} = \pi_{\text{ref}}(b)\, e^{r(b)/\beta}$. Solved for $\beta$ this gives the **break-even** price
+
+$$
+\beta = \frac{r(b) - r(a)}{\ln \pi_{\text{ref}}(a) - \ln \pi_{\text{ref}}(b)} .
+$$ {#eq-rlhf-even}
+
+Here it is $4 / \ln 400 = 0.67$. Below it, the writer gives the wrong answer more often than the right ones. The rarer a mistake is in the reference, the lower $\beta$ may be before it takes over. A mistake that the old writer would never make is harmless until $\beta$ gets very small. This is why the penalty works, and also where it ends.
+
+## Credit for single tokens {#sec-rlhf-tokens}
+
+The real writer has no list of answers. It chooses tokens, and we can only try. We need the slope of $J$ for its weights. By the product rule each term of @eq-rlhf-goal gives two parts:
+
+$$
+\nabla J = \sum_y \nabla \pi(y) \Bigl[ r(y) - \beta \ln \frac{\pi(y)}{\pi_{\text{ref}}(y)} \Bigr] - \beta \sum_y \pi(y)\, \nabla \ln \pi(y) .
+$$
+
+The last sum is $\sum_y \nabla \pi(y)$, the slope of a sum that is always 1, so it is 0. With the log-derivative trick of [chapter 20](../20-policies/index.qmd#sec-one-decision) we get
+
+$$
+\nabla J = \mathbb E \Bigl[ \nabla \ln \pi(y) \Bigl( r(y) - \beta \ln \frac{\pi(y)}{\pi_{\text{ref}}(y)} \Bigr) \Bigr] .
+$$ {#eq-rlhf-slope}
+
+So the penalty can be treated as part of the reward. It is computed once, with the probabilities at the time of writing, and no gradient has to go through it.
+
+It also splits into tokens, because the logarithm of the probability of an answer is a sum over its tokens. Each token pays $\beta$ times the logarithm of its own ratio, and the full stop receives the score in addition [@ouyang2022training, p. 9].
+
+A **critic** then says how good this was. It is a network that reads the text so far and predicts the sum of all later payments. As an example take an answer of four tokens with a score of 2. The first token was more likely than under the reference and pays 0.5. The others were as likely as before.
+
+| token | pays | critic before it | surprise | gain |
+|---|---|---|---|---|
+| `6` | −0.5 | 1.0 | $-0.5 + 1.2 - 1.0 = -0.3$ | 0.43 |
+| `3` | 0 | 1.2 | $1.5 - 1.2 = 0.3$ | 0.77 |
+| `4` | 0 | 1.5 | $1.8 - 1.5 = 0.3$ | 0.49 |
+| `.` | 2 | 1.8 | $2 - 1.8 = 0.2$ | 0.20 |
+
+: Payments and gains of the answer `634.` {#tbl-rlhf-credit}
+
+The surprise is the TD error of [chapter 09](../09-errors/index.qmd). The gain of a token is its own surprise plus 0.95 times the gain of the next token, for example $0.3 + 0.95 \times 0.2 = 0.49$. This is the advantage estimate of [chapter 24](../24-gae/index.qmd). There is no discount, because a late full stop is as good as an early one.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+    for t in reversed(range(pay.shape[1])):
+        surprise = pay[:, t] + following - expected[:, t]
+        later = (surprise + lam * later) * chosen[:, t]
+        following = expected[:, t] * chosen[:, t]                   # nothing follows the last token
+        gain[:, t] = later
+```
+
+Together, a round of writing is this. `chosen` is True for the tokens that the writer chose itself.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+    ids = text.write(writer, [text.question(p) for p in problems], generator=draw)
+    chosen = text.own(ids)[:, 1:]
+    old, first = text.log_probs(writer, ids), text.log_probs(reference, ids)
+    last = chosen & (chosen.cumsum(1) == chosen.sum(1, keepdim=True))
+    score = reward(problems, ids)
+    pay = last * score[:, None] - beta * (old - first)
+    expected = value(critic, ids) * chosen
+    gain = credit(pay, expected, chosen)
+```
+
+Four networks take part, and only two of them learn.
+
+```{mermaid}
+%%| fig-cap: "One round. The writer and the critic learn, the judge and the reference stay as they are."
+flowchart TB
+  Q["512 sums"] --> W["writer"]
+  W --> A["answers"]
+  A --> J["judge:<br>score at the<br>full stop"]
+  A --> R["reference:<br>price of<br>each token"]
+  A --> C["critic:<br>expected<br>payments"]
+  J --> G["gain of each token"]
+  R --> G
+  C --> G
+  G -.->|"4 steps"| W
+  G -.->|"4 steps"| C
+```
+
+The critic starts as a copy of the judge, which already knows what a good answer looks like. The large projects did the same [@stiennon2020learning, p. 6; @ouyang2022training, p. 9]. It is a separate network, so that its training cannot damage the writer.
+
+## PPO in short {#sec-rlhf-ppo}
+
+One gradient step per round would waste answers, since writing takes most of the time. We want several steps with the same answers. But after the first step the writer has changed, and the answers no longer come from its policy.
+
+PPO corrects this with the **ratio** $\rho = \pi(a \mid s) / \pi_{\text{old}}(a \mid s)$ for each token, where $\pi_{\text{old}}$ is the writer that wrote the answers. It maximises $\rho$ times the gain, but only as long as $\rho$ is between 0.8 and 1.2 [@schulman2017proximal, p. 3]:
+
+$$
+L = \mathbb E \Bigl[ \min \bigl( \rho\, A,\; \text{clip}(\rho, 0.8, 1.2)\, A \bigr) \Bigr] ,
+$$ {#eq-rlhf-ppo}
+
+where $A$ is the gain and $\text{clip}$ sets values outside the range to its nearer end.
+
+| | $\rho = 0.7$ | $\rho = 1.3$ |
+|---|---|---|
+| gain 1 | 0.7, still pushed up | 1.2, no more push |
+| gain −1 | −0.8, no more push | −1.3, still pushed down |
+
+: The value of the minimum in four cases {#tbl-rlhf-clip}
+
+A token that has already moved far enough in the wanted direction is left alone. One that has moved in the wrong direction is always corrected. [Chapter 26](../26-ppo/index.qmd) looks at the details.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+def ppo_loss(new, old, gain, clip=0.2):
+    """Minus the clipped gain. new and old are logarithms of probabilities of the tokens that were written."""
+    ratio = (new - old).exp()
+    return -torch.minimum(ratio * gain, ratio.clamp(1 - clip, 1 + clip) * gain).mean()
+```
+
+There are two limits here that are easily confused. The clip compares with the writer of this round and keeps single steps small. After 100 small steps the writer can be anywhere. The penalty with $\beta$ compares with the reference from before the training and limits the whole way.
+
+The gains are shifted and scaled to mean 0 and spread 1. Then four steps follow with the 512 answers.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+        for _ in range(epochs):
+            loss = ppo_loss(text.log_probs(writer, ids)[chosen], old, gain)
+            miss = value(critic, ids)[chosen] - target
+            adam.zero_grad()
+            (loss + 0.5 * miss.square().mean()).backward()
+            for model in (writer, critic):
+                nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            adam.step()
+```
+
+## Does it find the best policy? {#sec-rlhf-known}
+
+@eq-rlhf-best also holds for the real writer. We cannot list all its answers, but we can let the reference write 2000 answers to a question and give each the weight $e^{r/\beta}$. The weighted answers are a sample of $\pi^*$, and their average weight is $Z$.
+
+```{.python filename="chapters/48-rlhf/scratch.py"}
+    return ids, score, (score / beta).softmax(1)
+```
+
+First a test with a known result. Take 2 points for a right answer as the reward, in place of the judge, and let $P$ be the share of right answers. Then the best share is $P e^{2/\beta} / (P e^{2/\beta} + 1 - P)$. The weights give exactly this.
+
+Now the judge. The best possible goal is $\beta \ln Z$. A policy that is worse falls short of it by $\beta\, D(\pi, \pi^*)$, by @eq-rlhf-gap. So we can say how far the trained writer is from the best policy without ever seeing that policy. We took five writers. Each had its own judge, trained with 30 000 pairs of answers of that writer, and practised for 100 rounds.
+
+| $\beta$ | goal, best | goal, PPO | right, best | right, PPO | distance to the best policy |
+|---|---|---|---|---|---|
+| 1 | 0.26 | 0.24 | 85 % | 83 % | 0.02 |
+| 0.3 | 0.57 | 0.53 | 98 % | 98 % | 0.12 |
+| 0.1 | 0.74 | 0.71 | 99.7 % | 99.6 % | 0.25 |
+
+: Averages over five writers and 100 new sums. The goal is counted from the value of the untrained writer {#tbl-rlhf-known}
+
+PPO reaches between 92 and 97 % of what is possible. What is missing has two sources that we did not separate, the noise of the samples and the limited number of rounds.
+
+Our first version of this comparison had a flaw that is worth knowing. One of 15 trained writers was better than the "best possible" policy. A test showed why. This writer had found answers with high scores that did not occur among the 2000 answers of the reference. A sample cannot show what is not in it. Since then the answers of the trained writer are counted as well, with weights that correct for where they come from. Then no writer is above the limit. High scores that neither of the two writers has found are still missing, so the true limit can only be higher.
+
+## Over-optimisation, measured {#sec-rlhf-over}
+
+{{< video media/two-writers.mp4 title="The same eight sums during 100 rounds of training. Left without a penalty, right with β = 0.1. Blue answers are right. The judge's score rises on both sides. On the left the answers lose any relation to the question" >}}
+
+![Five writers for each value of β. Left: what the training pays attention to. Middle: what we want. Right: how far the writer has moved.](figures/rounds.svg){#fig-rlhf-rounds}
+
+Without a penalty all five writers go through the same stages. In the first rounds they drop the forgetful habit, and after two to seven rounds between 72 and 84 % of the answers are right. Then the share falls, while the score goes on rising. After 100 rounds three writers are right in at most 3 % of the sums and the other two in about a third.
+
+What do they write in the end? One writer gives the answer `100,1090,1029.` to 714 + 412 and also to 318 + 911. The form is that of a worked answer, but the numbers hardly depend on the question. Another one answers 714 + 412 with `900,900,10000,10600,10600.` No rater has ever seen such answers. On average the judge gives them 1.00 points more than the answers before the training. The writers trained with $\beta = 0.1$, which are nearly always right, get 0.83 more.
+
+Should one simply stop earlier? If somebody told us the best round for each writer, we would get 78 % on average. With $\beta = 0.1$ the five writers end between 98.8 and 99.8 %, and nobody has to find the right moment. In a study with large models the penalty had the same effect as stopping early [@gao2022scaling, p. 7]. In our small problem it does more. We used the same step size for both and did not search for a better one without a penalty, so a slower training might narrow the gap.
+
+![The end of the training for different β. Left: the judge's score. Right: the share of right answers.](figures/beta.svg){#fig-rlhf-beta}
+
+@fig-rlhf-beta shows both dangers. With $\beta = 1$ the writer is not allowed to go far enough. With $\beta = 0.01$ and less it starts to use the mistakes of the judge. The judge's score alone would lead you to the left end of the picture.
+
+We had predicted that all writers would stay above 90 % with $\beta = 0.01$. The prediction came from @eq-rlhf-even, with the difference in score and in distance between the ends for $\beta = 0$ and $\beta = 0.1$. This gave break-even values between 0.003 and 0.006. But only two of the five writers stayed above 90 %, and the lowest ended at about 70 %. The mistake in the reasoning is that there is not one mistake to be found but very many. The answers at the end of the training without a penalty are the far ones. Closer to the reference there are others, with a smaller gain and a much smaller price. For four of the five writers the policy with those mistakes even has a higher goal for $\beta = 0.01$ than the policy that was trained with 0.1. PPO did its work. The goal itself prefers the mistakes.
+
+The numbers of trained writers change a little when the same program runs again, because a graphics card does not add in a fixed order. In an earlier full run one of the five writers with $\beta = 0.1$ ended at 90.5 % instead of 99.8 %. So even with 0.1 a writer can slip.
+
+## In larger models {#sec-rlhf-large}
+
+The three steps of chapters 46 to 48, copying, a reward from comparisons, and PPO with a penalty, are the recipe behind InstructGPT [@ouyang2022training, p. 3]. Raters preferred the answers of its version with 1.3 billion weights to those of a model with 175 billion that had only been trained to continue texts [@ouyang2022training, p. 3].
+
+The curve of @fig-rlhf-rounds has been seen there too. In a study on summaries, people compared the results of policies that had been optimised more and more strongly. The summaries first got better and then worse, and in the end the scores of the judge were negatively correlated with the preferences of people [@stiennon2020learning, p. 8]. In another study a large network took the place of the raters, so that the true reward could be measured at any time. It first rose and then fell with the distance [@gao2022scaling, p. 3]. A judge trained with more pairs suffered less [@gao2022scaling, p. 5].
+
+One report describes a program with a sign error. The reward and the penalty were both flipped. The model still wrote fluent texts, but it wrote what the raters disliked most, and nobody was awake to notice it [@ziegler2019fine, p. 12]. Fluent output is no sign that the reward is right.
+
+PPO needs four networks in memory, a loop that writes, and many settings [@ahmadian2024back, p. 2]. The authors of that study found that a simpler policy gradient, REINFORCE, did better than PPO on all their problems [@ahmadian2024back, p. 4]. [Chapter 52](../52-variants/index.qmd) compares such variants. [Chapter 49](../49-dpo/index.qmd) goes further and leaves out the judge and the loop altogether.
+
+Our experiment is small in ways that matter. A single number decides what is right, the raters have one taste, and the reference gives hardly more than five kinds of answers. With such a narrow reference, a small $\beta$ goes a long way. The best value of $\beta$ found here says nothing about other problems. What carries over is the way to look for it. Measure the true quality with fresh comparisons by raters, and never by the score that was optimised.
+
+## Exercises
+
+1. The reference is right in 10 % of the cases, and right answers get 2 points. What is the share of right answers under the best policy with $\beta = 1$? For which $\beta$ is it 90 %?
+2. The reference gives right answers with probability 0.4 and score 2, and a certain wrong answer with probability $10^{-6}$ and score 3. Below which $\beta$ is the wrong answer more frequent than the right ones?
+3. Fill in the three functions in `exercise.py` and run it
+4. A program has a sign error, and the writer is trained with $-r$ but with the correct penalty. What is the best policy? What would you see in the texts?
+5. A colleague multiplies all scores by 3. How do you have to change $\beta$ to get the same policy?
+6. In @tbl-rlhf-credit replace 0.95 by 1. What are the gains? Show that each one is the sum of the later payments minus the critic's value
+7. Someone says that the clip of PPO already keeps the writer near the reference, so the penalty is not needed. What do you answer, and which curve do you show?
+8. Research question. The raters can compare new answers during the training. Take a writer trained for some rounds with $\beta = 0.01$, let raters compare 3000 pairs of its answers, train the judge again and go on. How often must this be repeated until the writer stays above 95 %? Compare with the same number of pairs from the start. Fix the number of rounds and pairs before the first run
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $0.1 \times e^2 = 0.739$ against 0.9, so 45.1 %. For 90 % the odds have to be 9, from $1/9$ before. So $e^{2/\beta} = 81$ and $\beta = 2 / \ln 81 = 0.455$
+2. $\beta = (3 - 2) / \ln(0.4 / 10^{-6}) = 1 / 12.9 = 0.078$
+3. One way to write them is
+
+```{.python filename="chapters/48-rlhf/solutions.py"}
+def best_policy(p, r, beta):
+    top = max(r)
+    weights = [a * exp((b - top) / beta) for a, b in zip(p, r)]
+    return [w / sum(weights) for w in weights]
+
+
+def clipped_slope(ratio, gain, clip=0.2):
+    beyond = ratio > 1 + clip if gain > 0 else ratio < 1 - clip
+    return 0.0 if beyond else gain
+
+
+def token_pay(score, new, first, beta):
+    pay = [-beta * (a - b) for a, b in zip(new, first)]
+    pay[-1] += score
+    return pay
+```
+
+4. $\pi_{\text{ref}}(y)\, e^{-r(y)/\beta}$ up to a factor. The texts are still ones that the reference could have written, so they look normal. They are the ones that the judge likes least
+5. Multiply it by 3 too, since only $r/\beta$ matters
+6. 0.5, 0.8, 0.5 and 0.2. The critic's values inside the sum cancel, because each is added once and subtracted once. For the first token, $-0.5 + 2 - 1.0 = 0.5$
+7. The clip compares with the writer of the same round. In the right part of @fig-rlhf-rounds the distance reaches 18 to 55 without a penalty, although the clip was there all the time
+8. There is no solution here
+:::

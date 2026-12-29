@@ -1,0 +1,2607 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="What happens to values, policies and learners when being unpredictable is part of the reward">
+
+<title>30 Reward for staying random – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../chapters/31-efficient/index.html" rel="next">
+<link href="../../chapters/29-td3/index.html" rel="prev">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
+<link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
+<meta name="mermaid-theme" content="neutral">
+<script src="../../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="../../site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked slimcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/27-continuous/index.html">Actions without a list</a></li><li class="breadcrumb-item"><a href="../../chapters/30-sac/index.html">Reward for staying random</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../../">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/30-sac/index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-sac-play" id="toc-sec-sac-play" class="nav-link active" data-scroll-target="#sec-sac-play">Play first</a></li>
+  <li><a href="#sec-sac-one" id="toc-sec-sac-one" class="nav-link" data-scroll-target="#sec-sac-one">The best shares</a></li>
+  <li><a href="#sec-sac-plan" id="toc-sec-sac-plan" class="nav-link" data-scroll-target="#sec-sac-plan">Entropy that is still to come</a></li>
+  <li><a href="#sec-sac-table" id="toc-sec-sac-table" class="nav-link" data-scroll-target="#sec-sac-table">Learning it from moves</a></li>
+  <li><a href="#sec-sac-number" id="toc-sec-sac-number" class="nav-link" data-scroll-target="#sec-sac-number">An action that is a number</a></li>
+  <li><a href="#sec-sac-method" id="toc-sec-sac-method" class="nav-link" data-scroll-target="#sec-sac-method">Soft actor-critic</a></li>
+  <li><a href="#sec-sac-temperature" id="toc-sec-sac-temperature" class="nav-link" data-scroll-target="#sec-sac-temperature">Which temperature</a></li>
+  <li><a href="#sec-sac-rail" id="toc-sec-sac-rail" class="nav-link" data-scroll-target="#sec-sac-rail">A test with a known answer</a></li>
+  <li><a href="#sec-sac-pendulum" id="toc-sec-sac-pendulum" class="nav-link" data-scroll-target="#sec-sac-pendulum">The pendulum</a></li>
+  <li><a href="#sec-sac-next" id="toc-sec-sac-next" class="nav-link" data-scroll-target="#sec-sac-next">What is left open</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part V, Actions without a list</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/27-continuous/index.html">Actions without a list</a></li><li class="breadcrumb-item"><a href="../../chapters/30-sac/index.html">Reward for staying random</a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">30</span> <span id="sec-sac" class="quarto-section-identifier">Reward for staying random</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>After this chapter you can
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>say which shares are best when unpredictability is paid, and what every other choice loses</li>
+<li>solve a small world exactly for reward plus entropy, and notice when the solution no longer exists</li>
+<li>write soft actor-critic from an empty file and test it on a problem whose answer is known</li>
+<li>let the temperature adjust itself, and tell in which units it is measured</li>
+<li>find mistakes in such a program with a test at the exact answer, without training</li>
+</ul>
+</div>
+</div>
+<p>You need the entropy from <a href="../../chapters/22-actor-critic/index.html#sec-critic-entropy">chapter 22</a>, the squashed normal distribution from <a href="../../chapters/27-continuous/index.html#sec-continuous-squash">chapter 27</a>, and the learners of <a href="../../chapters/28-ddpg/index.html">chapter 28</a> and <a href="../../chapters/29-td3/index.html">chapter 29</a>.</p>
+<section id="sec-sac-play" class="level2">
+<h2 class="anchored" data-anchor-id="sec-sac-play">Play first</h2>
+<p>A robot fetches parcels through one of three doors, and the doors pay differently. Somebody watches it and would like to know in advance which door it takes. So the robot gets something extra for being hard to predict. The extra is a number called the temperature times the entropy of its choice. Set the shares of the doors so that the sum is as large as possible.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb1" data-startfrom="25" data-source-offset="-0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 24;"><span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> {sharesGame<span class="op">,</span> softFlat<span class="op">,</span> peaksLab} <span class="im">from</span> <span class="st">"./sac.js"</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="fu">sharesGame</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-1" data-nodetype="declaration">
+
+</div>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div>
+<div id="ojs-cell-1-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+</div>
+<p>Two extremes are easy to see. Always taking the best door gives no extra. Equal shares give the largest extra, and a third of the trips goes to the worst door. The next section finds the best mixture for every case.</p>
+<p>Why should anybody pay for randomness? A learner has to try things out, and up to now that was added from outside, as a share <span class="math inline">\(\varepsilon\)</span> of random moves or as noise on the action. If randomness is part of what the robot wants, it decides by itself where trying costs little and where it costs much.</p>
+</section>
+<section id="sec-sac-one" class="level2">
+<h2 class="anchored" data-anchor-id="sec-sac-one">The best shares</h2>
+<p>Let door <span class="math inline">\(a\)</span> pay <span class="math inline">\(q(a)\)</span>, let <span class="math inline">\(\pi(a)\)</span> be its share, and call the temperature <span class="math inline">\(\alpha\)</span>. In the chapters before, <span class="math inline">\(\alpha\)</span> was a step size. Here we follow the papers and programs on this method, which all write <span class="math inline">\(\alpha\)</span> for the temperature. We want the largest value of</p>
+<p><span id="eq-sac-one"><span class="math display">\[
+J(\pi) = \sum_a \pi(a)\, q(a) + \alpha H(\pi) = \sum_a \pi(a) \bigl[ q(a) - \alpha \ln \pi(a) \bigr] .
+\tag{1}\]</span></span></p>
+<p>The bracket says that every action is paid twice, by its door and by its surprise <span class="math inline">\(-\ln \pi(a)\)</span>. A rare action is a large surprise. <a href="../../chapters/22-actor-critic/index.html#sec-critic-entropy">Chapter 22</a> found the best shares by setting slopes to 0. There is a way that shows more. Write</p>
+<p><span id="eq-sac-best"><span class="math display">\[
+\pi^*(a) = e^{(q(a) - v)/\alpha} , \qquad v = \alpha \ln \sum_a e^{q(a)/\alpha} .
+\tag{2}\]</span></span></p>
+<p>The number <span class="math inline">\(v\)</span> is chosen so that the shares add up to 1. Solve the first equation for <span class="math inline">\(q(a) = v + \alpha \ln \pi^*(a)\)</span> and put it into <a href="#eq-sac-one" class="quarto-xref">Equation&nbsp;<span>1</span></a>:</p>
+<p><span id="eq-sac-gap"><span class="math display">\[
+J(\pi) = v - \alpha \sum_a \pi(a) \ln \frac{\pi(a)}{\pi^*(a)} .
+\tag{3}\]</span></span></p>
+<p>The sum is the KL divergence between <span class="math inline">\(\pi\)</span> and <span class="math inline">\(\pi^*\)</span> from <a href="../../chapters/25-trust/index.html">chapter 25</a>. It is never negative, and it is 0 only for <span class="math inline">\(\pi = \pi^*\)</span>. So the shares in <a href="#eq-sac-best" class="quarto-xref">Equation&nbsp;<span>2</span></a> are the best ones, their worth is <span class="math inline">\(v\)</span>, and any other policy loses exactly <span class="math inline">\(\alpha\)</span> times its divergence from them.</p>
+<p>With payments of 3, 2 and 1 and a temperature of 1, the powers of <span class="math inline">\(e\)</span> stand in the ratio <span class="math inline">\(1 : 0.368 : 0.135\)</span>. The shares are 66.5 %, 24.5 % and 9.0 %, and <span class="math inline">\(v = 3 + \ln 1.503 = 3.41\)</span>. That is more than the best door pays, because having a choice is worth something. The function <span class="math inline">\(v\)</span> is called the <strong>soft maximum</strong> of the payments. For <span class="math inline">\(\alpha \to 0\)</span> it becomes the ordinary maximum.</p>
+</section>
+<section id="sec-sac-plan" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-sac-plan">Entropy that is still to come</h2>
+<p>In chapter 22 the entropy was a bonus on the slope, in the state where the robot was. Now it becomes part of the reward, in every state that the robot will visit. The robot plans for it. The size to be made large is</p>
+<p><span id="eq-sac-goal"><span class="math display">\[
+\mathbb E \Bigl[ \sum_t \gamma^t \bigl( R_{t+1} + \alpha H(\pi(\cdot \mid S_t)) \bigr) \Bigr] ,
+\tag{4}\]</span></span></p>
+<p>the maximum entropy objective <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 4]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>A small house shows the difference. From the start, one way leads to a corridor and one to a hall. Behind the corridor is a single door to the prize, behind the hall there are three. The prize is 1 everywhere, and nothing costs anything. With the bonus of chapter 22 both ways are equal, and the robot takes each half of the time. With <a href="#eq-sac-goal" class="quarto-xref">Equation&nbsp;<span>4</span></a> the corridor is worth 1 and the hall <span class="math inline">\(1 + \alpha \ln 3\)</span>. By <a href="#eq-sac-best" class="quarto-xref">Equation&nbsp;<span>2</span></a> the shares are in the ratio <span class="math inline">\(1 : e^{\ln 3} = 1 : 3\)</span>, for every temperature. The hall gets 75 %, and each of the four routes to the prize is taken a quarter of the time.</p>
+<p>In general the value of a state includes the entropy from there on, and the value of an action is what follows after it. The entropy of the choice that was just made is not in <span class="math inline">\(q\)</span>.</p>
+<p><span id="eq-sac-soft"><span class="math display">\[
+\begin{aligned}
+q(s, a) &amp;= \mathbb E \bigl[ R_{t+1} + \gamma\, v(S_{t+1}) \mid s, a \bigr] \\
+v(s) &amp;= \sum_a \pi(a \mid s) \bigl[ q(s, a) - \alpha \ln \pi(a \mid s) \bigr]
+\end{aligned}
+\tag{5}\]</span></span></p>
+<p>These are the soft Bellman equations <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, pp. 4–5]</a></span>. After a real end <span class="math inline">\(v = 0\)</span>, because nothing is chosen any more. For the best policy the second line is the soft maximum of the row <span class="math inline">\(q(s, \cdot)\)</span>, by <a href="#eq-sac-gap" class="quarto-xref">Equation&nbsp;<span>3</span></a>. So we can solve a world as in <a href="../../chapters/07-solving/index.html">chapter 07</a>, with the soft maximum in the place of the maximum.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-sac/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-filename="chapters/30-sac/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>        q <span class="op">=</span> r <span class="op">+</span> gamma <span class="op">*</span> P <span class="op">@</span> V</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> soft_max(q, alpha)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>If no <span class="math inline">\(q\)</span> of a row changes by more than <span class="math inline">\(c\)</span>, the soft maximum doesn’t either. That was the property of the maximum which made value iteration settle for <span class="math inline">\(\gamma &lt; 1\)</span>, and it still does. The same argument gives a policy improvement. Take any policy, compute its <span class="math inline">\(q\)</span>, and replace it by <span class="math inline">\(e^{q/\alpha}\)</span>, made to add up to 1. By <a href="#eq-sac-gap" class="quarto-xref">Equation&nbsp;<span>3</span></a> this raises the worth of the choice in every state, and so the values everywhere <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 5]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><section id="sec-sac-hot" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sac-hot">The robot that didn’t come home</h3>
+<p>Here is the slippery flat. Its runs end at the socket, the stairs or the charger, every move costs 1, and there is no discount.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb3" data-startfrom="92" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 91;"><span id="cb3-92"><a href="#cb3-92" aria-hidden="true" tabindex="-1"></a><span class="fu">softFlat</span>(<span class="cf">await</span> <span class="fu">FileAttachment</span>(<span class="st">"data/flat.json"</span>)<span class="op">.</span><span class="fu">json</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-2" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<div id="tbl-sac-flat" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sac-flat-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: The best robot for reward plus entropy, exactly computed. The largest possible reward is 4.12
+</figcaption>
+<div aria-describedby="tbl-sac-flat-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">temperature</th>
+<th style="text-align: right;">reward of a run from A</th>
+<th style="text-align: right;">entropy of a run</th>
+<th style="text-align: right;">moves</th>
+<th style="text-align: right;">goes down in A</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0.1</td>
+<td style="text-align: right;">4.12</td>
+<td style="text-align: right;">0.02</td>
+<td style="text-align: right;">6.3</td>
+<td style="text-align: right;">100 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">0.3</td>
+<td style="text-align: right;">3.62</td>
+<td style="text-align: right;">2.18</td>
+<td style="text-align: right;">6.8</td>
+<td style="text-align: right;">91 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">1.28</td>
+<td style="text-align: right;">7.86</td>
+<td style="text-align: right;">9.2</td>
+<td style="text-align: right;">65 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">−1.70</td>
+<td style="text-align: right;">13.23</td>
+<td style="text-align: right;">12.1</td>
+<td style="text-align: right;">51 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">−11.62</td>
+<td style="text-align: right;">28.21</td>
+<td style="text-align: right;">22.1</td>
+<td style="text-align: right;">38 %</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>With a small temperature nothing happens, because in this flat a wrong move costs a lot compared with 0.1. Then the robot becomes undecided, first where it matters little. With 0.6 it brings home less than nothing. It isn’t confused. It takes twice as many moves because it likes to take moves. Each one costs 1 and pays up to <span class="math inline">\(0.6 \cdot \ln 4 = 0.83\)</span> for being undecided.</p>
+<p>Above a certain temperature a move pays more than it costs, and the best plan is to walk around for ever. We searched for the point where the values stop settling, and it lies between 0.775 and 0.778. It can be checked with another program. A robot that wants to stay has to avoid moves that could slip into an end. The most undecided robot of that kind has an entropy of 1.286 per move, less than <span class="math inline">\(\ln 4 = 1.386\)</span>. It gains if <span class="math inline">\(1.286\,\alpha &gt; 1\)</span>, so for <span class="math inline">\(\alpha &gt; 0.7776\)</span>.</p>
+<div id="fig-sac-flat" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sac-flat-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/flat.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;1: Reward and moves of a run from A for the best policy at each temperature. The dashed line is the temperature above which the robot never leaves."><img src="figures/flat.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sac-flat-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Reward and moves of a run from A for the best policy at each temperature. The dashed line is the temperature above which the robot never leaves.
+</figcaption>
+</figure>
+</div>
+<p>A discount below 1 keeps the values finite. It doesn’t remove the wish to stay. In tasks with real ends the entropy is a payment for every further move, or a fine if it is negative, and we will see negative ones soon. A program that switches the entropy on changes the task, and this is where it shows.</p>
+</section>
+</section>
+<section id="sec-sac-table" class="level2">
+<h2 class="anchored" data-anchor-id="sec-sac-table">Learning it from moves</h2>
+<p>A learner has no table of the world. It has a memory of moves <span class="math inline">\((s, a, r, s')\)</span>, as in <a href="../../chapters/15-dqn/index.html">chapter 15</a>. For the target it draws a next action <span class="math inline">\(a'\)</span> from its present policy in <span class="math inline">\(s'\)</span> and takes</p>
+<p><span id="eq-sac-target"><span class="math display">\[
+r + \gamma \bigl( Q(s', a') - \alpha \ln \pi(a' \mid s') \bigr) ,
+\tag{6}\]</span></span></p>
+<p>or <span class="math inline">\(r\)</span> alone, if the move ended the run. The average over <span class="math inline">\(a'\)</span> is the soft value of <span class="math inline">\(s'\)</span>. The move in the memory may come from any policy, because <span class="math inline">\(q(s, a)\)</span> asks what follows after <span class="math inline">\(a\)</span>, however it was chosen.</p>
+<p>In a table the policy is <a href="#eq-sac-best" class="quarto-xref">Equation&nbsp;<span>2</span></a> itself. We let 200 learners make 40 000 corrections each at a temperature of 0.3, and compared them with the exact solution. Then we did the same with three mistakes that are easy to make. Each one has an exact solution as well, the wrong one.</p>
+<div class="cb-rows">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 28%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 28%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">target</th>
+<th style="text-align: right;">the learners say that “down” in A is worth</th>
+<th style="text-align: right;">its exact solution</th>
+<th style="text-align: left;">what the robot does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">as in <a href="#eq-sac-target" class="quarto-xref">Equation&nbsp;<span>6</span></a></td>
+<td style="text-align: right;">4.246 ± 0.006</td>
+<td style="text-align: right;">4.239</td>
+<td style="text-align: left;">reward 3.62, 6.8 moves</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(+\,\alpha \ln \pi\)</span> in place of <span class="math inline">\(-\)</span></td>
+<td style="text-align: right;">3.522 ± 0.008</td>
+<td style="text-align: right;">3.527</td>
+<td style="text-align: left;">less undecided than it should be, reward 3.81</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">the entropy is added after an end, too</td>
+<td style="text-align: right;">4.662 ± 0.006</td>
+<td style="text-align: right;">4.655</td>
+<td style="text-align: left;">here the same as in the first row</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><span class="math inline">\(-\alpha \ln \pi(a \mid s)\)</span> of the move itself is added to <span class="math inline">\(r\)</span></td>
+<td style="text-align: right;">6.013 ± 0.006</td>
+<td style="text-align: right;">6.037</td>
+<td style="text-align: left;">reward −1.70, 12.1 moves</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>None of the three mistakes looks broken from outside. The learning settles, and the second row even earns more than the first. Only the comparison with a known answer tells them apart.</p>
+<p>The second mistake, in the third row, shifts all values by the same <span class="math inline">\(0.3 \ln 4 = 0.42\)</span>, since every run ends once, and equal shifts change no choice. With a discount, or if a run can go on for ever, that is no longer true. Ending then pays a prize that doesn’t exist.</p>
+<p>The third one pays for the entropy twice. Its robot is the one of <a href="#tbl-sac-flat" class="quarto-xref">Table&nbsp;<span>1</span></a> with a temperature of 0.6. To see why, call the learned values <span class="math inline">\(\tilde q = q - \alpha \ln \pi\)</span>. The policy is <span class="math inline">\(\pi \propto e^{\tilde q / \alpha} = e^{q/\alpha} / \pi\)</span>, so <span class="math inline">\(\pi^2 \propto e^{q/\alpha}\)</span>, and <span class="math inline">\(\pi \propto e^{q / 2\alpha}\)</span>. The next state’s value also contains <span class="math inline">\(\alpha H\)</span> two times. That is the soft solution for <span class="math inline">\(2\alpha\)</span>.</p>
+<p>The first three rows agree with the exact numbers within the noise. The last one is 0.024 too low, which is four standard errors. It hadn’t arrived yet. Its average error over the whole table was still falling, from 0.035 after 35 000 corrections to 0.023 at the end.</p>
+</section>
+<section id="sec-sac-number" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-sac-number">An action that is a number</h2>
+<p>For a motor, sums over actions become integrals over densities, and <a href="#eq-sac-gap" class="quarto-xref">Equation&nbsp;<span>3</span></a> stays true. The best density is <span class="math inline">\(e^{(q(a) - v)/\alpha}\)</span>. It can have any shape. The next world has one state, a push between −1 and 1, and two good places. The left one pays more, 1 at the top, and is narrow. The right one pays 0.9 and is three times as wide.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code hidden" id="cb4" data-startfrom="148" data-source-offset="0"><pre class="sourceCode js code-with-copy"><code class="sourceCode javascript" style="counter-reset: source-line 147;"><span id="cb4-148"><a href="#cb4-148" aria-hidden="true" tabindex="-1"></a><span class="fu">peaksLab</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div id="ojs-cell-3" data-nodetype="expression">
+
+</div>
+</div>
+</div>
+<p>The orange curve is the best density. At a temperature of 0.05 it puts 74 % of the pushes on the left peak, at 0.2 only 36 %. The wide peak has more good pushes, and a soft maximum counts them. So the temperature also expresses a taste for places where a small error does no harm.</p>
+<p>We cannot give the actor this curve. On a real task <span class="math inline">\(q\)</span> is a network, and nobody can draw from <span class="math inline">\(e^{q/\alpha}\)</span> directly. The usual actor is the squashed normal distribution of <a href="../../chapters/27-continuous/index.html#sec-continuous-squash">chapter 27</a>. By <a href="#eq-sac-gap" class="quarto-xref">Equation&nbsp;<span>3</span></a> the best one is the one with the smallest divergence from the orange curve, and we find it by going uphill on <span class="math inline">\(J\)</span>.</p>
+<div id="tbl-sac-peaks" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sac-peaks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: What the policies are worth, pay plus temperature times entropy
+</figcaption>
+<div aria-describedby="tbl-sac-peaks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">temperature</th>
+<th style="text-align: right;">best density</th>
+<th style="text-align: right;">best normal on the left</th>
+<th style="text-align: right;">best normal on the right</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">0.882</td>
+<td style="text-align: right;">0.867</td>
+<td style="text-align: right;">0.814</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">0.2</td>
+<td style="text-align: right;">0.804</td>
+<td style="text-align: right;">0.591</td>
+<td style="text-align: right;">0.709</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1.199</td>
+<td style="text-align: right;">1.157</td>
+<td style="text-align: right;">1.157</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>At 0.2 the normal policy settles on one of the two peaks, and the start decides which. From the left it stays at 0.591, although 0.709 is to be had on the right. At a temperature of 1 one broad hill covers both, and the start no longer matters. One reads that this method keeps several ways of solving a task open. That holds for the best density <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 4]</a></span>. An actor with one peak cannot do it.</p>
+<div class="no-row-height column-margin column-container"></div><section id="sec-sac-slope" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sac-slope">A slope through the action</h3>
+<p>How does the actor go uphill? In <a href="../../chapters/20-policies/index.html#sec-one-decision">chapter 20</a> we drew an action, looked at its pay, and followed <span class="math inline">\(\nabla \ln \pi\)</span> times the pay. This never asks how the pay changes with the action. A critic can tell us that, as in <a href="../../chapters/28-ddpg/index.html">chapter 28</a>. What is new here is the noise. Draw a number <span class="math inline">\(\varepsilon\)</span> from a normal distribution with spread 1 first, and compute the action from it,</p>
+<p><span id="eq-sac-draw"><span class="math display">\[
+u = \mu + \sigma \varepsilon , \qquad a = \tanh u .
+\tag{7}\]</span></span></p>
+<p>Now <span class="math inline">\(\varepsilon\)</span> is a fixed number, <span class="math inline">\(a\)</span> is a smooth function of <span class="math inline">\(\mu\)</span> and <span class="math inline">\(\sigma\)</span>, and the chain rule leads from <span class="math inline">\(q(a) - \alpha \ln \pi(a)\)</span> back to both. This is called <strong>reparameterisation</strong>.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-sac/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5" data-filename="chapters/30-sac/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>        u <span class="op">=</span> knobs[<span class="dv">0</span>] <span class="op">+</span> torch.exp(knobs[<span class="dv">1</span>]) <span class="op">*</span> torch.randn(draws, <span class="dv">1</span>)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>        gain <span class="op">=</span> pay(torch.tanh(u[:, <span class="dv">0</span>])) <span class="op">-</span> alpha <span class="op">*</span> log_squashed(u, knobs[:<span class="dv">1</span>], knobs[<span class="dv">1</span>:])</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        slope, <span class="op">=</span> torch.autograd.grad(gain.mean(), knobs)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Its average agrees with a numerical derivative of the exact <span class="math inline">\(J\)</span>. And it is quieter than the old estimate. Take the parabola of the rail in chapter 27, <span class="math inline">\(q = -8\,(a - a^*)^2\)</span>, and a normal policy whose mean is <span class="math inline">\(d\)</span> away from the best push. Both estimates of the slope for <span class="math inline">\(\mu\)</span> average <span class="math inline">\(-16 d\)</span>. For one drawn action the noise, the average squared distance from the right slope, is</p>
+<p><span id="eq-sac-noise"><span class="math display">\[
+\begin{aligned}
+\text{through the action} \quad &amp; 256\, \sigma^2 , \\
+\text{by the log-density} \quad &amp; 64\,(8 d^2 + 10 \sigma^2) ,
+\end{aligned}
+\tag{8}\]</span></span></p>
+<p>if the second one subtracts the exact value of the state. The first follows from <span class="math inline">\(q' = -16 (d + \sigma \varepsilon)\)</span>, the second from the averages of <span class="math inline">\(\varepsilon^2\)</span>, <span class="math inline">\(\varepsilon^4\)</span> and <span class="math inline">\(\varepsilon^6\)</span>, which are 1, 3 and 15. With <span class="math inline">\(d = 0.5\)</span> and a spread of 0.5 the second is 4.5 times as noisy. With a spread of 0.1 it is 52 times. The noise of the first estimate goes to 0 with the spread, and that of the second doesn’t. That is the way out of the dilemma of <a href="../../chapters/27-continuous/index.html#sec-continuous-learning">chapter 27</a>.</p>
+<p>There is a price. The first estimate needs the slope of the critic to be right, and a critic is only trained on values.</p>
+</section>
+</section>
+<section id="sec-sac-method" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-sac-method">Soft actor-critic</h2>
+<p>All parts are there. <strong>Soft actor-critic</strong>, or SAC, puts them together. Haarnoja and colleagues published it in two versions. The first had a third network for <span class="math inline">\(v\)</span> <span class="citation" data-cites="haarnoja2018soft"><a href="../../references.html#ref-haarnoja2018soft" role="doc-biblioref">[93, p. 5]</a></span>. The second is the usual one today <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 8]</a></span>, and we write that.</p>
+<div class="no-row-height column-margin column-container"></div><ul>
+<li>two critics learn <a href="#eq-sac-target" class="quarto-xref">Equation&nbsp;<span>6</span></a>, with slowly following copies as in <a href="../../chapters/28-ddpg/index.html#sec-ddpg-copies">chapter 28</a>, and the smaller of the two values as in <a href="../../chapters/29-td3/index.html">chapter 29</a></li>
+<li>the actor goes uphill on <span class="math inline">\(\min(Q_1, Q_2) - \alpha \ln \pi\)</span> through its own actions</li>
+<li>the robot acts with the same noisy policy, so no noise is added from outside</li>
+</ul>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+
+<pre class="mermaid mermaid-js">flowchart TB
+  W["world"] --&gt;|"moves"| M["memory"]
+  M --&gt;|"r, s'"| T["target with a new action&lt;br&gt;and its entropy"]
+  K["slow copies"] --&gt; T
+  T --&gt; C["two critics"]
+  C --&gt;|"follow"| K
+  C --&gt;|"slope of the smaller value"| A["actor, mean and spread"]
+  H["temperature"] --&gt; A
+  H --&gt; T
+  A --&gt;|"entropy against the goal"| H
+  A --&gt;|"action"| W
+</pre>
+</div>
+<p></p></figure><p></p>
+</div>
+</div>
+</div>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-sac/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-filename="chapters/30-sac/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> soft_target(reward, terminated, values, log_next, alpha, gamma):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""`values` are those of the critics for the next action. Nothing follows a real end, and that includes the entropy."""</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    promise <span class="op">=</span> values.<span class="bu">min</span>(<span class="dv">0</span>).values <span class="op">-</span> alpha <span class="op">*</span> log_next</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> reward <span class="op">+</span> gamma <span class="op">*</span> (<span class="dv">1</span> <span class="op">-</span> terminated) <span class="op">*</span> promise</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> actor_loss(actor, critics, state, alpha):</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    action, log_p <span class="op">=</span> actor.draw(state)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    promise <span class="op">=</span> twin_values(critics, state, action).<span class="bu">min</span>(<span class="dv">0</span>).values</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (alpha <span class="op">*</span> log_p <span class="op">-</span> promise).mean(<span class="op">-</span><span class="dv">1</span>).<span class="bu">sum</span>(), log_p.detach()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The next action in the target is a fresh draw from the present actor. The one in the memory belongs to an old policy. The brackets in <code>soft_target</code> keep the entropy behind <code>1 - terminated</code>. As in the last two chapters several learners run side by side, and the first index of each array is the learner.</p>
+<p>The actor is a network with two outputs per motor, the mean and the logarithm of the spread. In chapter 27 the spread was the same in all states. Here it depends on the state, since the robot should decide where to be undecided.</p>
+</section>
+<section id="sec-sac-temperature" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-sac-temperature">Which temperature</h2>
+<p>The temperature has a unit. In <a href="#eq-sac-one" class="quarto-xref">Equation&nbsp;<span>1</span></a> it is multiplied by a number without a unit and added to a reward, so it is measured in rewards. If a task pays in cents and not in euros, all rewards are a hundred times as large, and the same policy needs a hundred times the temperature. The first version of SAC had to be tuned for each task for this reason <span class="citation" data-cites="haarnoja2018soft"><a href="../../references.html#ref-haarnoja2018soft" role="doc-biblioref">[93, p. 8]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><p>The entropy is easier to name. So we fix how undecided the robot should be on average, and look for the temperature that does it. Let the goal be <span class="math inline">\(\bar H\)</span>. We want the largest pay among all policies with an entropy of at least <span class="math inline">\(\bar H\)</span>. For one state consider</p>
+<p><span id="eq-sac-dual"><span class="math display">\[
+L(\alpha) = \max_\pi \Bigl[ \sum_a \pi(a)\, q(a) + \alpha \bigl( H(\pi) - \bar H \bigr) \Bigr] .
+\tag{9}\]</span></span></p>
+<p>For <span class="math inline">\(\alpha \ge 0\)</span> this is never below the pay that we look for, because a policy that reaches the goal gets its pay plus something that isn’t negative. So the lowest <span class="math inline">\(L\)</span> is the closest. Its slope is</p>
+<p><span id="eq-sac-heat-slope"><span class="math display">\[
+\frac{dL}{d\alpha} = H(\pi_\alpha) - \bar H ,
+\tag{10}\]</span></span></p>
+<p>where <span class="math inline">\(\pi_\alpha\)</span> is the best policy at this temperature. That the best policy moves with <span class="math inline">\(\alpha\)</span> adds nothing, because at a maximum small changes of <span class="math inline">\(\pi\)</span> don’t count. A step downhill lowers the temperature while the robot is more undecided than the goal, and raises it when it is less. At the bottom the entropy is <span class="math inline">\(\bar H\)</span>, the bracket is 0, and <span class="math inline">\(L\)</span> is the pay of a policy that is allowed. SAC takes one such step per move, with the entropy measured on the batch <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 8]</a></span>.</p>
+<div class="no-row-height column-margin column-container"></div><div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-sac/scratch.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7" data-filename="chapters/30-sac/scratch.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> temperature_loss(log_alpha, log_p, goal):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""The entropy is the average of -log_p. While it is above the goal, this loss falls if alpha falls."""</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    entropy <span class="op">=</span> <span class="op">-</span>log_p.mean(<span class="op">-</span><span class="dv">1</span>, keepdim<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (log_alpha.exp() <span class="op">*</span> (entropy <span class="op">-</span> goal)).<span class="bu">sum</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The learned number is <span class="math inline">\(\ln \alpha\)</span>, so that <span class="math inline">\(\alpha\)</span> stays positive. Many programs write <code>log_alpha</code> in the last line without the <code>exp()</code>. The slope then lacks a factor of <span class="math inline">\(\alpha\)</span>. Its sign and its resting place are the same.</p>
+<p>The usual goal is minus the number of motors <span class="citation" data-cites="haarnoja2018applications"><a href="../../references.html#ref-haarnoja2018applications" role="doc-biblioref">[94, p. 17]</a></span>. For one motor that is −1. The even density on an interval of width <span class="math inline">\(w\)</span> has the entropy <span class="math inline">\(\ln w\)</span>, so −1 means as undecided as an even choice from an interval of width <span class="math inline">\(e^{-1} = 0.37\)</span>. The whole range has the width 2.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-haarnoja2018applications" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[94] </div><div class="csl-right-inline">T. Haarnoja <em>et al.</em>, <span>‘Soft actor-critic algorithms and applications’</span>. 2018. Available: <a href="https://arxiv.org/abs/1812.05905">https://arxiv.org/abs/1812.05905</a></div>
+</div><div id="ref-cleanrl2026sac" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[44] </div><div class="csl-right-inline">CleanRL contributors, <span>‘Soft actor-critic for continuous actions, program of <span>CleanRL</span>’</span>. 2026. Available: <a href="https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/cleanrl/sac_continuous_action.py">https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/cleanrl/sac_continuous_action.py</a></div>
+</div><div id="ref-achiam2018spinning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">J. Achiam, <span>‘Spinning up in deep reinforcement learning’</span>. 2018. Available: <a href="https://spinningup.openai.com/en/latest/spinningup/spinningup.html">https://spinningup.openai.com/en/latest/spinningup/spinningup.html</a></div>
+</div></div><p>This width counts in units where the motor goes from −1 to 1. If the density is computed for the torque of a pendulum, from −2 to 2, every density is half as large, and every entropy is larger by <span class="math inline">\(\ln 2\)</span>. The goal −1 then asks for half the spread. Both conventions are in use. CleanRL computes the density for the motor <span class="citation" data-cites="cleanrl2026sac"><a href="../../references.html#ref-cleanrl2026sac" role="doc-biblioref">[44]</a></span>, Spinning Up for the range from −1 to 1 <span class="citation" data-cites="achiam2018spinning"><a href="../../references.html#ref-achiam2018spinning" role="doc-biblioref">[1]</a></span>. Neither is wrong, but a goal can’t be carried from one to the other.</p>
+</section>
+<section id="sec-sac-rail" class="level2">
+<h2 class="anchored" data-anchor-id="sec-sac-rail">A test with a known answer</h2>
+<p>Before SAC gets a task that nobody can solve on paper, it should solve the rail of <a href="../../chapters/27-continuous/index.html#sec-continuous-rail">chapter 27</a>. There <span class="math inline">\(q(s, a)\)</span> is a parabola in <span class="math inline">\(a\)</span> that bends with <span class="math inline">\(4 + 0.8\,p = 8\)</span>. By <a href="#eq-sac-best" class="quarto-xref">Equation&nbsp;<span>2</span></a> the best density is <span class="math inline">\(e^{-8 (a - a^*)^2/\alpha}\)</span> times a constant, and this is a normal distribution with</p>
+<p><span id="eq-sac-rail"><span class="math display">\[
+a^* = -\tfrac12 s , \qquad \sigma^2 = \frac{\alpha}{16} .
+\tag{11}\]</span></span></p>
+<p>So a normal actor can be perfect here. The entropy moves the constant part of the value and nothing else, since it is the same in all states. The best rule is still to push half the distance.</p>
+<p>The goal fixes the temperature too. A normal distribution has the entropy <span class="math inline">\(\ln(\sigma \sqrt{2 \pi e})\)</span>. The actor of this test works in units from −1 to 1, and the push on the rail is twice its action. So for the goal −1 the spread of the push is <span class="math inline">\(\sigma = 2\, e^{-1}/4.133 = 0.178\)</span>, and <a href="#eq-sac-rail" class="quarto-xref">Equation&nbsp;<span>11</span></a> gives <span class="math inline">\(\alpha = 0.507\)</span>. The program multiplies all rewards by 0.1, so it should find 0.0507.</p>
+<p>The critic of this test has the right form, a weight for each of <span class="math inline">\(1\)</span>, <span class="math inline">\(s^2\)</span>, <span class="math inline">\(sa\)</span> and <span class="math inline">\(a^2\)</span>, and the actor has one weight and one spread. We trained 20 learners for 5000 moves. In 18 of them the push per metre ended within 0.05 of 0.5. Their temperature was 0.0504 on average, and the spread of all 20 was 0.178.</p>
+<p>Two learners missed it, with 0.90 and 0.94. A pilot run had shown one such case, and we had a guess. If a robot once gets far out, the squares of that position rule the loss of its critic. The robots of the two learners had been at 40 and at 67, farther out than all others. To test the guess, we let the clock stop a run also when the robot is farther out than 20. Then all 20 learners came within 0.05, as we had predicted.</p>
+<div id="fig-sac-rail" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sac-rail-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/rail.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;2: Push per metre, spread and temperature of 20 learners on the rail. The dashed lines are the exact answers."><img src="figures/rail.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sac-rail-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Push per metre, spread and temperature of 20 learners on the rail. The dashed lines are the exact answers.
+</figcaption>
+</figure>
+</div>
+<p>There is a sharper test that needs no training. Set the actor, the critics and the temperature to the exact answer, draw a million moves, and look at the average step that each of them wants to take. It must be 0 up to the noise. There are seven such steps. This test takes the rewards as they are, without the factor 0.1. At a temperature of 0.1 the largest step was 2.5 standard errors. With the wrong sign of the entropy it is 23.6, with the entropy counted twice 679, and with every tenth move taken for an end 174. The test takes a few seconds, and it can be put to any program.</p>
+<p>Our first try used a temperature of 1. There the best spread is 0.25 and the entropy happens to be 0.03, so its sign hardly matters, and with 200 000 moves the wrong program stayed at 3.5 standard errors, below our limit of 4.5. It passed. A test for a mistake has to be tried on the mistake.</p>
+</section>
+<section id="sec-sac-pendulum" class="level2">
+<h2 class="anchored" data-anchor-id="sec-sac-pendulum">The pendulum</h2>
+<p>Now the critics and the actor are networks, and there is no exact answer. The world is the pendulum of <a href="../../chapters/27-continuous/index.html#sec-continuous-pendulum">chapter 27</a>. Each learner makes 6000 moves, the first 1000 of them at random, and one step of every network after each later move. Rewards are multiplied by 0.1. Every 500 moves the mean of the policy, without noise, drives 20 pendulums from fixed starts.</p>
+<p>Pilot runs with five learners came first. The learners of one setting scattered by about 5 points if the setting worked, and by about 100 without the correction for tanh. With ten new learners per setting we could then expect to see differences of 6 and of 90. We wrote down eight predictions, two for the rail and six for the pendulum, and ran this.</p>
+<div class="cb-rows">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 18%">
+<col style="width: 18%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">setting</th>
+<th style="text-align: right;">reward after 4000 moves</th>
+<th style="text-align: right;">after 6000 moves</th>
+<th style="text-align: right;">final temperature</th>
+<th style="text-align: right;">final entropy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">automatic temperature, goal −1</td>
+<td style="text-align: right;">−483 ± 80</td>
+<td style="text-align: right;">−164 ± 1</td>
+<td style="text-align: right;">0.070</td>
+<td style="text-align: right;">−0.06</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">automatic, rewards a tenth as large</td>
+<td style="text-align: right;">−1151 ± 4</td>
+<td style="text-align: right;">−1057 ± 26</td>
+<td style="text-align: right;">0.056</td>
+<td style="text-align: right;">0.66</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">fixed at 0.01</td>
+<td style="text-align: right;">−333 ± 81</td>
+<td style="text-align: right;">−168 ± 16</td>
+<td style="text-align: right;">0.010</td>
+<td style="text-align: right;">−1.16</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">fixed at 0.1</td>
+<td style="text-align: right;">−425 ± 91</td>
+<td style="text-align: right;">−167 ± 1</td>
+<td style="text-align: right;">0.100</td>
+<td style="text-align: right;">0.12</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">fixed at 1</td>
+<td style="text-align: right;">−1095 ± 12</td>
+<td style="text-align: right;">−958 ± 47</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.67</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">automatic with <code>log_alpha</code> in the loss</td>
+<td style="text-align: right;">−221 ± 20</td>
+<td style="text-align: right;">−170 ± 23</td>
+<td style="text-align: right;">0.021</td>
+<td style="text-align: right;">−0.63</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">automatic with the wrong sign</td>
+<td style="text-align: right;">−182 ± 6</td>
+<td style="text-align: right;">−142 ± 1</td>
+<td style="text-align: right;">0.0015</td>
+<td style="text-align: right;">−2.32</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">no correction for tanh</td>
+<td style="text-align: right;">−744 ± 107</td>
+<td style="text-align: right;">−178 ± 12</td>
+<td style="text-align: right;">0.054</td>
+<td style="text-align: right;">−59</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">the clock is taken for an end</td>
+<td style="text-align: right;">−659 ± 77</td>
+<td style="text-align: right;">−171 ± 2</td>
+<td style="text-align: right;">0.070</td>
+<td style="text-align: right;">−0.08</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="fig-sac-pendulum" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sac-pendulum-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<a href="figures/pendulum.svg" class="lightbox" data-gallery="figures" title="Figure&nbsp;3: Reward without noise and temperature during the training, averages of ten learners with standard errors. The upper dotted line is the program with the wrong sign."><img src="figures/pendulum.svg" class="img-fluid figure-img"></a>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sac-pendulum-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Reward without noise and temperature during the training, averages of ten learners with standard errors. The upper dotted line is the program with the wrong sign.
+</figcaption>
+</figure>
+</div>
+<section id="sec-sac-wrong" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sac-wrong">The best score belongs to a wrong program</h3>
+<p>A tutorial that we read puts the entropy into the loss of the temperature where the log-density belongs. The temperature then falls whenever the entropy is below 1, and on the range from −1 to 1 it is never above <span class="math inline">\(\ln 2 = 0.69\)</span>. It ended at 0.0015, and the entropy at −2.32 instead of −1. On this pendulum that is an advantage of 22 ± 1.3 points. This robot seems to need little trying out, and with less noise it could learn to balance better. From the reward alone we would have called it an improvement. We didn’t test a task that needs more trying out. An entropy below its goal while the temperature is still falling shows that something is wrong, since a low entropy should raise the temperature. So a program should print both.</p>
+</section>
+<section id="sec-sac-automatic" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sac-automatic">How automatic is it?</h3>
+<p>The entropy of the right program had reached −0.06 after 6000 moves, not −1. With rewards a tenth as large the robot learned next to nothing in the same time. Adam changes <span class="math inline">\(\ln \alpha\)</span> by about 0.001 per step at most, and the temperature starts at 1. From there to 0.007, a tenth of the usual one, it is 5000 steps. So the size of the rewards still matters, if one doesn’t choose the start of the temperature to fit.</p>
+<p>With <code>log_alpha</code> in place of <span class="math inline">\(\alpha\)</span> in the loss, the slope has no factor <span class="math inline">\(\alpha\)</span>, and the temperature falls faster. After 4000 moves this variant was ahead by 262 ± 82 points. At the end there was no difference that we could see.</p>
+</section>
+<section id="sec-sac-failed" class="level3">
+<h3 class="anchored" data-anchor-id="sec-sac-failed">What we got wrong</h3>
+<p>Seven of the eight predictions held. The other one was about the correction for tanh. We had expected the program without the correction for tanh to end at least 50 points below the right one, since it did so in the pilot after 5000 moves. After 5000 moves it did again, with −301 against −170. After 6000 it had nearly caught up. The mistake shows elsewhere, in a true entropy of −59. The program measures its noise before the squashing. It can have as much of that as it likes far out, where tanh turns everything into nearly the same action. The pendulum can live with pushes at the limit.</p>
+<p>Taking the clock for an end costs 8 ± 2 points in this task, where one move in 200 is affected. That is within the 20 we had allowed, and still a difference.</p>
+<p>All this is one small task with one set of step sizes. The order of the rows will be another one elsewhere.</p>
+</section>
+</section>
+<section id="sec-sac-next" class="level2 page-columns page-full">
+<h2 class="anchored" data-anchor-id="sec-sac-next">What is left open</h2>
+<p>The entropy is a tool here and not the aim. The robot is judged by its reward, and it was trained for something else. In the flat we could compute what that costs. For the pendulum the program with the wrong sign suggests about 20 points, and in general nobody knows it. Tests are therefore usually run without the noise, with the mean of the policy <span class="citation" data-cites="haarnoja2018soft"><a href="../../references.html#ref-haarnoja2018soft" role="doc-biblioref">[93, p. 7]</a></span>. That is a third policy, trained for neither goal.</p>
+<div class="no-row-height column-margin column-container"><div id="ref-haarnoja2018soft" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[93] </div><div class="csl-right-inline">T. Haarnoja, A. Zhou, P. Abbeel, and S. Levine, <span>‘Soft actor-critic: Off-policy maximum entropy deep reinforcement learning with a stochastic actor’</span>, in <em>Proceedings of the 35th international conference on machine learning</em>, 2018. Available: <a href="https://arxiv.org/abs/1801.01290">https://arxiv.org/abs/1801.01290</a></div>
+</div></div><p>The same formulas return twice in this book. <a href="../../chapters/40-motives/index.html">Chapter 40</a> reads them backwards. It sees shares and asks which rewards would produce them. In <a href="../../chapters/48-rlhf/index.html">chapter 48</a> the robot is a language model, and it is paid for staying close to an earlier version of itself instead of for staying random.</p>
+<p>Per move SAC takes one step of each network. Nothing in the method says that one is the right number. <a href="../../chapters/31-efficient/index.html">Chapter 31</a> takes more, and compares SAC with TD3 and PPO.</p>
+</section>
+<section id="exercises" class="level2">
+<h2 class="anchored" data-anchor-id="exercises">Exercises</h2>
+<ol type="1">
+<li>Three doors pay 1, 1 and 0, and the temperature is 0.5. What are the best shares, and what are they worth? What does a robot lose that always takes the first door? Use <a href="#eq-sac-gap" class="quarto-xref">Equation&nbsp;<span>3</span></a> for the last part</li>
+<li>In the small house, the prize behind the corridor is raised to 2. At which temperature does the robot take both ways equally often?</li>
+<li>Fill in the four functions in <code>exercise.py</code> and run it</li>
+<li>In the flat, set the temperature to 0.75. The robot loses about 49 points per run. Why is that the best it can do for its goal? How many moves does a run take?</li>
+<li>In the part with the two peaks, start on the left at a temperature of 0.2, let the policy settle, then raise the temperature to 0.5 and lower it again to 0.2. Where does it end, and why?</li>
+<li>A robot lives for ever in one room, gets 1 per move and chooses evenly between four moves. With <span class="math inline">\(\gamma = 0.99\)</span> and <span class="math inline">\(\alpha = 0.5\)</span>, what is the soft value of the room? What does the learner find if its runs are cut after 200 moves and it takes the cut for an end? Assume that every move is equally frequent in the memory</li>
+<li>A program trains with the goal −1 for a motor from −0.4 to 0.4 and computes the densities in units of the motor. Which goal does that correspond to in units from −1 to 1?</li>
+<li>Research question. In a task with real ends, an entropy goal below 0 makes every move cost <span class="math inline">\(\alpha\,|\bar H|\)</span> on average, and this cost changes during training. Does it change when a learned robot ends its runs? Plan an experiment in which the entropy is left out of the critics’ target and kept in the actor’s loss, and say what you would measure</li>
+</ol>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Solutions
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>The powers of <span class="math inline">\(e\)</span> are <span class="math inline">\(1 : 1 : e^{-2} = 0.135\)</span>, so the shares are 46.8 %, 46.8 % and 6.3 %, worth <span class="math inline">\(1 + 0.5 \ln 2.135 = 1.38\)</span>. The first door alone is worth 1, so 0.38 is lost. The divergence is <span class="math inline">\(\ln(1/0.468) = 0.76\)</span>, and half of it is 0.38</li>
+<li>The corridor is worth 2 and the hall <span class="math inline">\(1 + \alpha \ln 3\)</span>. They are equal for <span class="math inline">\(\alpha = 1/\ln 3 = 0.91\)</span></li>
+<li>One way to write them is</li>
+</ol>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>chapters/30-sac/solutions.py</strong></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8" data-filename="chapters/30-sac/solutions.py"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> soft_max(q, alpha):</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    top <span class="op">=</span> <span class="bu">max</span>(q)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> top <span class="op">+</span> alpha <span class="op">*</span> math.log(<span class="bu">sum</span>(math.exp((x <span class="op">-</span> top) <span class="op">/</span> alpha) <span class="cf">for</span> x <span class="kw">in</span> q))</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> soft_target(reward, terminated, q1, q2, log_p, alpha, gamma):</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> reward <span class="op">+</span> (<span class="dv">0</span> <span class="cf">if</span> terminated <span class="cf">else</span> gamma <span class="op">*</span> (<span class="bu">min</span>(q1, q2) <span class="op">-</span> alpha <span class="op">*</span> log_p))</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> new_log_alpha(log_alpha, log_ps, goal, size):</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    entropy <span class="op">=</span> <span class="op">-</span><span class="bu">sum</span>(log_ps) <span class="op">/</span> <span class="bu">len</span>(log_ps)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> log_alpha <span class="op">-</span> size <span class="op">*</span> math.exp(log_alpha) <span class="op">*</span> (entropy <span class="op">-</span> goal)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> goal_in_motor_units(goal, lows, highs):</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> goal <span class="op">+</span> <span class="bu">sum</span>(math.log((high <span class="op">-</span> low) <span class="op">/</span> <span class="dv">2</span>) <span class="cf">for</span> low, high <span class="kw">in</span> <span class="bu">zip</span>(lows, highs))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<ol start="4" type="1">
+<li>A run takes 59 moves and collects an entropy of 79. With the temperature that is worth 60, so reward and entropy together make 10.3. The robot that goes straight home gets 4.1</li>
+<li>On the right. At 0.5 there is only one hill, whose top lies a little to the right of the middle. From there the way uphill leads to the right peak when the temperature falls. Lowering the temperature slowly from a high value is a way to avoid a poor start</li>
+<li><span class="math inline">\((1 + 0.5 \ln 4) / (1 - 0.99) = 169.3\)</span>. With the cut taken for an end, 1 move in 200 is followed by nothing, so the learner uses <span class="math inline">\(0.99 \cdot 0.995 = 0.985\)</span> in place of the discount and finds <span class="math inline">\(1.693 / 0.01495 = 113.3\)</span></li>
+<li>Every density is <span class="math inline">\(1/0.4 = 2.5\)</span> times as large, so every entropy is lower by <span class="math inline">\(\ln 2.5 = 0.92\)</span>. An entropy of −1 in units of the motor is −0.08 in units from −1 to 1. The robot is asked to be much more undecided than the usual goal asks</li>
+<li>There is no solution here. A helpful world is one in which the best moment to end is known, for instance a corridor in which every move costs a little</li>
+</ol>
+</div>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script type="ojs-module-contents">
+eyJjb250ZW50cyI6W3sibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMSIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6ImltcG9ydCB7c2hhcmVzR2FtZSwgc29mdEZsYXQsIHBlYWtzTGFifSBmcm9tIFwiLi9zYWMuanNcIlxuc2hhcmVzR2FtZSgpXG4ifSx7Im1ldGhvZE5hbWUiOiJpbnRlcnByZXQiLCJjZWxsTmFtZSI6Im9qcy1jZWxsLTIiLCJpbmxpbmUiOmZhbHNlLCJzb3VyY2UiOiJzb2Z0RmxhdChhd2FpdCBGaWxlQXR0YWNobWVudChcImRhdGEvZmxhdC5qc29uXCIpLmpzb24oKSlcbiJ9LHsibWV0aG9kTmFtZSI6ImludGVycHJldCIsImNlbGxOYW1lIjoib2pzLWNlbGwtMyIsImlubGluZSI6ZmFsc2UsInNvdXJjZSI6InBlYWtzTGFiKClcbiJ9XX0=
+</script>
+<script type="module">
+if (window.location.protocol === "file:") { alert("The OJS runtime does not work with file:// URLs. Please use a web server to view this document."); }
+window._ojs.paths.runtimeToDoc = "../../chapters/30-sac";
+window._ojs.paths.runtimeToRoot = "../..";
+window._ojs.paths.docToRoot = "../..";
+window._ojs.selfContained = false;
+window._ojs.runtime.interpretFromScriptTags();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../../chapters/29-td3/index.html" class="pagination-link" aria-label="Doubting the critic">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Doubting the critic</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../../chapters/31-efficient/index.html" class="pagination-link" aria-label="More from every step">
+        <span class="nav-page-text">More from every step</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
+
+
+
+
+</body></html>

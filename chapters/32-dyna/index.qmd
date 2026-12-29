@@ -1,0 +1,321 @@
+---
+description: "Remembering what each move did, and practising on the memory between two real moves"
+---
+
+# Practice in the head {#sec-dyna .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- keep a model of the world as a table of counts, and learn from it with the update of Q-learning
+- compare methods at equal real moves, at equal updates and at equal time, and say which comparison a question needs
+- explain why a world that gets better is harder for a learner with a model than a world that gets worse
+- order the updates by their urgency, and say when the ordering pays for itself
+:::
+
+You need Q-learning from [chapter 11](../11-q-learning/index.qmd#sec-target) and value iteration from [chapter 07](../07-solving/index.qmd). Nothing of parts III to V is used.
+
+## Play first {#sec-dyna-game}
+
+A robot has walked through a small hall for the first time, from A to the goal. Only the goal pays, 1 point, and the discount is 0.95. Q-learning has updated a value after each of the 15 moves, but only the last update changed anything. All other moves led to a field that was worth 0 at that time.
+
+The robot has kept a note of every move and what followed. It is back in A, and before it walks again it may go through its notes. Each button repeats the Q-learning update for one remembered move, with step size 1. How few replays do you need until A knows the way?
+
+```{ojs}
+//| echo: false
+import {replayGame, priceOfMoves, changingWorld} from "./dyna.js"
+halls = FileAttachment("data/halls.json").json()
+replayGame(halls)
+```
+
+If you press A first, nothing happens. A learns something only after its neighbour has.
+
+## One walk, many lessons {#sec-dyna-replay}
+
+The way that was walked has 11 moves, and the last one is known. The news has to travel back over the other 10. There are three ways to move it.
+
+- Walk again. In each run the news moves back by one field, because the update of a move uses the value of the next field as it was before the run came there. That takes 10 more runs with at least 11 real moves each
+- Replay the notes, the last move first. That takes 10 replays and no real move
+- Replay the notes in random order. At any time one single note is the useful one, the one that leads to the first field with a value. Each draw hits it with probability $\tfrac{1}{15}$, so one waits 15 draws on average, as for one of the numbers on a die with 15 sides. For 10 steps this makes 150 replays
+
+In 3000 simulated games the average was 150.4. The two numbers contain most of this chapter. A memory can replace real moves, and the order in which it is used can matter as much as the memory.
+
+## The notebook {#sec-dyna-model}
+
+Whatever lets an agent predict what the world will answer to an action is called a **model** [@sutton2018reinforcement, p. 159]. The table of the flat in [chapter 05](../05-decisions/index.qmd) was a model, given to us for free. Here the robot writes its own from what it has seen. For every pair of state and action it keeps the results that followed, and how often each one came.
+
+```{.python filename="chapters/32-dyna/scratch.py"}
+    def write(self, state, action, reward, new, terminated):
+        if (state, action) not in self.page:
+            self.pairs.append((state, action))
+        old = self.page.get((state, action), {})
+        line = {result: count * self.keep
+                for result, count in old.items() if count * self.keep > 0.01}
+        result = reward, new, terminated
+        line[result] = line.get(result, 0) + 1
+        self.page[state, action] = line
+```
+
+The factor `keep` is 1 for now. It will matter when the world changes. The notebook answers one question, and answers it with a random draw.
+
+```{.python filename="chapters/32-dyna/scratch.py"}
+    def recall(self, rng):
+        """A random move from the past, and one of its results."""
+        state, action = rng.choice(self.pairs)
+        line = self.page[state, action]
+        if len(line) == 1:
+            outcome, = line
+        else:
+            outcome, = rng.choices(list(line), line.values())
+        return state, action, *outcome
+```
+
+If a move led to room D three times and to room A once, it is recalled with D in three of four cases. A model that is used in this way is a **sample model**. One that is asked for all results with their probabilities is a **distribution model** [@sutton2018reinforcement, p. 159]. The notebook can be both. Value iteration needs the second kind, and Q-learning is content with the first, since it never sees more than one result at a time.
+
+Two things are not in it. It knows nothing about moves that were never tried. And in the game, the shorter way from K straight to L is missing from the notes, because the robot went down in K.
+
+## Learn, note, remember {#sec-dyna-q}
+
+Any computation that takes a model and makes a policy better is called **planning** [@sutton2018reinforcement, p. 160]. Here the computation is the update that we already have, applied to a move that comes from the notebook and not from the world. **Dyna-Q** does both in turn. After every real move it learns from this move, writes it down, and then learns from $n$ remembered ones [@sutton2018reinforcement, p. 164].
+
+```{mermaid}
+flowchart TB
+  W[world] -- "real move" --> L[Q-learning update]
+  W -- "real move" --> N[notebook]
+  N -- "n remembered moves" --> L
+  L --> Q[table Q]
+  Q -- "next action" --> W
+```
+
+```{.python filename="chapters/32-dyna/scratch.py"}
+    for t in range(moves):
+        action = choose(q[state], epsilon, rng)
+        new, reward, terminated, _, _ = env.step(ACTIONS[action])
+        learn(q, state, action, reward, new, terminated, alpha, gamma)
+        book.write(state, action, reward, new, terminated)
+        for _ in range(n):
+            learn(q, *book.recall(memory), alpha, gamma)
+        state = env.reset()[0] if terminated else new
+```
+
+The function `learn` is the update of [chapter 11](../11-q-learning/index.qmd#sec-build), and it cannot tell whether a move is real. With $n = 0$ the loop is Q-learning.
+
+We try it in the maze that the book uses for this method [@sutton2018reinforcement, p. 164]. It has 47 fields, the shortest way from start to goal takes 14 moves, and again only the goal pays.
+
+{{< video media/spread.mp4 title="Three learners with the same first run, from the moment they first reach the goal. A darker field has a higher value. With 50 remembered moves per real one, arrows cover the hall while the robot takes its first 40 steps. Without memory a single field has a value, even after 400 real moves" >}}
+
+All three learners took the same first run, and none of them was better in it. As long as no reward was seen, every replay moves a 0 to a 0. The first run is a random walk, and its average length follows from the equations of [chapter 04](../04-markov/index.qmd), 868.7 moves. A memory does not find the goal. It spreads the news afterwards. Our 200 learners needed 904 on average, with a standard error of 58, which agrees. The book reports about 1700 moves for its first run, an average of 30 repetitions [@sutton2018reinforcement, p. 164]. The standard error of such an average is about 150, so luck does not explain it, and we don't know what does.
+
+## Equal in what? {#sec-dyna-budget}
+
+In the hall, how much better is the learner with memory? The question has no answer until something is held equal. A learner with $n = 50$ makes 51 updates for each real move. If two learners get the same number of real moves, one of them computes 51 times as much. If they may compute the same, one of them walks 51 times as far.
+
+We let 200 learners per row run until their table contains a way of at most 16 moves, 2 more than the shortest. The runs have the step size 1, since nothing is random in this hall and the newest result can replace the old value. @tbl-dyna-budget starts to count at the first goal, because the time before it is the same for all.
+
+| Remembered moves $n$ | Real moves | Updates |
+|--:|--:|--:|
+| 0 | 3602 | 3602 |
+| 1 | 910 | 1819 |
+| 2 | 563 | 1688 |
+| 5 | 253 | 1515 |
+| 10 | 132 | 1452 |
+| 20 | 69 | 1439 |
+| 50 | 27 | 1377 |
+| 100 | 14 | 1414 |
+
+: From the first goal to a short way, medians of 200 learners {#tbl-dyna-budget}
+
+Real moves fall in proportion to $n + 1$, as long as $n$ is not 0. The updates hardly fall. From $n = 1$ to $n = 100$ the news needs between 1400 and 1800 of them to cross the hall, whoever makes them. So a remembered move is worth about as much as a real one, and that is all planning does here. Plain Q-learning needs twice as many updates, because its updates are made where the robot happens to walk. The notebook spreads them evenly over all moves it knows.
+
+![The same 200 learners per line, counted in two ways. Left: at equal real moves more memory is better. Right: at equal numbers of updates 50 remembered moves per real one are the worst choice.](figures/two-budgets.svg){#fig-two-budgets}
+
+@fig-two-budgets contains the first run as well. With a budget of 10 000 updates, all learners without memory know a short way and 10 % of those with $n = 50$, most of which have not even found the goal in their 196 real moves. With a budget of 1500 real moves it is 0 % against 82 %. Both sentences are true. A paper that prints one of them should say which.
+
+What counts in the end is mostly time. Say a real move of a robot takes a second. An update in our program takes about three microseconds. In a fast simulator the two may take the same time. Set the price and look which $n$ wins.
+
+```{ojs}
+//| echo: false
+found = FileAttachment("data/found.json").json()
+priceOfMoves(found)
+```
+
+If a real move costs as much as one update, one remembered move per real one is best, and with 100 of them it takes 15.2 times as long. If it costs as much as a million updates, $n = 100$ is best, and to learn without memory takes 6.1 times as long.
+
+One thing is hidden by the medians. With $n = 50$, 3 of the 200 learners still had no short way 2000 real moves after the first goal, with 20 and with 100 it was 1 each, and with $n$ from 1 to 10 none. Their notebook contained some longer way, planning made it look perfect at once, and from then on the robot rarely left it. A learner that uses its knowledge quickly also stops looking quickly.
+
+## What a notebook cannot give {#sec-dyna-limit}
+
+In the hall every note is true. In the slippery flat of [chapter 05](../05-decisions/index.qmd) a note is a piece of luck. Suppose a robot stumbles through the flat with random moves, as in [chapter 11](../11-q-learning/index.qmd#sec-stumble), and three learners watch it. They get exactly the same real moves and differ in $n$ alone. The exact table is known, so we can measure the typical error of the 32 values.
+
+| Real moves | 100 | 300 | 1000 | 3000 | 10 000 |
+|:--|--:|--:|--:|--:|--:|
+| $n = 0$ | 5.47 | 5.68 | 5.57 | 2.26 | 0.64 |
+| $n = 5$ | 5.44 | 3.61 | 1.29 | 0.82 | 0.64 |
+| $n = 50$ | 4.04 | 2.17 | 1.30 | 0.77 | 0.71 |
+| exact answer for the notebook | 3.77 | 2.15 | 1.25 | 0.65 | 0.41 |
+
+: Typical error in the slippery flat after some real moves, averages over 40 robots, step size 0.1 {#tbl-dyna-flat}
+
+The last row is the table that value iteration finds if the shares in the notebook are taken for the true probabilities. It is the certainty-equivalence estimate of [chapter 09](../09-errors/index.qmd#sec-batch), now with a maximum in it, and more planning leads to it and no further.
+
+- After 1000 real moves planning has cut the error from 5.57 to 1.29. Going from 5 to 50 remembered moves changes nothing any more, since the notebook itself is wrong by 1.25
+- After 10 000 moves plain Q-learning has caught up. The planners stay above the last row, because with the constant step size 0.1 their values keep jumping with every remembered result
+
+So there are two kinds of not knowing. One is that the news has not arrived, and planning cures it. The other is that nobody has looked often enough, and for this only real moves help.
+
+A notebook that keeps only the last result of each move is enough in the hall. In the flat it is not. The last result is taken for the only possible one and rehearsed until the next visit, and after 3000 real moves with $n = 5$ the error is 2.03 instead of 0.82.
+
+## When the world changes {#sec-dyna-change}
+
+Notes can also be out of date. Two halls with a long wall show what follows [@sutton2018reinforcement, pp. 166-167]. In the first one the wall has a gap on the right, and the way takes 10 moves. After 1000 real moves this gap is closed and another one is opened on the left, with a way of 16 moves. The world got worse. In the second hall the gap is on the left, and after 3000 moves one on the right is opened as well. The world got better, and nothing that worked before has stopped working.
+
+What will the learners notice? Let them learn, then change the wall. One of them has an extra that is explained below.
+
+```{ojs}
+//| echo: false
+changingWorld(halls)
+```
+
+If the way is blocked, the robot runs into the wall and learns it from the first bump. If a shortcut opens, no bump tells it. Its notes say that there is a wall on the right, its plans avoid the place, and because they do, the note is never corrected. In none of 60 repetitions did the learner without the extra know the short way at the end, 3000 moves after it had opened. The random moves with $\varepsilon = 0.1$ don't help, since it would take a whole series of them to walk to the other end of the wall.
+
+### Curiosity about old notes {#sec-dyna-plus}
+
+**Dyna-Q+** pays the robot for doubt. Let $\tau$ be the number of real moves since a move was last tried. When the move is recalled, its reward is raised to
+
+$$
+r + \kappa \sqrt{\tau}
+$$ {#eq-dyna-bonus}
+
+with a small number $\kappa$ [@sutton2018reinforcement, p. 168]. With $\kappa = 0.001$, a move that was not tried for 2500 moves gets an extra 0.05. The extra exists only in the head. Planning treats it as any other reward and carries it back to the field where the robot stands, so that a detour through the whole hall can become attractive.
+
+```{.python filename="chapters/32-dyna/scratch.py"}
+        for _ in range(n):
+            s, a, r, s_new, over = book.recall(memory)
+            bonus = kappa * (t - last[s, a]) ** 0.5
+            learn(q, s, a, r + bonus, s_new, over, alpha, gamma)
+```
+
+The original learner has a second change, which the book mentions in a footnote. On the first visit to a field, all four moves are written into the notebook, with the guess that they lead nowhere and pay nothing [@sutton2018reinforcement, p. 168]. Which of the two changes does the work? We ran them together and one at a time.
+
+![Goals reached, averages over 60 learners. Left: the short way is blocked after 1000 moves, and a longer one opens. Right: a shortcut opens after 3000 moves. There the line of the guess alone lies under the line of plain Dyna-Q.](figures/changes.svg){#fig-dyna-changes}
+
+| Learner | Blocked | Shortcut |
+|:--|--:|--:|
+| plain Dyna-Q | 34.8 ± 5.3 | 163.7 ± 0.8 |
+| guess about untried moves | 64.2 ± 3.3 | 163.7 ± 0.8 |
+| bonus | 11.5 ± 2.7 | 123.2 ± 9.8 |
+| both, Dyna-Q+ | 80.1 ± 0.6 | 230.0 ± 0.7 |
+
+: Goals reached after the way is blocked and after a shortcut opens, averages of 60 learners with standard errors {#tbl-dyna-change}
+
+- After the way was blocked, the guess about untried moves helps without any bonus. Plain Dyna-Q gets as far as the new gap by accident, in 56 of 60 runs. But in the gap the move up has never been tried and is worth 0, while the move back leads to old fields whose values fade by the factor 0.95 with each replay and stay above 0. So the robot turns round, and only a random move takes it through. In 13 runs that had not happened by the end. The guess says that the move up leads back to the gap itself, which is worth $0.95 \max_a Q$, almost as much as turning round. All 60 learners with the guess went up
+- For the shortcut the guess alone does nothing. Without a bonus on old notes not one learner found it
+- The bonus alone is the worst choice in both halls. It raises the moves that are in the notebook and leaves the untried ones at 0, so the robot prefers to check what it knows. It found the shortcut in 35 % of the runs, but before that it had reached the goal 33 times on average, against 119 times for the plain learner
+
+The footnote is part of the method. If you read about an improvement, look for what else was changed with it.
+
+The bonus has its price as well. In a hall that never changes, Dyna-Q+ reached 150 goals in the last 3000 moves and the plain learner 164. And $\kappa$ needs care. With 0.0001 the bonus is too small for the 3000 moves after the change, with 0.01 the robot does little but check its notes, and reaches the goal twice in 3000 moves.
+
+What if the bonus is used only for choosing the next action, and the remembered rewards are left alone? The values would stay honest. The author guessed that fewer than half of the learners would then find the shortcut. None of the 60 did. A robot at the start sees only the age of its own four moves, and nothing tells it that a doubtful one waits at the other end.
+
+### Forgetting {#sec-dyna-forget}
+
+The learners above kept only the last result of every move. With complete counts, the notebook of the blocked hall says after the first bump that the way was open in, say, 40 of 41 cases, and it goes on planning with a gap that is closed. Its learners reached 5.5 goals after the change instead of 34.8. But in the slippery flat the complete counts were right, and the last result alone was not enough.
+
+A compromise is to let old counts fade. With `keep` at 0.9 every new entry counts 1 and the ones before it 0.9, 0.81 and so on, which is a memory of about 10 entries. The author expected to pay for this in the flat with an error at least 1.5 times as large, and to lose at most a fifth of the goals in the blocked hall. Both were wrong. In the flat the error was 0.98 against 0.82 after 3000 moves, 1.2 times as large. In the hall it reached 22.8 ± 3.8 goals after the change, a third fewer than the learner that keeps the last result alone. With 60 learners this second difference is less than two standard errors, so it may be luck.
+
+## The most urgent first {#sec-dyna-order}
+
+Back to the 150 random replays and the 10 in the right order. In a large world nearly all remembered moves are useless at any given time, since nothing has changed where they lead. The best order in the game was backwards from the goal. But "backwards from the goal" assumes a goal. The rule behind it is more general. If the value of a state has just changed, then the moves that lead to this state are the ones worth updating, and the larger the change the more urgent they are.
+
+**Prioritised sweeping** keeps a queue of moves. The place in the queue is the size of the change that an update would make [@sutton2018reinforcement, p. 169]. The learner takes the first one, updates it, and then looks at all moves that lead to the state it has just changed.
+
+```{.python filename="chapters/32-dyna/scratch.py"}
+            state, action = pair
+            line = self.page[pair]
+            self.q[state][action] = expected(self.q, line, self.gamma)
+            done += 1
+            for earlier in self.before[state]:
+                self.check(earlier)
+```
+
+`check` computes the change that an update would make and puts the move into the queue if it is larger than a threshold. `expected` averages over all results in the notebook, weighted by their counts, as in value iteration. A single random result would make the changes jump.
+
+The queue has a second use. It tells us when to stop. If it is empty, no update would change any entry by more than the threshold $\theta$. Let $e$ be the largest distance of an entry from its right value. The right values satisfy their equation exactly, and the table satisfies it up to $\theta$. The maximum and the average over the next state pass on at most $\gamma e$, by the argument of [chapter 07](../07-solving/index.qmd#sec-contraction), so $e \le \theta + \gamma e$, and
+
+$$
+e \le \frac{\theta}{1 - \gamma} .
+$$ {#eq-dyna-queue}
+
+We checked this on the large slippery floor of [chapter 07](../07-solving/index.qmd) with 99 rooms, against value iteration. For $\theta = 0.0001$ and $\gamma = 0.95$ the bound is 0.002, and the largest error was 0.00105.
+
+This holds because each update goes all the way to the target. The version printed in the book has a step size $\alpha$ [@sutton2018reinforcement, p. 170]. If $\alpha$ is below 1, a move that has been updated is still wrong by the rest, $1 - \alpha$ of the change, and the algorithm does not put it back into the queue. With $\alpha = 0.5$ on a complete model of the hall, the queue runs empty while the value next to the goal is 0.5 instead of 1. With new real moves the error is repaired bit by bit.
+
+### Is it worth it? {#sec-dyna-cost}
+
+![Updates from the first goal until a way is known that is at most a fifth too long, medians of 20 learners. Every field of the hall was cut into 4, 9 and 16 smaller ones. Both learners make at most 6 updates per real move.](figures/order.svg){#fig-dyna-order}
+
+In the hall with 47 fields Dyna-Q needs 1422 updates after the first goal and prioritised sweeping 156. With 752 fields it is 76 734 against 2415. The advantage grows with the hall, as in the results that the book prints for the same kind of halls [@sutton2018reinforcement, p. 170].
+
+But an update is no longer the unit of work. For each one, the queue has to be fed, and to compute how urgent a move is costs as much as to update it. In the small hall the 156 updates needed 638 such computations, and of a gain of nine times not quite two are left. In the largest one it is 9345, and together with the updates that is still 6.5 times less than Dyna-Q.
+
+On the slippery floor the result is worse. If everything is unknown at the start, everything has to be computed, and the order is of little use. Prioritised sweeping needed 11 302 updates and 114 811 computations of urgency for an error of 0.001, and plain sweeps over all rooms 12 276 updates for the same error. The author expected more from a small piece of news. The floor is solved, then a single wall is opened, and the values have to be repaired. In the median over 53 walls the queue needed 2272 updates and 23 994 computations of urgency, sweeps 8400 updates. The guess had been a quarter of the updates or less, and it was 28 %. With the computations of urgency that is three times the work of the sweeps.
+
+Where is the difference? In a hall without chance the right order makes the first update of a move also the last one. The small hall has 184 moves, and 156 updates were enough. On the floor each move can end in several rooms, all their values depend on each other, and none is right at the first attempt. There the queue updated each of the 396 moves 29 times on average. So the order is worth its price if few moves lead to each state and if a value that has been updated in the right order does not have to be updated again.
+
+## What comes of it {#sec-dyna-next}
+
+Dyna is a pattern more than a method [@sutton2018reinforcement, p. 163]. Take any learner, any model, and let the learner practise on the model between two real moves. The replay memory of [chapter 15](../15-dqn/index.qmd) is the simplest case for networks. It stores the moves themselves and can only repeat what has happened. [Chapter 17](../17-replay/index.qmd) chooses from it by the size of the TD error, an idea that its authors took from prioritised sweeping [@schaul2016prioritized, p. 2]. A learned model can go further and answer for states it has never seen. It can also be wrong there, and the learner will find out where, because it looks for the best promise. That is the subject of [chapter 34](../34-models/index.qmd), and in [chapter 35](../35-ensembles/index.qmd) the practice in the head is kept short for this reason.
+
+Everything in this chapter was planning in the background. It improved a table for all states, and the robot looked up its action. One can also begin to plan when a decision is needed, for this one state, and forget the result afterwards [@murphy2025reinforcement, p. 83]. [Chapter 33](../33-search/index.qmd) does that.
+
+## Exercises
+
+1. A corridor has the fields 1 to 5 and the goal right of 5. The robot walked once from 1 to the goal without a detour, with step size 1. How many random replays does it take on average until field 1 has a value? How many if on the way it had also bumped once into the wall above and once into the wall below each field?
+2. A learner makes 20 real moves with $n = 50$. How many updates are these? A real move takes 0.2 s and an update 3 µs. Which share of the time goes into planning?
+3. Fill in the three functions in `exercise.py` and run it
+4. In @fig-dyna-changes Dyna-Q+ is ahead already before the way is blocked. Why?
+5. The learner of [chapter 12](../12-traces/index.qmd) with traces also moves news over many fields after one walk. What can it do as well as Dyna-Q, and what not?
+6. A colleague compares Dyna-Q with Q-learning at equal numbers of updates, finds no advantage, and concludes that the model is useless. What do you answer?
+7. In a slippery world that also changes now and then, how would you choose `keep`? What does the best choice depend on?
+8. Research question. The learners with $n = 50$ sometimes got stuck with a long way. Does the guess about untried moves of Dyna-Q+ cure this without any bonus, and what does it cost? Write down a number first, then use `dyna_q_plus` with $\kappa = 0$ and the measurement of @tbl-dyna-budget
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Five moves are in the notebook, and four have to be replayed in the right order, each with a waiting time of 5. That makes 20. With the 10 bumps the notebook has 15 pairs, and the average is $4 \times 15 = 60$. The bumps teach nothing and dilute the memory
+2. $20 \times 51 = 1020$ updates. They take about 3 ms, the moves 4 s. Less than a thousandth
+3. One way to write them is
+
+```{.python filename="chapters/32-dyna/solutions.py"}
+def target(q, reward, new, terminated, gamma):
+    return reward + (0 if terminated else gamma * max(q[new]))
+
+
+def replay(q, book, pairs, alpha, gamma):
+    for state, action in pairs:
+        error = target(q, *book[state, action], gamma) - q[state][action]
+        q[state][action] += alpha * error
+
+
+def curious_target(q, reward, new, terminated, gamma, kappa, now, last):
+    bonus = kappa * (now - last) ** 0.5
+    return target(q, reward + bonus, new, terminated, gamma)
+
+
+def urgent(q, book, state, gamma, threshold):
+    found = []
+    for (s, a), (reward, new, terminated) in book.items():
+        if new == state and not terminated:
+            change = abs(target(q, reward, new, terminated, gamma) - q[s][a])
+            if change > threshold:
+                found.append((change, (s, a)))
+    return sorted(found, reverse=True)
+```
+
+4. It searches in a more orderly way. The plain learner walks at random until the first goal. The bonus leads the other one to moves it has not tried for long or not at all, so it finds the goal and the short way earlier. This is exercise 8.2 of the book [@sutton2018reinforcement, p. 168]
+5. Traces carry the reward of the present walk back over all its fields at once. They cannot join pieces of different walks, and they do nothing between the walks. If a later walk finds a shorter end, a notebook corrects the earlier fields without going there
+6. That it saves real moves was the claim, and the comparison has held something else equal. At equal updates we did not find an advantage either, except over $n = 0$. Ask what a real move costs in the task
+7. The memory is about $1/(1 - \text{keep})$ entries long. It should contain enough entries to average out the slips and few enough to be shorter than the time between two changes. It depends on the noise, on how often the world changes and on how often a move is visited
+8. There is no solution here. The guess makes untried moves as good as a small step back, so the learner should look around more. Count the goals reached during training too, because looking around costs moves
+:::

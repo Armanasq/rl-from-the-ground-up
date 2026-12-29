@@ -1,0 +1,3492 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>References – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./symbols.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./references.html">References</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./run.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="index.html">RL from the Ground Up</a><nav class="cb-head-nav" aria-label="Course"><a href="roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">References</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Page numbers for Grinstead and Snell refer to the free version of 4 July 2006, and those for Deisenroth, Faisal and Ong to the free draft of 15 January 2024. Those for Murphy refer to version 5 on arXiv, and those for Agarwal, Jiang, Kakade and Sun to the working draft of 27 June 2026. Printed copies and later versions may differ.</p>
+
+
+
+
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-achiam2018spinning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">J.
+Achiam, <span>“Spinning up in deep reinforcement learning.”</span> 2018.
+Available: <a href="https://spinningup.openai.com/en/latest/spinningup/spinningup.html">https://spinningup.openai.com/en/latest/spinningup/spinningup.html</a></div>
+</div>
+<div id="ref-achiam2017constrained" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">J.
+Achiam, D. Held, A. Tamar, and P. Abbeel, <span>“Constrained policy
+optimization,”</span> in <em>Proceedings of the 34th international
+conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-agarwal2026reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">A.
+Agarwal, K. Brantley, N. Jiang, S. M. Kakade, and W. Sun,
+<span>“Reinforcement learning: Theory and algorithms.”</span> Working
+draft of 27 June 2026, 2026.</div>
+</div>
+<div id="ref-agarwal2021precipice" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">R.
+Agarwal, M. Schwarzer, P. S. Castro, A. Courville, and M. G. Bellemare,
+<span>“Deep reinforcement learning at the edge of the statistical
+precipice,”</span> in <em>Advances in neural information processing
+systems 34</em>, 2021. Available: <a href="https://arxiv.org/abs/2108.13264">https://arxiv.org/abs/2108.13264</a></div>
+</div>
+<div id="ref-ahmadian2024back" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">A.
+Ahmadian <em>et al.</em>, <span>“Back to basics: Revisiting
+<span>REINFORCE</span> style optimization for learning from human
+feedback in <span>LLMs</span>.”</span> 2024. Available: <a href="https://arxiv.org/abs/2402.14740">https://arxiv.org/abs/2402.14740</a></div>
+</div>
+<div id="ref-alshiekh2017safe" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">M.
+Alshiekh, R. Bloem, R. Ehlers, B. Könighofer, S. Niekum, and U. Topcu,
+<span>“Safe reinforcement learning via shielding.”</span> 2017.
+Available: <a href="https://arxiv.org/abs/1708.08611">https://arxiv.org/abs/1708.08611</a></div>
+</div>
+<div id="ref-amodei2016concrete" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">D.
+Amodei, C. Olah, J. Steinhardt, P. Christiano, J. Schulman, and D. Mané,
+<span>“Concrete problems in <span>AI</span> safety.”</span> 2016.
+Available: <a href="https://arxiv.org/abs/1606.06565">https://arxiv.org/abs/1606.06565</a></div>
+</div>
+<div id="ref-an2021uncertainty" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[8] </div><div class="csl-right-inline">G.
+An, S. Moon, J.-H. Kim, and H. O. Song, <span>“Uncertainty-based offline
+reinforcement learning with diversified <span>Q</span>-ensemble,”</span>
+in <em>Advances in neural information processing systems 34</em>,
+2021.</div>
+</div>
+<div id="ref-andrychowicz2017hindsight" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline">M.
+Andrychowicz <em>et al.</em>, <span>“Hindsight experience
+replay,”</span> in <em>Advances in neural information processing
+systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1707.01495">https://arxiv.org/abs/1707.01495</a></div>
+</div>
+<div id="ref-azar2017minimax" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">M.
+G. Azar, I. Osband, and R. Munos, <span>“Minimax regret bounds for
+reinforcement learning,”</span> in <em>Proceedings of the 34th
+international conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-azar2023general" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">M.
+G. Azar <em>et al.</em>, <span>“A general theoretical paradigm to
+understand learning from human preferences.”</span> 2023. Available: <a href="https://arxiv.org/abs/2310.12036">https://arxiv.org/abs/2310.12036</a></div>
+</div>
+<div id="ref-bacon2017option" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[12] </div><div class="csl-right-inline">P.-L. Bacon, J. Harb, and D. Precup, <span>“The
+option-critic architecture,”</span> in <em>Proceedings of the 31st AAAI
+conference on artificial intelligence</em>, 2017.</div>
+</div>
+<div id="ref-badia2020agent57" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[13] </div><div class="csl-right-inline">A.
+P. Badia <em>et al.</em>, <span>“<span>Agent57</span>: Outperforming the
+<span>Atari</span> human benchmark,”</span> in <em>International
+conference on machine learning</em>, 2020. Available: <a href="https://arxiv.org/abs/2003.13350">https://arxiv.org/abs/2003.13350</a></div>
+</div>
+<div id="ref-badia2020never" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[14] </div><div class="csl-right-inline">A.
+P. Badia <em>et al.</em>, <span>“Never give up: Learning directed
+exploration strategies,”</span> in <em>International conference on
+learning representations</em>, 2020. Available: <a href="https://arxiv.org/abs/2002.06038">https://arxiv.org/abs/2002.06038</a></div>
+</div>
+<div id="ref-baker2025monitoring" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[15] </div><div class="csl-right-inline">B.
+Baker <em>et al.</em>, <span>“Monitoring reasoning models for
+misbehavior and the risks of promoting obfuscation.”</span> 2025.
+Available: <a href="https://arxiv.org/abs/2503.11926">https://arxiv.org/abs/2503.11926</a></div>
+</div>
+<div id="ref-bakker2001reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[16] </div><div class="csl-right-inline">B.
+Bakker, <span>“Reinforcement learning with long short-term
+memory,”</span> in <em>Advances in neural information processing
+systems</em>, 2001. Available: <a href="https://proceedings.neurips.cc/paper_files/paper/2001/file/a38b16173474ba8b1a95bcbc30d3b8a5-Paper.pdf">https://proceedings.neurips.cc/paper_files/paper/2001/file/a38b16173474ba8b1a95bcbc30d3b8a5-Paper.pdf</a></div>
+</div>
+<div id="ref-balduzzi2019openended" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[17] </div><div class="csl-right-inline">D.
+Balduzzi <em>et al.</em>, <span>“Open-ended learning in symmetric
+zero-sum games,”</span> in <em>Proceedings of the 36th international
+conference on machine learning</em>, 2019.</div>
+</div>
+<div id="ref-barreto2016successor" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[18] </div><div class="csl-right-inline">A.
+Barreto <em>et al.</em>, <span>“Successor features for transfer in
+reinforcement learning,”</span> in <em>Advances in neural information
+processing systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1606.05312">https://arxiv.org/abs/1606.05312</a></div>
+</div>
+<div id="ref-beck2025tutorial" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">J.
+Beck <em>et al.</em>, <span>“A tutorial on meta-reinforcement
+learning,”</span> <em>Foundations and Trends in Machine Learning</em>,
+vol. 18, no. 2–3, pp. 224–384, 2025, Available: <a href="https://arxiv.org/abs/2301.08028">https://arxiv.org/abs/2301.08028</a></div>
+</div>
+<div id="ref-beirami2024theoretical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[20] </div><div class="csl-right-inline">A.
+Beirami <em>et al.</em>, <span>“Theoretical guarantees on the best-of-n
+alignment policy.”</span> 2024. Available: <a href="https://arxiv.org/abs/2401.01879">https://arxiv.org/abs/2401.01879</a></div>
+</div>
+<div id="ref-bellemare2017distributional" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[21] </div><div class="csl-right-inline">M.
+G. Bellemare, W. Dabney, and R. Munos, <span>“A distributional
+perspective on reinforcement learning,”</span> in <em>Proceedings of the
+34th international conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-bellemare2016unifying" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[22] </div><div class="csl-right-inline">M.
+G. Bellemare, S. Srinivasan, G. Ostrovski, T. Schaul, D. Saxton, and R.
+Munos, <span>“Unifying count-based exploration and intrinsic
+motivation,”</span> in <em>Advances in neural information processing
+systems</em>, 2016. Available: <a href="https://arxiv.org/abs/1606.01868">https://arxiv.org/abs/1606.01868</a></div>
+</div>
+<div id="ref-bhatt2024crossq" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[23] </div><div class="csl-right-inline">A.
+Bhatt <em>et al.</em>, <span>“<span>CrossQ</span>: Batch normalization
+in deep reinforcement learning for greater sample efficiency and
+simplicity,”</span> in <em>International conference on learning
+representations</em>, 2024. Available: <a href="https://arxiv.org/abs/1902.05605">https://arxiv.org/abs/1902.05605</a></div>
+</div>
+<div id="ref-blier2021unbiased" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[24] </div><div class="csl-right-inline">L.
+Blier and Y. Ollivier, <span>“Unbiased methods for multi-goal
+<span>RL</span>,”</span> <em>arXiv preprint arXiv:2106.08863</em>, 2021,
+Available: <a href="https://arxiv.org/abs/2106.08863">https://arxiv.org/abs/2106.08863</a></div>
+</div>
+<div id="ref-boyd2018introduction" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[25] </div><div class="csl-right-inline">S.
+Boyd and L. Vandenberghe, <em>Introduction to applied linear algebra:
+Vectors, matrices, and least squares</em>. Cambridge University Press,
+2018.</div>
+</div>
+<div id="ref-bradtke1994reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[26] </div><div class="csl-right-inline">S.
+J. Bradtke and M. O. Duff, <span>“Reinforcement learning methods for
+continuous-time <span>M</span>arkov decision problems,”</span> in
+<em>Advances in neural information processing systems 7</em>,
+1994.</div>
+</div>
+<div id="ref-brafman2002rmax" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[27] </div><div class="csl-right-inline">R.
+I. Brafman and M. Tennenholtz, <span>“<span class="nocase">R-max</span>
+– a general polynomial time algorithm for near-optimal reinforcement
+learning,”</span> <em>Journal of Machine Learning Research</em>, vol. 3,
+pp. 213–231, 2002.</div>
+</div>
+<div id="ref-brandfonbrener2022when" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[28] </div><div class="csl-right-inline">D.
+Brandfonbrener, A. Bietti, J. Buckman, R. Laroche, and J. Bruna,
+<span>“When does return-conditioned supervised learning work for offline
+reinforcement learning?”</span> in <em>Advances in neural information
+processing systems 35</em>, 2022.</div>
+</div>
+<div id="ref-brunskill2014pac" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[29] </div><div class="csl-right-inline">E.
+Brunskill and L. Li, <span>“<span>PAC</span>-inspired option discovery
+in lifelong reinforcement learning,”</span> in <em>Proceedings of the
+31st international conference on machine learning</em>, 2014.</div>
+</div>
+<div id="ref-burda2018large" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[30] </div><div class="csl-right-inline">Y.
+Burda, H. Edwards, D. Pathak, A. Storkey, T. Darrell, and A. A. Efros,
+<span>“Large-scale study of curiosity-driven learning,”</span> <em>arXiv
+preprint arXiv:1808.04355</em>, 2018, Available: <a href="https://arxiv.org/abs/1808.04355">https://arxiv.org/abs/1808.04355</a></div>
+</div>
+<div id="ref-burda2019exploration" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[31] </div><div class="csl-right-inline">Y.
+Burda, H. Edwards, A. Storkey, and O. Klimov, <span>“Exploration by
+random network distillation,”</span> in <em>International conference on
+learning representations</em>, 2019. Available: <a href="https://arxiv.org/abs/1810.12894">https://arxiv.org/abs/1810.12894</a></div>
+</div>
+<div id="ref-cao2021identifiability" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[32] </div><div class="csl-right-inline">H.
+Cao, S. N. Cohen, and Ł. Szpruch, <span>“Identifiability in inverse
+reinforcement learning,”</span> in <em>Advances in neural information
+processing systems</em>, 2021. Available: <a href="https://arxiv.org/abs/2106.03498">https://arxiv.org/abs/2106.03498</a></div>
+</div>
+<div id="ref-chen2021decision" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[33] </div><div class="csl-right-inline">L.
+Chen <em>et al.</em>, <span>“Decision transformer: Reinforcement
+learning via sequence modeling,”</span> in <em>Advances in neural
+information processing systems 34</em>, 2021.</div>
+</div>
+<div id="ref-chen2021randomized" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[34] </div><div class="csl-right-inline">X.
+Chen, C. Wang, Z. Zhou, and K. Ross, <span>“Randomized ensembled double
+<span>Q</span>-learning: Learning fast without a model,”</span> in
+<em>International conference on learning representations</em>, 2021.
+Available: <a href="https://arxiv.org/abs/2101.05982">https://arxiv.org/abs/2101.05982</a></div>
+</div>
+<div id="ref-chi2025statistical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[35] </div><div class="csl-right-inline">Y.
+Chi, Y. Chen, and Y. Wei, <span>“Statistical and algorithmic foundations
+of reinforcement learning.”</span> 2025. Available: <a href="https://arxiv.org/abs/2507.14444">https://arxiv.org/abs/2507.14444</a></div>
+</div>
+<div id="ref-cho2014learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[36] </div><div class="csl-right-inline">K.
+Cho <em>et al.</em>, <span>“Learning phrase representations using
+<span>RNN</span> encoder–decoder for statistical machine
+translation,”</span> in <em>Conference on empirical methods in natural
+language processing</em>, 2014. Available: <a href="https://arxiv.org/abs/1406.1078">https://arxiv.org/abs/1406.1078</a></div>
+</div>
+<div id="ref-chow2017risk" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[37] </div><div class="csl-right-inline">Y.
+Chow, M. Ghavamzadeh, L. Janson, and M. Pavone, <span>“Risk-constrained
+reinforcement learning with percentile risk criteria,”</span>
+<em>Journal of Machine Learning Research</em>, 2017.</div>
+</div>
+<div id="ref-chow2015risk" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[38] </div><div class="csl-right-inline">Y.
+Chow, A. Tamar, S. Mannor, and M. Pavone, <span>“Risk-sensitive and
+robust decision-making: A <span>CVaR</span> optimization
+approach.”</span> 2015. Available: <a href="https://arxiv.org/abs/1506.02188">https://arxiv.org/abs/1506.02188</a></div>
+</div>
+<div id="ref-christiano2017deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[39] </div><div class="csl-right-inline">P.
+F. Christiano, J. Leike, T. B. Brown, M. Martic, S. Legg, and D. Amodei,
+<span>“Deep reinforcement learning from human preferences,”</span> in
+<em>Advances in neural information processing systems 30</em>,
+2017.</div>
+</div>
+<div id="ref-chua2018deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[40] </div><div class="csl-right-inline">K.
+Chua, R. Calandra, R. McAllister, and S. Levine, <span>“Deep
+reinforcement learning in a handful of trials using probabilistic
+dynamics models,”</span> in <em>Advances in neural information
+processing systems 31</em>, 2018.</div>
+</div>
+<div id="ref-chung2021beyond" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[41] </div><div class="csl-right-inline">W.
+Chung, V. Thomas, M. C. Machado, and N. Le Roux, <span>“Beyond variance
+reduction: Understanding the true impact of baselines on policy
+optimization,”</span> in <em>Proceedings of the 38th international
+conference on machine learning</em>, 2021.</div>
+</div>
+<div id="ref-claus1998dynamics" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[42] </div><div class="csl-right-inline">C.
+Claus and C. Boutilier, <span>“The dynamics of reinforcement learning in
+cooperative multiagent systems,”</span> in <em>Proceedings of the 15th
+national conference on artificial intelligence</em>, 1998.</div>
+</div>
+<div id="ref-cleanrl2026ppo" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[43] </div><div class="csl-right-inline">CleanRL contributors, <span>“Proximal policy
+optimization (<span>PPO</span>), documentation of
+<span>CleanRL</span>.”</span> 2026. Available: <a href="https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/docs/rl-algorithms/ppo.md">https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/docs/rl-algorithms/ppo.md</a></div>
+</div>
+<div id="ref-cleanrl2026sac" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[44] </div><div class="csl-right-inline">CleanRL contributors, <span>“Soft actor-critic
+for continuous actions, program of <span>CleanRL</span>.”</span> 2026.
+Available: <a href="https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/cleanrl/sac_continuous_action.py">https://github.com/vwxyzjn/cleanrl/blob/fe8d8a03c41a7ef5b523e2e354bd01c363e786bb/cleanrl/sac_continuous_action.py</a></div>
+</div>
+<div id="ref-cobbe2020leveraging" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[45] </div><div class="csl-right-inline">K.
+Cobbe, C. Hesse, J. Hilton, and J. Schulman, <span>“Leveraging
+procedural generation to benchmark reinforcement learning,”</span> in
+<em>International conference on machine learning</em>, 2020. Available:
+<a href="https://arxiv.org/abs/1912.01588">https://arxiv.org/abs/1912.01588</a></div>
+</div>
+<div id="ref-cobbe2019quantifying" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[46] </div><div class="csl-right-inline">K.
+Cobbe, O. Klimov, C. Hesse, T. Kim, and J. Schulman, <span>“Quantifying
+generalization in reinforcement learning,”</span> in <em>International
+conference on machine learning</em>, 2019. Available: <a href="https://arxiv.org/abs/1812.02341">https://arxiv.org/abs/1812.02341</a></div>
+</div>
+<div id="ref-cobbe2021training" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[47] </div><div class="csl-right-inline">K.
+Cobbe <em>et al.</em>, <span>“Training verifiers to solve math word
+problems.”</span> 2021. Available: <a href="https://arxiv.org/abs/2110.14168">https://arxiv.org/abs/2110.14168</a></div>
+</div>
+<div id="ref-dabney2018implicit" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[48] </div><div class="csl-right-inline">W.
+Dabney, G. Ostrovski, D. Silver, and R. Munos, <span>“Implicit quantile
+networks for distributional reinforcement learning,”</span> in
+<em>Proceedings of the 35th international conference on machine
+learning</em>, 2018.</div>
+</div>
+<div id="ref-dabney2018distributional" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[49] </div><div class="csl-right-inline">W.
+Dabney, M. Rowland, M. G. Bellemare, and R. Munos, <span>“Distributional
+reinforcement learning with quantile regression,”</span> in
+<em>Proceedings of the thirty-second AAAI conference on artificial
+intelligence</em>, 2018.</div>
+</div>
+<div id="ref-dalal2018safe" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[50] </div><div class="csl-right-inline">G.
+Dalal, K. Dvijotham, M. Vecerik, T. Hester, C. Paduraru, and Y. Tassa,
+<span>“Safe exploration in continuous action spaces.”</span> 2018.
+Available: <a href="https://arxiv.org/abs/1801.08757">https://arxiv.org/abs/1801.08757</a></div>
+</div>
+<div id="ref-dann2017unifying" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[51] </div><div class="csl-right-inline">C.
+Dann, T. Lattimore, and E. Brunskill, <span>“Unifying <span>PAC</span>
+and regret: Uniform <span>PAC</span> bounds for episodic reinforcement
+learning,”</span> in <em>Advances in neural information processing
+systems 30</em>, 2017.</div>
+</div>
+<div id="ref-daskalakis2018lastiterate" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[52] </div><div class="csl-right-inline">C.
+Daskalakis and I. Panageas, <span>“Last-iterate convergence: Zero-sum
+games and constrained min-max optimization.”</span> 2018. Available: <a href="https://arxiv.org/abs/1807.04252">https://arxiv.org/abs/1807.04252</a></div>
+</div>
+<div id="ref-dayan1993improving" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[53] </div><div class="csl-right-inline">P.
+Dayan, <span>“Improving generalisation for temporal difference learning:
+The successor representation,”</span> <em>Neural Computation</em>, vol.
+5, no. 4, pp. 613–624, 1993.</div>
+</div>
+<div id="ref-dayan1992feudal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[54] </div><div class="csl-right-inline">P.
+Dayan and G. E. Hinton, <span>“Feudal reinforcement learning,”</span> in
+<em>Advances in neural information processing systems 5</em>,
+1992.</div>
+</div>
+<div id="ref-guo2025deepseek" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[55] </div><div class="csl-right-inline">DeepSeek-AI, <span>“<span>DeepSeek-R1</span>:
+Incentivizing reasoning capability in <span>LLMs</span> via
+reinforcement learning.”</span> 2025. Available: <a href="https://arxiv.org/abs/2501.12948">https://arxiv.org/abs/2501.12948</a></div>
+</div>
+<div id="ref-deisenroth2020mathematics" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[56] </div><div class="csl-right-inline">M.
+P. Deisenroth, A. A. Faisal, and C. S. Ong, <em>Mathematics for machine
+learning</em>. Cambridge University Press, 2020.</div>
+</div>
+<div id="ref-dennis2020emergent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[57] </div><div class="csl-right-inline">M.
+Dennis <em>et al.</em>, <span>“Emergent complexity and zero-shot
+transfer via unsupervised environment design,”</span> in <em>Advances in
+neural information processing systems</em>, 2020. Available: <a href="https://arxiv.org/abs/2012.02096">https://arxiv.org/abs/2012.02096</a></div>
+</div>
+<div id="ref-dietterich2000hierarchical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[58] </div><div class="csl-right-inline">T.
+G. Dietterich, <span>“Hierarchical reinforcement learning with the
+<span>MAXQ</span> value function decomposition,”</span> <em>Journal of
+Artificial Intelligence Research</em>, vol. 13, pp. 227–303, 2000.</div>
+</div>
+<div id="ref-domingues2021episodic" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[59] </div><div class="csl-right-inline">O.
+D. Domingues, P. Ménard, E. Kaufmann, and M. Valko, <span>“Episodic
+reinforcement learning in finite <span>MDPs</span>: Minimax lower bounds
+revisited,”</span> in <em>Proceedings of the 32nd international
+conference on algorithmic learning theory</em>, 2021.</div>
+</div>
+<div id="ref-duan2016rl2" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[60] </div><div class="csl-right-inline">Y.
+Duan, J. Schulman, X. Chen, P. L. Bartlett, I. Sutskever, and P. Abbeel,
+<span>“<span>RL</span><span class="math inline"><sup>2</sup></span>:
+Fast reinforcement learning via slow reinforcement learning,”</span>
+<em>arXiv preprint arXiv:1611.02779</em>, 2016, Available: <a href="https://arxiv.org/abs/1611.02779">https://arxiv.org/abs/1611.02779</a></div>
+</div>
+<div id="ref-ecoffet2021first" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[61] </div><div class="csl-right-inline">A.
+Ecoffet, J. Huizinga, J. Lehman, K. O. Stanley, and J. Clune,
+<span>“First return, then explore,”</span> <em>Nature</em>, vol. 590,
+pp. 580–586, 2021, Available: <a href="https://arxiv.org/abs/2004.12919">https://arxiv.org/abs/2004.12919</a></div>
+</div>
+<div id="ref-efroni2020exploration" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[62] </div><div class="csl-right-inline">Y.
+Efroni, S. Mannor, and M. Pirotta, <span>“Exploration-exploitation in
+constrained <span>MDP</span>s.”</span> 2020. Available: <a href="https://arxiv.org/abs/2003.02189">https://arxiv.org/abs/2003.02189</a></div>
+</div>
+<div id="ref-emmons2022rvs" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[63] </div><div class="csl-right-inline">S.
+Emmons, B. Eysenbach, I. Kostrikov, and S. Levine,
+<span>“<span>RvS</span>: What is essential for offline <span>RL</span>
+via supervised learning?”</span> in <em>International conference on
+learning representations</em>, 2022.</div>
+</div>
+<div id="ref-engstrom2020implementation" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[64] </div><div class="csl-right-inline">L.
+Engstrom <em>et al.</em>, <span>“Implementation matters in deep policy
+gradients: A case study on <span>PPO</span> and
+<span>TRPO</span>,”</span> in <em>International conference on learning
+representations</em>, 2020. Available: <a href="https://arxiv.org/abs/2005.12729">https://arxiv.org/abs/2005.12729</a></div>
+</div>
+<div id="ref-ethayarajh2024kto" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[65] </div><div class="csl-right-inline">K.
+Ethayarajh, W. Xu, N. Muennighoff, D. Jurafsky, and D. Kiela,
+<span>“<span>KTO</span>: Model alignment as prospect theoretic
+optimization.”</span> 2024. Available: <a href="https://arxiv.org/abs/2402.01306">https://arxiv.org/abs/2402.01306</a></div>
+</div>
+<div id="ref-eysenbach2019diversity" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[66] </div><div class="csl-right-inline">B.
+Eysenbach, A. Gupta, J. Ibarz, and S. Levine, <span>“Diversity is all
+you need: Learning skills without a reward function,”</span> in
+<em>International conference on learning representations</em>,
+2019.</div>
+</div>
+<div id="ref-eysenbach2021clearning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[67] </div><div class="csl-right-inline">B.
+Eysenbach, R. Salakhutdinov, and S. Levine, <span>“C-learning: Learning
+to achieve goals via recursive classification,”</span> in
+<em>International conference on learning representations</em>, 2021.
+Available: <a href="https://arxiv.org/abs/2011.08909">https://arxiv.org/abs/2011.08909</a></div>
+</div>
+<div id="ref-eysenbach2022information" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[68] </div><div class="csl-right-inline">B.
+Eysenbach, R. Salakhutdinov, and S. Levine, <span>“The information
+geometry of unsupervised reinforcement learning,”</span> in
+<em>International conference on learning representations</em>,
+2022.</div>
+</div>
+<div id="ref-eysenbach2022contrastive" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[69] </div><div class="csl-right-inline">B.
+Eysenbach, T. Zhang, S. Levine, and R. Salakhutdinov, <span>“Contrastive
+learning as goal-conditioned reinforcement learning,”</span> in
+<em>Advances in neural information processing systems</em>, 2022.
+Available: <a href="https://arxiv.org/abs/2206.07568">https://arxiv.org/abs/2206.07568</a></div>
+</div>
+<div id="ref-farebrother2018generalization" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[70] </div><div class="csl-right-inline">J.
+Farebrother, M. C. Machado, and M. Bowling, <span>“Generalization and
+regularization in <span>DQN</span>,”</span> <em>arXiv preprint
+arXiv:1810.00123</em>, 2018, Available: <a href="https://arxiv.org/abs/1810.00123">https://arxiv.org/abs/1810.00123</a></div>
+</div>
+<div id="ref-finn2017maml" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[71] </div><div class="csl-right-inline">C.
+Finn, P. Abbeel, and S. Levine, <span>“Model-agnostic meta-learning for
+fast adaptation of deep networks,”</span> in <em>International
+conference on machine learning</em>, 2017. Available: <a href="https://arxiv.org/abs/1703.03400">https://arxiv.org/abs/1703.03400</a></div>
+</div>
+<div id="ref-foerster2017counterfactual" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[72] </div><div class="csl-right-inline">J.
+N. Foerster, G. Farquhar, T. Afouras, N. Nardelli, and S. Whiteson,
+<span>“Counterfactual multi-agent policy gradients.”</span> 2017.
+Available: <a href="https://arxiv.org/abs/1705.08926">https://arxiv.org/abs/1705.08926</a></div>
+</div>
+<div id="ref-foerster2018learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[73] </div><div class="csl-right-inline">J.
+Foerster, R. Y. Chen, M. Al-Shedivat, S. Whiteson, P. Abbeel, and I.
+Mordatch, <span>“Learning with opponent-learning awareness.”</span>
+2018. Available: <a href="https://arxiv.org/abs/1709.04326">https://arxiv.org/abs/1709.04326</a></div>
+</div>
+<div id="ref-fortunato2018noisy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[74] </div><div class="csl-right-inline">M.
+Fortunato <em>et al.</em>, <span>“Noisy networks for
+exploration,”</span> in <em>International conference on learning
+representations</em>, 2018.</div>
+</div>
+<div id="ref-fu2020d4rl" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[75] </div><div class="csl-right-inline">J.
+Fu, A. Kumar, O. Nachum, G. Tucker, and S. Levine,
+<span>“<span>D4RL</span>: Datasets for deep data-driven reinforcement
+learning.”</span> 2020. Available: <a href="https://arxiv.org/abs/2004.07219">https://arxiv.org/abs/2004.07219</a></div>
+</div>
+<div id="ref-fu2018learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[76] </div><div class="csl-right-inline">J.
+Fu, K. Luo, and S. Levine, <span>“Learning robust rewards with
+adversarial inverse reinforcement learning,”</span> in <em>International
+conference on learning representations (ICLR)</em>, 2018. Available: <a href="https://arxiv.org/abs/1710.11248">https://arxiv.org/abs/1710.11248</a></div>
+</div>
+<div id="ref-fu2021benchmarks" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[77] </div><div class="csl-right-inline">J.
+Fu <em>et al.</em>, <span>“Benchmarks for deep off-policy
+evaluation,”</span> in <em>International conference on learning
+representations</em>, 2021. Available: <a href="https://arxiv.org/abs/2103.16596">https://arxiv.org/abs/2103.16596</a></div>
+</div>
+<div id="ref-fujimoto2019benchmarking" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[78] </div><div class="csl-right-inline">S.
+Fujimoto, E. Conti, M. Ghavamzadeh, and J. Pineau, <span>“Benchmarking
+batch deep reinforcement learning algorithms.”</span> 2019. Available:
+<a href="https://arxiv.org/abs/1910.01708">https://arxiv.org/abs/1910.01708</a></div>
+</div>
+<div id="ref-fujimoto2021minimalist" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[79] </div><div class="csl-right-inline">S.
+Fujimoto and S. S. Gu, <span>“A minimalist approach to offline
+reinforcement learning,”</span> in <em>Advances in neural information
+processing systems 34</em>, 2021.</div>
+</div>
+<div id="ref-fujimoto2018addressing" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[80] </div><div class="csl-right-inline">S.
+Fujimoto, H. van Hoof, and D. Meger, <span>“Addressing function
+approximation error in actor-critic methods,”</span> in <em>Proceedings
+of the 35th international conference on machine learning</em>,
+2018.</div>
+</div>
+<div id="ref-fujimoto2019offpolicy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[81] </div><div class="csl-right-inline">S.
+Fujimoto, D. Meger, and D. Precup, <span>“Off-policy deep reinforcement
+learning without exploration,”</span> in <em>Proceedings of the 36th
+international conference on machine learning</em>, 2019.</div>
+</div>
+<div id="ref-fujimoto2020equivalence" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[82] </div><div class="csl-right-inline">S.
+Fujimoto, D. Meger, and D. Precup, <span>“An equivalence between loss
+functions and non-uniform sampling in experience replay,”</span> in
+<em>Advances in neural information processing systems</em>, 2020.</div>
+</div>
+<div id="ref-gao2022scaling" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[83] </div><div class="csl-right-inline">L.
+Gao, J. Schulman, and J. Hilton, <span>“Scaling laws for reward model
+overoptimization.”</span> 2022. Available: <a href="https://arxiv.org/abs/2210.10760">https://arxiv.org/abs/2210.10760</a></div>
+</div>
+<div id="ref-garcia2015comprehensive" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[84] </div><div class="csl-right-inline">J.
+García and F. Fernández, <span>“A comprehensive survey on safe
+reinforcement learning,”</span> <em>Journal of Machine Learning
+Research</em>, vol. 16, pp. 1437–1480, 2015.</div>
+</div>
+<div id="ref-ghosh2021learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[85] </div><div class="csl-right-inline">D.
+Ghosh <em>et al.</em>, <span>“Learning to reach goals via iterated
+supervised learning,”</span> in <em>International conference on learning
+representations</em>, 2021. Available: <a href="https://arxiv.org/abs/1912.06088">https://arxiv.org/abs/1912.06088</a></div>
+</div>
+<div id="ref-ghosh2021why" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[86] </div><div class="csl-right-inline">D.
+Ghosh, J. Rahme, A. Kumar, A. Zhang, R. P. Adams, and S. Levine,
+<span>“Why generalization in <span>RL</span> is difficult: Epistemic
+<span>POMDPs</span> and implicit partial observability,”</span> in
+<em>Advances in neural information processing systems</em>, 2021.
+Available: <a href="https://arxiv.org/abs/2107.06277">https://arxiv.org/abs/2107.06277</a></div>
+</div>
+<div id="ref-greensmith2004variance" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[87] </div><div class="csl-right-inline">E.
+Greensmith, P. L. Bartlett, and J. Baxter, <span>“Variance reduction
+techniques for gradient estimates in reinforcement learning,”</span>
+<em>Journal of Machine Learning Research</em>, vol. 5, pp. 1471–1530,
+2004.</div>
+</div>
+<div id="ref-gregor2016variational" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[88] </div><div class="csl-right-inline">K.
+Gregor, D. J. Rezende, and D. Wierstra, <span>“Variational intrinsic
+control.”</span> 2016. Available: <a href="https://arxiv.org/abs/1611.07507">https://arxiv.org/abs/1611.07507</a></div>
+</div>
+<div id="ref-grinstead1997introduction" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[89] </div><div class="csl-right-inline">C.
+M. Grinstead and J. L. Snell, <em>Introduction to probability</em>, 2nd
+ed. American Mathematical Society, 1997.</div>
+</div>
+<div id="ref-gu2024review" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[90] </div><div class="csl-right-inline">S.
+Gu <em>et al.</em>, <span>“A review of safe reinforcement learning:
+Methods, theories and applications.”</span> 2024. Available: <a href="https://arxiv.org/abs/2205.10330">https://arxiv.org/abs/2205.10330</a></div>
+</div>
+<div id="ref-guo2022byol" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[91] </div><div class="csl-right-inline">Z.
+D. Guo <em>et al.</em>, <span>“<span>BYOL-Explore</span>: Exploration by
+bootstrapped prediction,”</span> <em>arXiv preprint
+arXiv:2206.08332</em>, 2022, Available: <a href="https://arxiv.org/abs/2206.08332">https://arxiv.org/abs/2206.08332</a></div>
+</div>
+<div id="ref-ha2018world" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[92] </div><div class="csl-right-inline">D.
+Ha and J. Schmidhuber, <span>“World models,”</span> <em>arXiv preprint
+arXiv:1803.10122</em>, 2018.</div>
+</div>
+<div id="ref-haarnoja2018soft" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[93] </div><div class="csl-right-inline">T.
+Haarnoja, A. Zhou, P. Abbeel, and S. Levine, <span>“Soft actor-critic:
+Off-policy maximum entropy deep reinforcement learning with a stochastic
+actor,”</span> in <em>Proceedings of the 35th international conference
+on machine learning</em>, 2018. Available: <a href="https://arxiv.org/abs/1801.01290">https://arxiv.org/abs/1801.01290</a></div>
+</div>
+<div id="ref-haarnoja2018applications" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[94] </div><div class="csl-right-inline">T.
+Haarnoja <em>et al.</em>, <span>“Soft actor-critic algorithms and
+applications.”</span> 2018. Available: <a href="https://arxiv.org/abs/1812.05905">https://arxiv.org/abs/1812.05905</a></div>
+</div>
+<div id="ref-hafner2020dream" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[95] </div><div class="csl-right-inline">D.
+Hafner, T. Lillicrap, J. Ba, and M. Norouzi, <span>“Dream to control:
+Learning behaviors by latent imagination,”</span> in <em>International
+conference on learning representations</em>, 2020.</div>
+</div>
+<div id="ref-hafner2019learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[96] </div><div class="csl-right-inline">D.
+Hafner <em>et al.</em>, <span>“Learning latent dynamics for planning
+from pixels,”</span> in <em>Proceedings of the 36th international
+conference on machine learning</em>, 2019.</div>
+</div>
+<div id="ref-hafner2021mastering" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[97] </div><div class="csl-right-inline">D.
+Hafner, T. Lillicrap, M. Norouzi, and J. Ba, <span>“Mastering
+<span>Atari</span> with discrete world models,”</span> in
+<em>International conference on learning representations</em>,
+2021.</div>
+</div>
+<div id="ref-hafner2023mastering" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[98] </div><div class="csl-right-inline">D.
+Hafner, J. Pasukonis, J. Ba, and T. Lillicrap, <span>“Mastering diverse
+domains through world models,”</span> <em>arXiv preprint
+arXiv:2301.04104</em>, 2023.</div>
+</div>
+<div id="ref-hansen2024tdmpc2" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[99] </div><div class="csl-right-inline">N.
+Hansen, H. Su, and X. Wang, <span>“<span>TD-MPC2</span>: Scalable,
+robust world models for continuous control,”</span> in <em>International
+conference on learning representations</em>, 2024.</div>
+</div>
+<div id="ref-hansen2022temporal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[100] </div><div class="csl-right-inline">N. Hansen, X. Wang, and H. Su, <span>“Temporal
+difference learning for model predictive control,”</span> in
+<em>Proceedings of the 39th international conference on machine
+learning</em>, 2022.</div>
+</div>
+<div id="ref-harb2018waiting" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[101] </div><div class="csl-right-inline">J. Harb, P.-L. Bacon, M. Klissarov, and D.
+Precup, <span>“When waiting is not an option: Learning options with a
+deliberation cost,”</span> in <em>Proceedings of the 32nd AAAI
+conference on artificial intelligence</em>, 2018.</div>
+</div>
+<div id="ref-hasselt2010double" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[102] </div><div class="csl-right-inline">H. van Hasselt, <span>“Double
+q-learning,”</span> in <em>Advances in neural information processing
+systems 23</em>, 2010.</div>
+</div>
+<div id="ref-hasselt2016deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[103] </div><div class="csl-right-inline">H. van Hasselt, A. Guez, and D. Silver,
+<span>“Deep reinforcement learning with double
+<span>Q</span>-learning,”</span> in <em>Proceedings of the thirtieth
+AAAI conference on artificial intelligence</em>, 2016.</div>
+</div>
+<div id="ref-hau2023dynamic" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[104] </div><div class="csl-right-inline">J. L. Hau, E. Delage, M. Ghavamzadeh, and M.
+Petrik, <span>“On dynamic programming decompositions of static risk
+measures in <span>M</span>arkov decision processes,”</span> in
+<em>Advances in neural information processing systems 36</em>,
+2023.</div>
+</div>
+<div id="ref-hausknecht2015deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[105] </div><div class="csl-right-inline">M. Hausknecht and P. Stone, <span>“Deep
+recurrent <span>Q</span>-learning for partially observable
+<span>MDPs</span>,”</span> in <em>AAAI fall symposium on sequential
+decision making for intelligent agents</em>, 2015. Available: <a href="https://arxiv.org/abs/1507.06527">https://arxiv.org/abs/1507.06527</a></div>
+</div>
+<div id="ref-hauskrecht2000value" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[106] </div><div class="csl-right-inline">M. Hauskrecht, <span>“Value-function
+approximations for partially observable <span>Markov</span> decision
+processes,”</span> <em>Journal of Artificial Intelligence Research</em>,
+vol. 13, pp. 33–94, 2000, Available: <a href="https://arxiv.org/abs/1106.0234">https://arxiv.org/abs/1106.0234</a></div>
+</div>
+<div id="ref-heinrich2016deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[107] </div><div class="csl-right-inline">J. Heinrich and D. Silver, <span>“Deep
+reinforcement learning from self-play in imperfect-information
+games.”</span> 2016. Available: <a href="https://arxiv.org/abs/1603.01121">https://arxiv.org/abs/1603.01121</a></div>
+</div>
+<div id="ref-henderson2018matters" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[108] </div><div class="csl-right-inline">P. Henderson, R. Islam, P. Bachman, J. Pineau,
+D. Precup, and D. Meger, <span>“Deep reinforcement learning that
+matters,”</span> in <em>Proceedings of the AAAI conference on artificial
+intelligence</em>, 2018. Available: <a href="https://arxiv.org/abs/1709.06560">https://arxiv.org/abs/1709.06560</a></div>
+</div>
+<div id="ref-hessel2018rainbow" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[109] </div><div class="csl-right-inline">M. Hessel <em>et al.</em>, <span>“Rainbow:
+Combining improvements in deep reinforcement learning,”</span> in
+<em>Proceedings of the thirty-second AAAI conference on artificial
+intelligence</em>, 2018.</div>
+</div>
+<div id="ref-hiraoka2022dropout" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[110] </div><div class="csl-right-inline">T. Hiraoka, T. Imagawa, T. Hashimoto, T.
+Onishi, and Y. Tsuruoka, <span>“Dropout <span>Q</span>-functions for
+doubly efficient reinforcement learning,”</span> in <em>International
+conference on learning representations</em>, 2022. Available: <a href="https://arxiv.org/abs/2110.02034">https://arxiv.org/abs/2110.02034</a></div>
+</div>
+<div id="ref-ho2016generative" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[111] </div><div class="csl-right-inline">J. Ho and S. Ermon, <span>“Generative
+adversarial imitation learning,”</span> in <em>Advances in neural
+information processing systems</em>, 2016. Available: <a href="https://arxiv.org/abs/1606.03476">https://arxiv.org/abs/1606.03476</a></div>
+</div>
+<div id="ref-hu2021lora" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[112] </div><div class="csl-right-inline">E. J. Hu <em>et al.</em>,
+<span>“<span>LoRA</span>: Low-rank adaptation of large language
+models,”</span> in <em>International conference on learning
+representations</em>, 2022. Available: <a href="https://arxiv.org/abs/2106.09685">https://arxiv.org/abs/2106.09685</a></div>
+</div>
+<div id="ref-hu2020otherplay" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[113] </div><div class="csl-right-inline">H. Hu, A. Lerer, A. Peysakhovich, and J.
+Foerster, <span>“<span>"Other-Play"</span> for zero-shot
+coordination.”</span> 2020. Available: <a href="https://arxiv.org/abs/2003.02979">https://arxiv.org/abs/2003.02979</a></div>
+</div>
+<div id="ref-openr1" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[114] </div><div class="csl-right-inline">Hugging Face, <span>“Open <span>R1</span>: A
+fully open reproduction of <span>DeepSeek-R1</span>.”</span> 2025.
+Available: <a href="https://github.com/huggingface/open-r1">https://github.com/huggingface/open-r1</a></div>
+</div>
+<div id="ref-igl2018deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[115] </div><div class="csl-right-inline">M. Igl, L. Zintgraf, T. A. Le, F. Wood, and S.
+Whiteson, <span>“Deep variational reinforcement learning for
+<span>POMDPs</span>,”</span> in <em>International conference on machine
+learning</em>, 2018. Available: <a href="https://arxiv.org/abs/1806.02426">https://arxiv.org/abs/1806.02426</a></div>
+</div>
+<div id="ref-jaakkola1994reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[116] </div><div class="csl-right-inline">T. Jaakkola, S. P. Singh, and M. I. Jordan,
+<span>“Reinforcement learning algorithm for partially observable
+<span>Markov</span> decision problems,”</span> in <em>Advances in neural
+information processing systems</em>, 1994, pp. 345–352. Available: <a href="https://proceedings.neurips.cc/paper_files/paper/1994/file/1c1d4df596d01da60385f0bb17a4a9e0-Paper.pdf">https://proceedings.neurips.cc/paper_files/paper/1994/file/1c1d4df596d01da60385f0bb17a4a9e0-Paper.pdf</a></div>
+</div>
+<div id="ref-jaksch2010near" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[117] </div><div class="csl-right-inline">T. Jaksch, R. Ortner, and P. Auer,
+<span>“Near-optimal regret bounds for reinforcement learning,”</span>
+<em>Journal of Machine Learning Research</em>, vol. 11, pp. 1563–1600,
+2010.</div>
+</div>
+<div id="ref-janner2019trust" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[118] </div><div class="csl-right-inline">M. Janner, J. Fu, M. Zhang, and S. Levine,
+<span>“When to trust your model: Model-based policy
+optimization,”</span> in <em>Advances in neural information processing
+systems 32</em>, 2019.</div>
+</div>
+<div id="ref-ji2023safety" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[119] </div><div class="csl-right-inline">J. Ji <em>et al.</em>,
+<span>“Safety-<span>G</span>ymnasium: A unified safe reinforcement
+learning benchmark,”</span> in <em>Advances in neural information
+processing systems 36, datasets and benchmarks track</em>, 2023.</div>
+</div>
+<div id="ref-jiang2021prioritized" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[120] </div><div class="csl-right-inline">M. Jiang, E. Grefenstette, and T. Rocktäschel,
+<span>“Prioritized level replay,”</span> in <em>International conference
+on machine learning</em>, 2021. Available: <a href="https://arxiv.org/abs/2010.03934">https://arxiv.org/abs/2010.03934</a></div>
+</div>
+<div id="ref-jiang2017contextual" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[121] </div><div class="csl-right-inline">N. Jiang, A. Krishnamurthy, A. Agarwal, J.
+Langford, and R. E. Schapire, <span>“Contextual decision processes with
+low <span>Bellman</span> rank are <span>PAC</span>-learnable,”</span> in
+<em>Proceedings of the 34th international conference on machine
+learning</em>, 2017.</div>
+</div>
+<div id="ref-jiang2016doubly" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[122] </div><div class="csl-right-inline">N. Jiang and L. Li, <span>“Doubly robust
+off-policy value evaluation for reinforcement learning,”</span> in
+<em>International conference on machine learning</em>, 2016. Available:
+<a href="https://arxiv.org/abs/1511.03722">https://arxiv.org/abs/1511.03722</a></div>
+</div>
+<div id="ref-jin2025search" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[123] </div><div class="csl-right-inline">B. Jin <em>et al.</em>,
+<span>“<span>Search-R1</span>: Training <span>LLMs</span> to reason and
+leverage search engines with reinforcement learning,”</span> in
+<em>Conference on language modeling</em>, 2025.</div>
+</div>
+<div id="ref-jin2018qlearning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[124] </div><div class="csl-right-inline">C. Jin, Z. Allen-Zhu, S. Bubeck, and M. I.
+Jordan, <span>“Is <span>Q</span>-learning provably efficient?”</span> in
+<em>Advances in neural information processing systems 31</em>,
+2018.</div>
+</div>
+<div id="ref-jin2020provably" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[125] </div><div class="csl-right-inline">C. Jin, Z. Yang, Z. Wang, and M. I. Jordan,
+<span>“Provably efficient reinforcement learning with linear function
+approximation,”</span> in <em>Proceedings of the 33rd conference on
+learning theory</em>, 2020.</div>
+</div>
+<div id="ref-just2014mutants" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[126] </div><div class="csl-right-inline">R. Just, D. Jalali, L. Inozemtseva, M. D.
+Ernst, R. Holmes, and G. Fraser, <span>“Are mutants a valid substitute
+for real faults in software testing?”</span> in <em>Proceedings of the
+22nd ACM SIGSOFT international symposium on foundations of software
+engineering</em>, 2014, pp. 654–665.</div>
+</div>
+<div id="ref-keshav2007how" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[127] </div><div class="csl-right-inline">S. Keshav, <span>“How to read a paper,”</span>
+<em>ACM SIGCOMM Computer Communication Review</em>, vol. 37, no. 3, pp.
+83–84, 2007.</div>
+</div>
+<div id="ref-kingma2015adam" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[128] </div><div class="csl-right-inline">D. P. Kingma and J. Ba, <span>“Adam: A method
+for stochastic optimization,”</span> in <em>International conference on
+learning representations</em>, 2015.</div>
+</div>
+<div id="ref-kingma2014auto" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[129] </div><div class="csl-right-inline">D. P. Kingma and M. Welling,
+<span>“Auto-encoding variational <span>Bayes</span>,”</span> in
+<em>International conference on learning representations</em>,
+2014.</div>
+</div>
+<div id="ref-kirk2023survey" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[130] </div><div class="csl-right-inline">R. Kirk, A. Zhang, E. Grefenstette, and T.
+Rocktäschel, <span>“A survey of zero-shot generalisation in deep
+reinforcement learning,”</span> <em>Journal of Artificial Intelligence
+Research</em>, vol. 76, pp. 201–264, 2023, Available: <a href="https://arxiv.org/abs/2111.09794">https://arxiv.org/abs/2111.09794</a></div>
+</div>
+<div id="ref-klissarov2025discovering" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[131] </div><div class="csl-right-inline">M. Klissarov, A. Bagaria, Z. Luo, G. Konidaris,
+D. Precup, and M. C. Machado, <span>“Discovering temporal structure: An
+overview of hierarchical reinforcement learning.”</span> 2025.
+Available: <a href="https://arxiv.org/abs/2506.14045">https://arxiv.org/abs/2506.14045</a></div>
+</div>
+<div id="ref-kostrikov2022offline" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[132] </div><div class="csl-right-inline">I. Kostrikov, A. Nair, and S. Levine,
+<span>“Offline reinforcement learning with implicit
+<span>Q</span>-learning,”</span> in <em>International conference on
+learning representations</em>, 2022.</div>
+</div>
+<div id="ref-kostrikov2020image" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[133] </div><div class="csl-right-inline">I. Kostrikov, D. Yarats, and R. Fergus,
+<span>“Image augmentation is all you need: Regularizing deep
+reinforcement learning from pixels,”</span> in <em>International
+conference on learning representations</em>, 2021. Available: <a href="https://arxiv.org/abs/2004.13649">https://arxiv.org/abs/2004.13649</a></div>
+</div>
+<div id="ref-kumar2020conservative" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[134] </div><div class="csl-right-inline">A. Kumar, A. Zhou, G. Tucker, and S. Levine,
+<span>“Conservative <span>Q</span>-learning for offline reinforcement
+learning,”</span> in <em>Advances in neural information processing
+systems 33</em>, 2020.</div>
+</div>
+<div id="ref-kuznetsov2020controlling" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[135] </div><div class="csl-right-inline">A. Kuznetsov, P. Shvechikov, A. Grishin, and D.
+Vetrov, <span>“Controlling overestimation bias with truncated mixture of
+continuous distributional quantile critics,”</span> in <em>Proceedings
+of the 37th international conference on machine learning</em>, 2020.
+Available: <a href="https://arxiv.org/abs/2005.04269">https://arxiv.org/abs/2005.04269</a></div>
+</div>
+<div id="ref-lambert2024tulu" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[136] </div><div class="csl-right-inline"><span class="nocase">N. Lambert <em>et
+al.</em></span>, <span>“<span>Tülu</span> 3: Pushing frontiers in open
+language model post-training.”</span> 2024. Available: <a href="https://arxiv.org/abs/2411.15124">https://arxiv.org/abs/2411.15124</a></div>
+</div>
+<div id="ref-lanctot2017unified" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[137] </div><div class="csl-right-inline">M. Lanctot <em>et al.</em>, <span>“A unified
+game-theoretic approach to multiagent reinforcement learning,”</span> in
+<em>Advances in neural information processing systems 30</em>,
+2017.</div>
+</div>
+<div id="ref-lanham2023measuring" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[138] </div><div class="csl-right-inline"><span class="nocase">T. Lanham <em>et
+al.</em></span>, <span>“Measuring faithfulness in chain-of-thought
+reasoning.”</span> 2023. Available: <a href="https://arxiv.org/abs/2307.13702">https://arxiv.org/abs/2307.13702</a></div>
+</div>
+<div id="ref-laskey2017dart" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[139] </div><div class="csl-right-inline">M. Laskey, J. Lee, R. Fox, A. Dragan, and K.
+Goldberg, <span>“<span>DART</span>: Noise injection for robust imitation
+learning,”</span> in <em>Proceedings of the 1st conference on robot
+learning (CoRL)</em>, in Proceedings of machine learning research, vol.
+78. 2017, pp. 143–156. Available: <a href="https://arxiv.org/abs/1703.09327">https://arxiv.org/abs/1703.09327</a></div>
+</div>
+<div id="ref-laskin2020reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[140] </div><div class="csl-right-inline">M. Laskin, K. Lee, A. Stooke, L. Pinto, P.
+Abbeel, and A. Srinivas, <span>“Reinforcement learning with augmented
+data,”</span> in <em>Advances in neural information processing
+systems</em>, 2020. Available: <a href="https://arxiv.org/abs/2004.14990">https://arxiv.org/abs/2004.14990</a></div>
+</div>
+<div id="ref-le2019batch" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[141] </div><div class="csl-right-inline">H. M. Le, C. Voloshin, and Y. Yue, <span>“Batch
+policy learning under constraints,”</span> in <em>International
+conference on machine learning</em>, 2019. Available: <a href="https://arxiv.org/abs/1903.08738">https://arxiv.org/abs/1903.08738</a></div>
+</div>
+<div id="ref-lee2025hyperspherical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[142] </div><div class="csl-right-inline">H. Lee, Y. Lee, T. Seno, D. Kim, P. Stone, and
+J. Choo, <span>“Hyperspherical normalization for scalable deep
+reinforcement learning,”</span> in <em>Proceedings of the 42nd
+international conference on machine learning</em>, 2025. Available: <a href="https://arxiv.org/abs/2502.15280">https://arxiv.org/abs/2502.15280</a></div>
+</div>
+<div id="ref-levine2020offline" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[143] </div><div class="csl-right-inline">S. Levine, A. Kumar, G. Tucker, and J. Fu,
+<span>“Offline reinforcement learning: Tutorial, review, and
+perspectives on open problems.”</span> 2020. Available: <a href="https://arxiv.org/abs/2005.01643">https://arxiv.org/abs/2005.01643</a></div>
+</div>
+<div id="ref-lightman2023verify" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[144] </div><div class="csl-right-inline">H. Lightman <em>et al.</em>, <span>“Let’s
+verify step by step.”</span> 2023. Available: <a href="https://arxiv.org/abs/2305.20050">https://arxiv.org/abs/2305.20050</a></div>
+</div>
+<div id="ref-lillicrap2016continuous" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[145] </div><div class="csl-right-inline">T. P. Lillicrap <em>et al.</em>,
+<span>“Continuous control with deep reinforcement learning,”</span> in
+<em>International conference on learning representations</em>, 2016.
+Available: <a href="https://arxiv.org/abs/1509.02971">https://arxiv.org/abs/1509.02971</a></div>
+</div>
+<div id="ref-liu2025understanding" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[146] </div><div class="csl-right-inline">Z. Liu <em>et al.</em>, <span>“Understanding
+<span>R1-Zero</span>-like training: A critical perspective,”</span> in
+<em>Conference on language modeling</em>, 2025. Available: <a href="https://arxiv.org/abs/2503.20783">https://arxiv.org/abs/2503.20783</a></div>
+</div>
+<div id="ref-lowe2017multiagent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[147] </div><div class="csl-right-inline">R. Lowe, Y. Wu, A. Tamar, J. Harb, P. Abbeel,
+and I. Mordatch, <span>“Multi-agent actor-critic for mixed
+cooperative-competitive environments,”</span> in <em>Advances in neural
+information processing systems 30</em>, 2017.</div>
+</div>
+<div id="ref-lowrey2019plan" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[148] </div><div class="csl-right-inline">K. Lowrey, A. Rajeswaran, S. Kakade, E.
+Todorov, and I. Mordatch, <span>“Plan online, learn offline: Efficient
+learning and exploration via model-based control,”</span> in
+<em>International conference on learning representations</em>,
+2019.</div>
+</div>
+<div id="ref-lyle2019comparative" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[149] </div><div class="csl-right-inline">C. Lyle, P. S. Castro, and M. G. Bellemare,
+<span>“A comparative analysis of expected and distributional
+reinforcement learning,”</span> in <em>Proceedings of the thirty-third
+AAAI conference on artificial intelligence</em>, 2019.</div>
+</div>
+<div id="ref-lyu2021contrasting" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[150] </div><div class="csl-right-inline">X. Lyu, Y. Xiao, B. Daley, and C. Amato,
+<span>“Contrasting centralized and decentralized critics in multi-agent
+reinforcement learning,”</span> in <em>Proceedings of the 20th
+international conference on autonomous agents and multiagent
+systems</em>, 2021.</div>
+</div>
+<div id="ref-machado2017laplacian" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[151] </div><div class="csl-right-inline">M. C. Machado, M. G. Bellemare, and M. Bowling,
+<span>“A <span>L</span>aplacian framework for option discovery in
+reinforcement learning,”</span> in <em>Proceedings of the 34th
+international conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-mertikopoulos2017cycles" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[152] </div><div class="csl-right-inline">P. Mertikopoulos, C. Papadimitriou, and G.
+Piliouras, <span>“Cycles in adversarial regularized learning.”</span>
+2017. Available: <a href="https://arxiv.org/abs/1709.02738">https://arxiv.org/abs/1709.02738</a></div>
+</div>
+<div id="ref-mnih2016asynchronous" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[153] </div><div class="csl-right-inline">V. Mnih <em>et al.</em>, <span>“Asynchronous
+methods for deep reinforcement learning,”</span> in <em>Proceedings of
+the 33rd international conference on machine learning</em>, 2016.</div>
+</div>
+<div id="ref-mnih2013playing" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[154] </div><div class="csl-right-inline">V. Mnih <em>et al.</em>, <span>“Playing atari
+with deep reinforcement learning.”</span> 2013. Available: <a href="https://arxiv.org/abs/1312.5602">https://arxiv.org/abs/1312.5602</a></div>
+</div>
+<div id="ref-mnih2015human" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[155] </div><div class="csl-right-inline">V. Mnih <em>et al.</em>, <span>“Human-level
+control through deep reinforcement learning,”</span> <em>Nature</em>,
+vol. 518, pp. 529–533, 2015.</div>
+</div>
+<div id="ref-morad2023popgym" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[156] </div><div class="csl-right-inline">S. Morad, R. Kortvelesy, M. Bettini, S.
+Liwicki, and A. Prorok, <span>“<span>POPGym</span>: Benchmarking
+partially observable reinforcement learning,”</span> in
+<em>International conference on learning representations</em>, 2023.
+Available: <a href="https://arxiv.org/abs/2303.01859">https://arxiv.org/abs/2303.01859</a></div>
+</div>
+<div id="ref-murphy2025reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[157] </div><div class="csl-right-inline">K. P. Murphy, <span>“Reinforcement learning: An
+overview.”</span> 2025. Available: <a href="https://arxiv.org/abs/2412.05265">https://arxiv.org/abs/2412.05265</a></div>
+</div>
+<div id="ref-nachum2018data" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[158] </div><div class="csl-right-inline">O. Nachum, S. Gu, H. Lee, and S. Levine,
+<span>“Data-efficient hierarchical reinforcement learning,”</span> in
+<em>Advances in neural information processing systems 31</em>,
+2018.</div>
+</div>
+<div id="ref-nachum2019hierarchy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[159] </div><div class="csl-right-inline">O. Nachum, H. Tang, X. Lu, S. Gu, H. Lee, and
+S. Levine, <span>“Why does hierarchy (sometimes) work so well in
+reinforcement learning?”</span> 2019. Available: <a href="https://arxiv.org/abs/1909.10618">https://arxiv.org/abs/1909.10618</a></div>
+</div>
+<div id="ref-nagarajan2026deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[160] </div><div class="csl-right-inline">P. Nagarajan, M. White, and M. C. Machado,
+<span>“Deep double <span>Q</span>-learning,”</span> in <em>Advances in
+neural information processing systems</em>, 2026.</div>
+</div>
+<div id="ref-nair2020awac" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[161] </div><div class="csl-right-inline">A. Nair, A. Gupta, M. Dalal, and S. Levine,
+<span>“<span>AWAC</span>: Accelerating online reinforcement learning
+with offline datasets.”</span> 2020. Available: <a href="https://arxiv.org/abs/2006.09359">https://arxiv.org/abs/2006.09359</a></div>
+</div>
+<div id="ref-nakamoto2023calql" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[162] </div><div class="csl-right-inline">M. Nakamoto <em>et al.</em>,
+<span>“<span>Cal-QL</span>: Calibrated offline <span>RL</span>
+pre-training for efficient online fine-tuning,”</span> in <em>Advances
+in neural information processing systems</em>, 2023. Available: <a href="https://arxiv.org/abs/2303.05479">https://arxiv.org/abs/2303.05479</a></div>
+</div>
+<div id="ref-ng1999policy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[163] </div><div class="csl-right-inline">A. Y. Ng, D. Harada, and S. Russell,
+<span>“Policy invariance under reward transformations: Theory and
+application to reward shaping,”</span> in <em>Proceedings of the
+sixteenth international conference on machine learning (ICML)</em>,
+1999, pp. 278–287.</div>
+</div>
+<div id="ref-ni2022recurrent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[164] </div><div class="csl-right-inline">T. Ni, B. Eysenbach, and R. Salakhutdinov,
+<span>“Recurrent model-free <span>RL</span> can be a strong baseline for
+many <span>POMDPs</span>,”</span> in <em>International conference on
+machine learning</em>, 2022. Available: <a href="https://arxiv.org/abs/2110.05038">https://arxiv.org/abs/2110.05038</a></div>
+</div>
+<div id="ref-ni2023transformers" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[165] </div><div class="csl-right-inline">T. Ni, M. Ma, B. Eysenbach, and P.-L. Bacon,
+<span>“When do transformers shine in <span>RL</span>? Decoupling memory
+from credit assignment,”</span> in <em>Advances in neural information
+processing systems</em>, 2023. Available: <a href="https://arxiv.org/abs/2307.03864">https://arxiv.org/abs/2307.03864</a></div>
+</div>
+<div id="ref-nichol2018firstorder" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[166] </div><div class="csl-right-inline">A. Nichol, J. Achiam, and J. Schulman,
+<span>“On first-order meta-learning algorithms,”</span> <em>arXiv
+preprint arXiv:1803.02999</em>, 2018, Available: <a href="https://arxiv.org/abs/1803.02999">https://arxiv.org/abs/1803.02999</a></div>
+</div>
+<div id="ref-nikanjam2022faults" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[167] </div><div class="csl-right-inline">A. Nikanjam, M. M. Morovati, F. Khomh, and H.
+Ben Braiek, <span>“Faults in deep reinforcement learning programs: A
+taxonomy and a detection approach,”</span> <em>Automated Software
+Engineering</em>, vol. 29, 2022.</div>
+</div>
+<div id="ref-nikishin2022primacy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[168] </div><div class="csl-right-inline">E. Nikishin, M. Schwarzer, P. D’Oro, P.-L.
+Bacon, and A. Courville, <span>“The primacy bias in deep reinforcement
+learning,”</span> in <em>Proceedings of the 39th international
+conference on machine learning</em>, 2022.</div>
+</div>
+<div id="ref-nilim2003robustness" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[169] </div><div class="csl-right-inline">A. Nilim and L. El Ghaoui, <span>“Robustness in
+<span>M</span>arkov decision problems with uncertain transition
+matrices,”</span> in <em>Advances in neural information processing
+systems 16</em>, 2003.</div>
+</div>
+<div id="ref-nota2020policy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[170] </div><div class="csl-right-inline">C. Nota and P. S. Thomas, <span>“Is the policy
+gradient a gradient?”</span> in <em>Proceedings of the 19th
+international conference on autonomous agents and multiagent
+systems</em>, 2020.</div>
+</div>
+<div id="ref-obandoceron2021revisiting" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[171] </div><div class="csl-right-inline">J. S. Obando-Ceron and P. S. Castro,
+<span>“Revisiting rainbow: Promoting more insightful and inclusive deep
+reinforcement learning research,”</span> in <em>Proceedings of the 38th
+international conference on machine learning</em>, 2021.</div>
+</div>
+<div id="ref-openai2019solving" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[172] </div><div class="csl-right-inline"><span class="nocase">OpenAI <em>et
+al.</em></span>, <span>“Solving <span class="nocase">Rubik’s</span> cube
+with a robot hand,”</span> <em>arXiv preprint arXiv:1910.07113</em>,
+2019, Available: <a href="https://arxiv.org/abs/1910.07113">https://arxiv.org/abs/1910.07113</a></div>
+</div>
+<div id="ref-osband2016deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[173] </div><div class="csl-right-inline">I. Osband, C. Blundell, A. Pritzel, and B. Van
+Roy, <span>“Deep exploration via bootstrapped <span>DQN</span>,”</span>
+in <em>Advances in neural information processing systems</em>, 2016.
+Available: <a href="https://arxiv.org/abs/1602.04621">https://arxiv.org/abs/1602.04621</a></div>
+</div>
+<div id="ref-osband2017posterior" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[174] </div><div class="csl-right-inline">I. Osband and B. Van Roy, <span>“Why is
+posterior sampling better than optimism for reinforcement
+learning?”</span> in <em>Proceedings of the 34th international
+conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-ostrovski2017count" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[175] </div><div class="csl-right-inline">G. Ostrovski, M. G. Bellemare, A. van den Oord,
+and R. Munos, <span>“Count-based exploration with neural density
+models,”</span> in <em>International conference on machine
+learning</em>, 2017. Available: <a href="https://arxiv.org/abs/1703.01310">https://arxiv.org/abs/1703.01310</a></div>
+</div>
+<div id="ref-ouyang2022training" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[176] </div><div class="csl-right-inline">L. Ouyang <em>et al.</em>, <span>“Training
+language models to follow instructions with human feedback,”</span> in
+<em>Advances in neural information processing systems 35</em>,
+2022.</div>
+</div>
+<div id="ref-pal2024smaug" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[177] </div><div class="csl-right-inline">A. Pal, D. Karkhanis, S. Dooley, M. Roberts, S.
+Naidu, and C. White, <span>“Smaug: Fixing failure modes of preference
+optimisation with <span>DPO-Positive</span>.”</span> 2024. Available: <a href="https://arxiv.org/abs/2402.13228">https://arxiv.org/abs/2402.13228</a></div>
+</div>
+<div id="ref-pardo2018time" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[178] </div><div class="csl-right-inline">F. Pardo, A. Tavakoli, V. Levdik, and P.
+Kormushev, <span>“Time limits in reinforcement learning,”</span> in
+<em>Proceedings of the 35th international conference on machine
+learning</em>, 2018.</div>
+</div>
+<div id="ref-parisotto2020stabilizing" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[179] </div><div class="csl-right-inline">E. Parisotto <em>et al.</em>,
+<span>“Stabilizing transformers for reinforcement learning,”</span> in
+<em>International conference on machine learning</em>, 2020. Available:
+<a href="https://arxiv.org/abs/1910.06764">https://arxiv.org/abs/1910.06764</a></div>
+</div>
+<div id="ref-park2025ogbench" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[180] </div><div class="csl-right-inline">S. Park, K. Frans, B. Eysenbach, and S. Levine,
+<span>“<span>OGBench</span>: Benchmarking offline goal-conditioned
+<span>RL</span>,”</span> in <em>International conference on learning
+representations</em>, 2025. Available: <a href="https://arxiv.org/abs/2410.20092">https://arxiv.org/abs/2410.20092</a></div>
+</div>
+<div id="ref-park2023hiql" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[181] </div><div class="csl-right-inline">S. Park, D. Ghosh, B. Eysenbach, and S. Levine,
+<span>“<span>HIQL</span>: Offline goal-conditioned <span>RL</span> with
+latent states as actions,”</span> in <em>Advances in neural information
+processing systems</em>, 2023. Available: <a href="https://arxiv.org/abs/2307.11949">https://arxiv.org/abs/2307.11949</a></div>
+</div>
+<div id="ref-park2024metra" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[182] </div><div class="csl-right-inline">S. Park, O. Rybkin, and S. Levine,
+<span>“<span>METRA</span>: Scalable unsupervised <span>RL</span> with
+metric-aware abstraction,”</span> in <em>International conference on
+learning representations</em>, 2024.</div>
+</div>
+<div id="ref-parr1997reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[183] </div><div class="csl-right-inline">R. Parr and S. Russell, <span>“Reinforcement
+learning with hierarchies of machines,”</span> in <em>Advances in neural
+information processing systems 10</em>, 1997.</div>
+</div>
+<div id="ref-pascanu2013difficulty" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[184] </div><div class="csl-right-inline">R. Pascanu, T. Mikolov, and Y. Bengio,
+<span>“On the difficulty of training recurrent neural networks,”</span>
+in <em>International conference on machine learning</em>, 2013.
+Available: <a href="https://arxiv.org/abs/1211.5063">https://arxiv.org/abs/1211.5063</a></div>
+</div>
+<div id="ref-paster2022you" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[185] </div><div class="csl-right-inline">K. Paster, S. A. McIlraith, and J. Ba,
+<span>“You can’t count on luck: Why decision transformers and
+<span>RvS</span> fail in stochastic environments,”</span> in
+<em>Advances in neural information processing systems 35</em>,
+2022.</div>
+</div>
+<div id="ref-paternain2019constrained" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[186] </div><div class="csl-right-inline">S. Paternain, L. F. O. Chamon, M.
+Calvo-Fullana, and A. Ribeiro, <span>“Constrained reinforcement learning
+has zero duality gap,”</span> in <em>Advances in neural information
+processing systems 32</em>, 2019.</div>
+</div>
+<div id="ref-pathak2017curiosity" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[187] </div><div class="csl-right-inline">D. Pathak, P. Agrawal, A. A. Efros, and T.
+Darrell, <span>“Curiosity-driven exploration by self-supervised
+prediction,”</span> in <em>International conference on machine
+learning</em>, 2017. Available: <a href="https://arxiv.org/abs/1705.05363">https://arxiv.org/abs/1705.05363</a></div>
+</div>
+<div id="ref-patterson2024empirical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[188] </div><div class="csl-right-inline">A. Patterson, S. Neumann, M. White, and A.
+White, <span>“Empirical design in reinforcement learning,”</span>
+<em>Journal of Machine Learning Research</em>, vol. 25, pp. 1–63, 2024,
+Available: <a href="https://jmlr.org/papers/v25/23-0183.html">https://jmlr.org/papers/v25/23-0183.html</a></div>
+</div>
+<div id="ref-peng2018sim" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[189] </div><div class="csl-right-inline">X. B. Peng, M. Andrychowicz, W. Zaremba, and P.
+Abbeel, <span>“Sim-to-real transfer of robotic control with dynamics
+randomization,”</span> in <em>IEEE international conference on robotics
+and automation</em>, 2018. Available: <a href="https://arxiv.org/abs/1710.06537">https://arxiv.org/abs/1710.06537</a></div>
+</div>
+<div id="ref-pinto2017robust" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[190] </div><div class="csl-right-inline">L. Pinto, J. Davidson, R. Sukthankar, and A.
+Gupta, <span>“Robust adversarial reinforcement learning,”</span> in
+<em>International conference on machine learning</em>, 2017. Available:
+<a href="https://arxiv.org/abs/1703.02702">https://arxiv.org/abs/1703.02702</a></div>
+</div>
+<div id="ref-precup1997multi" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[191] </div><div class="csl-right-inline">D. Precup and R. S. Sutton, <span>“Multi-time
+models for temporally abstract planning,”</span> in <em>Advances in
+neural information processing systems 10</em>, 1997.</div>
+</div>
+<div id="ref-qwen2025technical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[192] </div><div class="csl-right-inline">Qwen Team, <span>“<span>Qwen2.5</span>
+technical report.”</span> 2025. Available: <a href="https://arxiv.org/abs/2412.15115">https://arxiv.org/abs/2412.15115</a></div>
+</div>
+<div id="ref-rafailov2023direct" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[193] </div><div class="csl-right-inline">R. Rafailov, A. Sharma, E. Mitchell, S. Ermon,
+C. D. Manning, and C. Finn, <span>“Direct preference optimization: Your
+language model is secretly a reward model,”</span> in <em>Advances in
+neural information processing systems 36</em>, 2023.</div>
+</div>
+<div id="ref-raghu2019rapid" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[194] </div><div class="csl-right-inline">A. Raghu, M. Raghu, S. Bengio, and O. Vinyals,
+<span>“Rapid learning or feature reuse? <span>Towards</span>
+understanding the effectiveness of <span>MAML</span>,”</span> in
+<em>International conference on learning representations</em>, 2020.
+Available: <a href="https://arxiv.org/abs/1909.09157">https://arxiv.org/abs/1909.09157</a></div>
+</div>
+<div id="ref-rakelly2019efficient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[195] </div><div class="csl-right-inline">K. Rakelly, A. Zhou, D. Quillen, C. Finn, and
+S. Levine, <span>“Efficient off-policy meta-reinforcement learning via
+probabilistic context variables,”</span> in <em>International conference
+on machine learning</em>, 2019. Available: <a href="https://arxiv.org/abs/1903.08254">https://arxiv.org/abs/1903.08254</a></div>
+</div>
+<div id="ref-rashid2020weighted" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[196] </div><div class="csl-right-inline">T. Rashid, G. Farquhar, B. Peng, and S.
+Whiteson, <span>“Weighted <span>QMIX</span>: Expanding monotonic value
+function factorisation for deep multi-agent reinforcement
+learning,”</span> in <em>Advances in neural information processing
+systems 33</em>, 2020.</div>
+</div>
+<div id="ref-rashid2018qmix" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[197] </div><div class="csl-right-inline">T. Rashid, M. Samvelyan, C. Schroeder de Witt,
+G. Farquhar, J. Foerster, and S. Whiteson, <span>“<span>QMIX</span>:
+Monotonic value function factorisation for deep multi-agent
+reinforcement learning,”</span> in <em>Proceedings of the 35th
+international conference on machine learning</em>, 2018.</div>
+</div>
+<div id="ref-razin2025unintentional" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[198] </div><div class="csl-right-inline">N. Razin, S. Malladi, A. Bhaskar, D. Chen, S.
+Arora, and B. Hanin, <span>“Unintentional unalignment: Likelihood
+displacement in direct preference optimization,”</span> in
+<em>International conference on learning representations</em>,
+2025.</div>
+</div>
+<div id="ref-ross2010efficient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[199] </div><div class="csl-right-inline">S. Ross and J. A. Bagnell, <span>“Efficient
+reductions for imitation learning,”</span> in <em>Proceedings of the
+thirteenth international conference on artificial intelligence and
+statistics (AISTATS)</em>, in Proceedings of machine learning research,
+vol. 9. 2010, pp. 661–668. Available: <a href="https://proceedings.mlr.press/v9/ross10a.html">https://proceedings.mlr.press/v9/ross10a.html</a></div>
+</div>
+<div id="ref-ross2011reduction" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[200] </div><div class="csl-right-inline">S. Ross, G. J. Gordon, and J. A. Bagnell,
+<span>“A reduction of imitation learning and structured prediction to
+no-regret online learning,”</span> in <em>Proceedings of the fourteenth
+international conference on artificial intelligence and statistics
+(AISTATS)</em>, in Proceedings of machine learning research, vol. 15.
+2011, pp. 627–635. Available: <a href="https://arxiv.org/abs/1011.0686">https://arxiv.org/abs/1011.0686</a></div>
+</div>
+<div id="ref-schaul2015universal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[201] </div><div class="csl-right-inline">T. Schaul, D. Horgan, K. Gregor, and D. Silver,
+<span>“Universal value function approximators,”</span> in
+<em>International conference on machine learning</em>, 2015. Available:
+<a href="https://proceedings.mlr.press/v37/schaul15.html">https://proceedings.mlr.press/v37/schaul15.html</a></div>
+</div>
+<div id="ref-schaul2016prioritized" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[202] </div><div class="csl-right-inline">T. Schaul, J. Quan, I. Antonoglou, and D.
+Silver, <span>“Prioritized experience replay,”</span> in
+<em>International conference on learning representations</em>,
+2016.</div>
+</div>
+<div id="ref-schmidhuber2009driven" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[203] </div><div class="csl-right-inline">J. Schmidhuber, <span>“Driven by compression
+progress: A simple principle explains essential aspects of subjective
+beauty, novelty, surprise, interestingness, attention, curiosity,
+creativity, art, science, music, jokes,”</span> <em>arXiv preprint
+arXiv:0812.4360</em>, 2009, Available: <a href="https://arxiv.org/abs/0812.4360">https://arxiv.org/abs/0812.4360</a></div>
+</div>
+<div id="ref-schramm2022usher" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[204] </div><div class="csl-right-inline">L. Schramm, Y. Deng, E. Granados, and A.
+Boularias, <span>“<span>USHER</span>: Unbiased sampling for hindsight
+experience replay,”</span> <em>arXiv preprint arXiv:2207.01115</em>,
+2022, Available: <a href="https://arxiv.org/abs/2207.01115">https://arxiv.org/abs/2207.01115</a></div>
+</div>
+<div id="ref-schrittwieser2020mastering" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[205] </div><div class="csl-right-inline">J. Schrittwieser <em>et al.</em>,
+<span>“Mastering <span>Atari</span>, <span>Go</span>, chess and shogi by
+planning with a learned model,”</span> <em>arXiv preprint
+arXiv:1911.08265</em>, 2020.</div>
+</div>
+<div id="ref-witt2020independent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[206] </div><div class="csl-right-inline">C. Schroeder de Witt <em>et al.</em>, <span>“Is
+independent learning all you need in the <span>StarCraft</span>
+multi-agent challenge?”</span> 2020. Available: <a href="https://arxiv.org/abs/2011.09533">https://arxiv.org/abs/2011.09533</a></div>
+</div>
+<div id="ref-schulman2015trust" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[207] </div><div class="csl-right-inline">J. Schulman, S. Levine, P. Moritz, M. I.
+Jordan, and P. Abbeel, <span>“Trust region policy optimization,”</span>
+in <em>Proceedings of the 32nd international conference on machine
+learning</em>, 2015.</div>
+</div>
+<div id="ref-schulman2016high" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[208] </div><div class="csl-right-inline">J. Schulman, P. Moritz, S. Levine, M. I.
+Jordan, and P. Abbeel, <span>“High-dimensional continuous control using
+generalized advantage estimation,”</span> in <em>International
+conference on learning representations</em>, 2016. Available: <a href="https://arxiv.org/abs/1506.02438">https://arxiv.org/abs/1506.02438</a></div>
+</div>
+<div id="ref-schulman2017proximal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[209] </div><div class="csl-right-inline">J. Schulman, F. Wolski, P. Dhariwal, A.
+Radford, and O. Klimov, <span>“Proximal policy optimization
+algorithms.”</span> 2017. Available: <a href="https://arxiv.org/abs/1707.06347">https://arxiv.org/abs/1707.06347</a></div>
+</div>
+<div id="ref-schwarzer2021spr" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[210] </div><div class="csl-right-inline">M. Schwarzer, A. Anand, R. Goel, R. D. Hjelm,
+A. Courville, and P. Bachman, <span>“Data-efficient reinforcement
+learning with self-predictive representations,”</span> in
+<em>International conference on learning representations</em>,
+2021.</div>
+</div>
+<div id="ref-schwarzer2023bbf" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[211] </div><div class="csl-right-inline">M. Schwarzer, J. S. Obando-Ceron, A. Courville,
+M. G. Bellemare, R. Agarwal, and P. S. Castro, <span>“Bigger, better,
+faster: Human-level <span>Atari</span> with human-level
+efficiency,”</span> in <em>Proceedings of the 40th international
+conference on machine learning</em>, 2023.</div>
+</div>
+<div id="ref-sennrich2016neural" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[212] </div><div class="csl-right-inline">R. Sennrich, B. Haddow, and A. Birch,
+<span>“Neural machine translation of rare words with subword
+units,”</span> in <em>Proceedings of the 54th annual meeting of the
+association for computational linguistics</em>, 2016.</div>
+</div>
+<div id="ref-shao2024deepseekmath" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[213] </div><div class="csl-right-inline">Z. Shao <em>et al.</em>,
+<span>“<span>DeepSeekMath</span>: Pushing the limits of mathematical
+reasoning in open language models.”</span> 2024. Available: <a href="https://arxiv.org/abs/2402.03300">https://arxiv.org/abs/2402.03300</a></div>
+</div>
+<div id="ref-alphazero2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[214] </div><div class="csl-right-inline">D. Silver <em>et al.</em>, <span>“Mastering
+chess and shogi by self-play with a general reinforcement learning
+algorithm,”</span> <em>arXiv preprint arXiv:1712.01815</em>, 2017.</div>
+</div>
+<div id="ref-silver2014deterministic" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[215] </div><div class="csl-right-inline">D. Silver, G. Lever, N. Heess, T. Degris, D.
+Wierstra, and M. Riedmiller, <span>“Deterministic policy gradient
+algorithms,”</span> in <em>Proceedings of the 31st international
+conference on machine learning</em>, 2014. Available: <a href="https://proceedings.mlr.press/v32/silver14.html">https://proceedings.mlr.press/v32/silver14.html</a></div>
+</div>
+<div id="ref-simonini2023deep" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[216] </div><div class="csl-right-inline">T. Simonini and O. Sanseviero, <span>“The
+<span>Hugging Face</span> deep reinforcement learning class.”</span> <a href="https://github.com/huggingface/deep-rl-class" class="uri">https://github.com/huggingface/deep-rl-class</a>,
+2023.</div>
+</div>
+<div id="ref-skalse2022defining" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[217] </div><div class="csl-right-inline">J. Skalse, N. H. R. Howe, D. Krasheninnikov,
+and D. Krueger, <span>“Defining and characterizing reward
+hacking,”</span> in <em>Advances in neural information processing
+systems</em>, 2022.</div>
+</div>
+<div id="ref-son2019qtran" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[218] </div><div class="csl-right-inline">K. Son, D. Kim, W. J. Kang, D. Hostallero, and
+Y. Yi, <span>“<span>QTRAN</span>: Learning to factorize with
+transformation for cooperative multi-agent reinforcement
+learning,”</span> in <em>Proceedings of the 36th international
+conference on machine learning</em>, 2019.</div>
+</div>
+<div id="ref-stiennon2020learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[219] </div><div class="csl-right-inline">N. Stiennon <em>et al.</em>, <span>“Learning to
+summarize from human feedback,”</span> in <em>Advances in neural
+information processing systems 33</em>, 2020.</div>
+</div>
+<div id="ref-stooke2020responsive" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[220] </div><div class="csl-right-inline">A. Stooke, J. Achiam, and P. Abbeel,
+<span>“Responsive safety in reinforcement learning by <span>PID</span>
+<span>L</span>agrangian methods,”</span> in <em>Proceedings of the 37th
+international conference on machine learning</em>, 2020.</div>
+</div>
+<div id="ref-strehl2009reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[221] </div><div class="csl-right-inline">A. L. Strehl, L. Li, and M. L. Littman,
+<span>“Reinforcement learning in finite <span>MDPs</span>:
+<span>PAC</span> analysis,”</span> <em>Journal of Machine Learning
+Research</em>, vol. 10, pp. 2413–2444, 2009.</div>
+</div>
+<div id="ref-sunehag2017value" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[222] </div><div class="csl-right-inline">P. Sunehag <em>et al.</em>,
+<span>“Value-decomposition networks for cooperative multi-agent
+learning.”</span> 2017. Available: <a href="https://arxiv.org/abs/1706.05296">https://arxiv.org/abs/1706.05296</a></div>
+</div>
+<div id="ref-sutton1988learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[223] </div><div class="csl-right-inline">R. S. Sutton, <span>“Learning to predict by the
+methods of temporal differences,”</span> <em>Machine Learning</em>, vol.
+3, pp. 9–44, 1988.</div>
+</div>
+<div id="ref-sutton2018reinforcement" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[224] </div><div class="csl-right-inline">R. S. Sutton and A. G. Barto, <em>Reinforcement
+learning: An introduction</em>, 2nd ed. MIT Press, 2018.</div>
+</div>
+<div id="ref-sutton2000policy" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[225] </div><div class="csl-right-inline">R. S. Sutton, D. McAllester, S. Singh, and Y.
+Mansour, <span>“Policy gradient methods for reinforcement learning with
+function approximation,”</span> in <em>Advances in neural information
+processing systems 12</em>, 2000, pp. 1057–1063.</div>
+</div>
+<div id="ref-taiga2020bonus" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[226] </div><div class="csl-right-inline">A. A. Taïga, W. Fedus, M. C. Machado, A.
+Courville, and M. G. Bellemare, <span>“On bonus based exploration
+methods in the arcade learning environment,”</span> in <em>International
+conference on learning representations</em>, 2020. Available: <a href="https://arxiv.org/abs/2109.11052">https://arxiv.org/abs/2109.11052</a></div>
+</div>
+<div id="ref-tamar2015optimizing" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[227] </div><div class="csl-right-inline">A. Tamar, Y. Glassner, and S. Mannor,
+<span>“Optimizing the <span>CVaR</span> via sampling,”</span> in
+<em>Proceedings of the AAAI conference on artificial intelligence</em>,
+2015.</div>
+</div>
+<div id="ref-tang2017exploration" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[228] </div><div class="csl-right-inline">H. Tang <em>et al.</em>,
+<span>“<span>#Exploration</span>: A study of count-based exploration for
+deep reinforcement learning,”</span> in <em>Advances in neural
+information processing systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1611.04717">https://arxiv.org/abs/1611.04717</a></div>
+</div>
+<div id="ref-tarasov2023revisiting" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[229] </div><div class="csl-right-inline">D. Tarasov, V. Kurenkov, A. Nikulin, and S.
+Kolesnikov, <span>“Revisiting the minimalist approach to offline
+reinforcement learning,”</span> in <em>Advances in neural information
+processing systems 36</em>, 2023.</div>
+</div>
+<div id="ref-tarasov2023corl" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[230] </div><div class="csl-right-inline">D. Tarasov, A. Nikulin, D. Akimov, V. Kurenkov,
+and S. Kolesnikov, <span>“<span>CORL</span>: Research-oriented deep
+offline reinforcement learning library,”</span> in <em>Advances in
+neural information processing systems 36</em>, 2023.</div>
+</div>
+<div id="ref-teh2017distral" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[231] </div><div class="csl-right-inline">Y. W. Teh <em>et al.</em>, <span>“Distral:
+Robust multitask reinforcement learning,”</span> in <em>Advances in
+neural information processing systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1707.04175">https://arxiv.org/abs/1707.04175</a></div>
+</div>
+<div id="ref-tessler2019reward" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[232] </div><div class="csl-right-inline">C. Tessler, D. J. Mankowitz, and S. Mannor,
+<span>“Reward constrained policy optimization,”</span> in
+<em>International conference on learning representations</em>,
+2019.</div>
+</div>
+<div id="ref-tobin2017domain" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[233] </div><div class="csl-right-inline">J. Tobin, R. Fong, A. Ray, J. Schneider, W.
+Zaremba, and P. Abbeel, <span>“Domain randomization for transferring
+deep neural networks from simulation to the real world,”</span> in
+<em>IEEE/RSJ international conference on intelligent robots and
+systems</em>, 2017. Available: <a href="https://arxiv.org/abs/1703.06907">https://arxiv.org/abs/1703.06907</a></div>
+</div>
+<div id="ref-towers2024gymnasium" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[234] </div><div class="csl-right-inline">M. Towers <em>et al.</em>, <span>“Gymnasium: A
+standard interface for reinforcement learning environments.”</span>
+2024. Available: <a href="https://arxiv.org/abs/2407.17032">https://arxiv.org/abs/2407.17032</a></div>
+</div>
+<div id="ref-turner2012bradley" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[235] </div><div class="csl-right-inline">H. Turner and D. Firth, <span>“Bradley-terry
+models in <span>R</span>: The <span>BradleyTerry2</span>
+package.”</span> 2012. Available: <a href="https://cran.r-project.org/web/packages/BradleyTerry2/vignettes/BradleyTerry.html">https://cran.r-project.org/web/packages/BradleyTerry2/vignettes/BradleyTerry.html</a></div>
+</div>
+<div id="ref-uesato2022solving" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[236] </div><div class="csl-right-inline">J. Uesato <em>et al.</em>, <span>“Solving math
+word problems with process- and outcome-based feedback.”</span> 2022.
+Available: <a href="https://arxiv.org/abs/2211.14275">https://arxiv.org/abs/2211.14275</a></div>
+</div>
+<div id="ref-vaswani2017attention" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[237] </div><div class="csl-right-inline">A. Vaswani <em>et al.</em>, <span>“Attention is
+all you need,”</span> in <em>Advances in neural information processing
+systems 30</em>, 2017.</div>
+</div>
+<div id="ref-vezhnevets2017feudal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[238] </div><div class="csl-right-inline">A. S. Vezhnevets <em>et al.</em>,
+<span>“<span>FeUdal</span> networks for hierarchical reinforcement
+learning,”</span> in <em>Proceedings of the 34th international
+conference on machine learning</em>, 2017.</div>
+</div>
+<div id="ref-voloshin2021empirical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[239] </div><div class="csl-right-inline">C. Voloshin, H. M. Le, N. Jiang, and Y. Yue,
+<span>“Empirical study of off-policy policy evaluation for reinforcement
+learning,”</span> in <em>NeurIPS datasets and benchmarks track</em>,
+2021. Available: <a href="https://arxiv.org/abs/1911.06854">https://arxiv.org/abs/1911.06854</a></div>
+</div>
+<div id="ref-wang2016learning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[240] </div><div class="csl-right-inline">J. X. Wang <em>et al.</em>, <span>“Learning to
+reinforcement learn,”</span> <em>arXiv preprint arXiv:1611.05763</em>,
+2016, Available: <a href="https://arxiv.org/abs/1611.05763">https://arxiv.org/abs/1611.05763</a></div>
+</div>
+<div id="ref-wang2025thousand" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[241] </div><div class="csl-right-inline">K. Wang, I. Javali, M. Bortkiewicz, T.
+Trzciński, and B. Eysenbach, <span>“1000 layer networks for
+self-supervised <span>RL</span>: Scaling depth can enable new
+goal-reaching capabilities,”</span> <em>arXiv preprint
+arXiv:2503.14858</em>, 2025, Available: <a href="https://arxiv.org/abs/2503.14858">https://arxiv.org/abs/2503.14858</a></div>
+</div>
+<div id="ref-wang2023optimal" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[242] </div><div class="csl-right-inline">T. Wang, A. Torralba, P. Isola, and A. Zhang,
+<span>“Optimal goal-reaching reinforcement learning via quasimetric
+learning,”</span> in <em>International conference on machine
+learning</em>, 2023. Available: <a href="https://arxiv.org/abs/2304.01203">https://arxiv.org/abs/2304.01203</a></div>
+</div>
+<div id="ref-wang2022self" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[243] </div><div class="csl-right-inline">X. Wang <em>et al.</em>,
+<span>“Self-consistency improves chain of thought reasoning in language
+models,”</span> in <em>International conference on learning
+representations</em>, 2023.</div>
+</div>
+<div id="ref-wang2016dueling" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[244] </div><div class="csl-right-inline">Z. Wang, T. Schaul, M. Hessel, H. van Hasselt,
+M. Lanctot, and N. de Freitas, <span>“Dueling network architectures for
+deep reinforcement learning,”</span> in <em>Proceedings of the 33rd
+international conference on machine learning</em>, 2016.</div>
+</div>
+<div id="ref-watkins1992q" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[245] </div><div class="csl-right-inline">C. J. C. H. Watkins and P. Dayan,
+<span>“Q-learning,”</span> <em>Machine Learning</em>, vol. 8, pp.
+279–292, 1992.</div>
+</div>
+<div id="ref-wei2016lenient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[246] </div><div class="csl-right-inline">E. Wei and S. Luke, <span>“Lenient learning in
+independent-learner stochastic cooperative games,”</span> <em>Journal of
+Machine Learning Research</em>, vol. 17, no. 84, pp. 1–42, 2016.</div>
+</div>
+<div id="ref-weisz2021exponential" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[247] </div><div class="csl-right-inline">G. Weisz, P. Amortila, and C. Szepesvári,
+<span>“Exponential lower bounds for planning in <span>MDPs</span> with
+linearly-realizable optimal action-value functions,”</span> in
+<em>Proceedings of the 32nd international conference on algorithmic
+learning theory</em>, 2021.</div>
+</div>
+<div id="ref-vonwerra2020trl" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[248] </div><div class="csl-right-inline">L. von Werra <em>et al.</em>,
+<span>“<span>TRL</span>: Transformers reinforcement learning.”</span>
+2020. Available: <a href="https://github.com/huggingface/trl/blob/5adc89a50f2d81368871aa8bf12d0f15a69cd434/trl/trainer/grpo_trainer.py">https://github.com/huggingface/trl/blob/5adc89a50f2d81368871aa8bf12d0f15a69cd434/trl/trainer/grpo_trainer.py</a></div>
+</div>
+<div id="ref-williams2015model" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[249] </div><div class="csl-right-inline">G. Williams, A. Aldrich, and E. A. Theodorou,
+<span>“Model predictive path integral control using covariance variable
+importance sampling,”</span> <em>arXiv preprint arXiv:1509.01149</em>,
+2015.</div>
+</div>
+<div id="ref-williams1992simple" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[250] </div><div class="csl-right-inline">R. J. Williams, <span>“Simple statistical
+gradient-following algorithms for connectionist reinforcement
+learning,”</span> <em>Machine Learning</em>, vol. 8, pp. 229–256,
+1992.</div>
+</div>
+<div id="ref-wu2025reasoning" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[251] </div><div class="csl-right-inline"><span class="nocase">M. Wu <em>et
+al.</em></span>, <span>“Reasoning or memorization? Unreliable results of
+reinforcement learning due to data contamination.”</span> 2025.
+Available: <a href="https://arxiv.org/abs/2507.10532">https://arxiv.org/abs/2507.10532</a></div>
+</div>
+<div id="ref-xu2024dpo" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[252] </div><div class="csl-right-inline">S. Xu <em>et al.</em>, <span>“Is
+<span>DPO</span> superior to <span>PPO</span> for <span>LLM</span>
+alignment? <span>A</span> comprehensive study,”</span> in
+<em>International conference on machine learning</em>, 2024.</div>
+</div>
+<div id="ref-yang2023rethinking" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[253] </div><div class="csl-right-inline">S. Yang, W.-L. Chiang, L. Zheng, J. E.
+Gonzalez, and I. Stoica, <span>“Rethinking benchmark and contamination
+for language models with rephrased samples.”</span> 2023. Available: <a href="https://arxiv.org/abs/2311.04850">https://arxiv.org/abs/2311.04850</a></div>
+</div>
+<div id="ref-yu2021surprising" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[254] </div><div class="csl-right-inline">C. Yu <em>et al.</em>, <span>“The surprising
+effectiveness of <span>PPO</span> in cooperative multi-agent
+games.”</span> 2021. Available: <a href="https://arxiv.org/abs/2103.01955">https://arxiv.org/abs/2103.01955</a></div>
+</div>
+<div id="ref-yu2025dapo" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[255] </div><div class="csl-right-inline"><span class="nocase">Q. Yu <em>et
+al.</em></span>, <span>“<span>DAPO</span>: An open-source
+<span>LLM</span> reinforcement learning system at scale.”</span> 2025.
+Available: <a href="https://arxiv.org/abs/2503.14476">https://arxiv.org/abs/2503.14476</a></div>
+</div>
+<div id="ref-yu2020gradient" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[256] </div><div class="csl-right-inline">T. Yu, S. Kumar, A. Gupta, S. Levine, K.
+Hausman, and C. Finn, <span>“Gradient surgery for multi-task
+learning,”</span> in <em>Advances in neural information processing
+systems</em>, 2020. Available: <a href="https://arxiv.org/abs/2001.06782">https://arxiv.org/abs/2001.06782</a></div>
+</div>
+<div id="ref-yuan2023scaling" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[257] </div><div class="csl-right-inline">Z. Yuan <em>et al.</em>, <span>“Scaling
+relationship on learning mathematical reasoning with large language
+models.”</span> 2023. Available: <a href="https://arxiv.org/abs/2308.01825">https://arxiv.org/abs/2308.01825</a></div>
+</div>
+<div id="ref-yue2025does" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[258] </div><div class="csl-right-inline">Y. Yue <em>et al.</em>, <span>“Does
+reinforcement learning really incentivize reasoning capacity in
+<span>LLMs</span> beyond the base model?”</span> 2025. Available: <a href="https://arxiv.org/abs/2504.13837">https://arxiv.org/abs/2504.13837</a></div>
+</div>
+<div id="ref-zanette2019tighter" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[259] </div><div class="csl-right-inline">A. Zanette and E. Brunskill, <span>“Tighter
+problem-dependent regret bounds in reinforcement learning without domain
+knowledge using value function bounds,”</span> in <em>Proceedings of the
+36th international conference on machine learning</em>, 2019.</div>
+</div>
+<div id="ref-zelikman2022star" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[260] </div><div class="csl-right-inline">E. Zelikman, Y. Wu, J. Mu, and N. D. Goodman,
+<span>“<span>STaR</span>: Bootstrapping reasoning with
+reasoning,”</span> in <em>Advances in neural information processing
+systems 35</em>, 2022.</div>
+</div>
+<div id="ref-zhang2018study" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[261] </div><div class="csl-right-inline">C. Zhang, O. Vinyals, R. Munos, and S. Bengio,
+<span>“A study on overfitting in deep reinforcement learning,”</span>
+<em>arXiv preprint arXiv:1804.06893</em>, 2018, Available: <a href="https://arxiv.org/abs/1804.06893">https://arxiv.org/abs/1804.06893</a></div>
+</div>
+<div id="ref-zhang2024careful" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[262] </div><div class="csl-right-inline"><span class="nocase">H. Zhang <em>et
+al.</em></span>, <span>“A careful examination of large language model
+performance on grade school arithmetic,”</span> in <em>Advances in
+neural information processing systems, datasets and benchmarks
+track</em>, 2024.</div>
+</div>
+<div id="ref-zhang2021multiagent" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[263] </div><div class="csl-right-inline">K. Zhang, Z. Yang, and T. Başar,
+<span>“Multi-agent reinforcement learning: A selective overview of
+theories and algorithms.”</span> 2021. Available: <a href="https://arxiv.org/abs/1911.10635">https://arxiv.org/abs/1911.10635</a></div>
+</div>
+<div id="ref-zhang2023settling" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[264] </div><div class="csl-right-inline">Z. Zhang, Y. Chen, J. D. Lee, and S. S. Du,
+<span>“Settling the sample complexity of online reinforcement
+learning.”</span> 2023. Available: <a href="https://arxiv.org/abs/2307.13586">https://arxiv.org/abs/2307.13586</a></div>
+</div>
+<div id="ref-zhao2025mathematical" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[265] </div><div class="csl-right-inline">S. Zhao, <em>Mathematical foundations of
+reinforcement learning</em>. Springer, 2025.</div>
+</div>
+<div id="ref-zheng2025group" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[266] </div><div class="csl-right-inline">C. Zheng <em>et al.</em>, <span>“Group sequence
+policy optimization.”</span> 2025. Available: <a href="https://arxiv.org/abs/2507.18071">https://arxiv.org/abs/2507.18071</a></div>
+</div>
+<div id="ref-zhong2025impossible" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[267] </div><div class="csl-right-inline">Z. Zhong, A. Raghunathan, and N. Carlini,
+<span>“<span>ImpossibleBench</span>: Measuring <span>LLMs’</span>
+propensity of exploiting test cases.”</span> 2025. Available: <a href="https://arxiv.org/abs/2510.20270">https://arxiv.org/abs/2510.20270</a></div>
+</div>
+<div id="ref-ziebart2008maximum" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[268] </div><div class="csl-right-inline">B. D. Ziebart, A. Maas, J. A. Bagnell, and A.
+K. Dey, <span>“Maximum entropy inverse reinforcement learning,”</span>
+in <em>Proceedings of the twenty-third AAAI conference on artificial
+intelligence</em>, 2008, pp. 1433–1438. Available: <a href="https://cdn.aaai.org/AAAI/2008/AAAI08-227.pdf">https://cdn.aaai.org/AAAI/2008/AAAI08-227.pdf</a></div>
+</div>
+<div id="ref-ziegler2019fine" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[269] </div><div class="csl-right-inline">D. M. Ziegler <em>et al.</em>,
+<span>“Fine-tuning language models from human preferences.”</span> 2019.
+Available: <a href="https://arxiv.org/abs/1909.08593">https://arxiv.org/abs/1909.08593</a></div>
+</div>
+<div id="ref-zintgraf2019varibad" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[270] </div><div class="csl-right-inline">L. Zintgraf <em>et al.</em>,
+<span>“<span>VariBAD</span>: A very good method for
+<span>Bayes</span>-adaptive deep <span>RL</span> via
+meta-learning,”</span> in <em>International conference on learning
+representations</em>, 2020. Available: <a href="https://arxiv.org/abs/1910.08348">https://arxiv.org/abs/1910.08348</a></div>
+</div>
+</div></main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./symbols.html" class="pagination-link" aria-label="Symbols and terms">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Symbols and terms</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

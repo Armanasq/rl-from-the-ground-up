@@ -1,0 +1,287 @@
+---
+description: "A policy that names one action, a critic whose slope says how to change it, and what happens when that slope is wrong"
+---
+
+# Following the critic uphill {#sec-ddpg .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- derive the slope of a policy without noise, and check it in a world where it is known
+- say why this slope needs far fewer runs than the slope from a noisy policy
+- write DDPG, with a memory, slow copies and noise that only the driver has
+- explain why a critic can be right about the values and wrong about the direction
+- measure on a pendulum whether that is what went wrong
+:::
+
+You need the rail and its best rule from [chapter 27](../27-continuous/index.qmd#sec-continuous-rail), and the memory and the copies of DQN from [chapter 15](../15-dqn/index.qmd).
+
+## Play first {#sec-ddpg-play}
+
+An actor has to choose a number between −1 and 1. It doesn't know what the numbers pay. It has a critic that drew a curve through the few actions that were tried. The actor believes the curve and walks uphill on it.
+
+Follow the critic until it stops, then try the action there. Repeat this, and look at the truth when you think you have the best action. Then start a new game, and follow the critic to its top without trying anything on the way.
+
+```{ojs}
+//| echo: false
+import {climbGame, rippleLab, followLab} from "./ddpg.js"
+climbGame()
+```
+
+Where something was tried the critic is good. Elsewhere it invents. The actor walks to the places that the critic praises, and these are often places where nothing was tried. A try there corrects the critic. This loop is the whole chapter.
+
+## The slope of a policy that doesn't roll dice {#sec-ddpg-theorem}
+
+[Chapter 27](../27-continuous/index.qmd#sec-continuous-learning) ended with a dilemma. The learner needed noise in its actions, the noise cost reward, and with little noise the slopes were useless.
+
+Now the policy has no noise. It is a function $\mu(s)$ that names one action for each state. The log-derivative trick is of no use here, since there is no probability to take a slope of. But there is a critic, and for numbers the critic can answer a new question. With a list of actions it could say how good each one is. With numbers it can also say **in which direction the action should move**. That is its slope for the action, $\partial q / \partial a$.
+
+Take a single decision first. The action is $\mu = \mu_\theta(s)$, with knobs $\theta$, and it pays $q(s, \mu)$. Turn a knob a little. The action moves by $\partial \mu / \partial \theta$, and for each unit of movement the payment changes by $\partial q/\partial a$. This is the chain rule:
+
+$$
+\frac{\partial}{\partial \theta}\, q(s, \mu_\theta(s)) = \frac{\partial \mu_\theta(s)}{\partial \theta} \cdot \frac{\partial q(s, a)}{\partial a} \Big|_{a = \mu_\theta(s)} .
+$$
+
+In a whole run the knob changes all later actions too, and with them $q$ itself. [Chapter 20](../20-policies/index.qmd#sec-theorem) had the same trouble, and the same step helps. Write $v(s) = q(s, \mu(s))$ and take the slope of both sides. One part is the line above. The other is the slope of $q$ for the knobs with the action held fixed. Since $q(s, a) = r(s, a) + \gamma\, \mathbb E[v(S')]$, and the reward of a fixed action doesn't depend on the knobs, that part is $\gamma\, \mathbb E[\nabla v(S')]$. So
+
+$$
+\nabla v(s) = \nabla \mu(s)\, \frac{\partial q}{\partial a} + \gamma\, \mathbb E\bigl[ \nabla v(S') \bigr] .
+$$
+
+This is a Bellman equation. The slope of a value is itself a value, for the reward $\nabla\mu \cdot \partial q/\partial a$. Following it along the run gives
+
+$$
+\nabla J = \mathbb E \Bigl[ \sum_{t} \gamma^t\, \nabla \mu(S_t)\, \frac{\partial q_\mu(S_t, a)}{\partial a} \Bigr] .
+$$ {#eq-ddpg-theorem}
+
+The slope of $q_\mu$ is taken at the action of the policy, $a = \mu(S_t)$. This is the **deterministic policy gradient theorem** [@silver2014deterministic, p. 4]. The policy may have several actions at once. Then the slope for the action is a list, one number per motor, and the products are added up. The theorem needs a $q$ that has a slope. If the reward jumps from 0 to 1 at some action, the slope is 0 almost everywhere and says nothing.
+
+On the rail everything in @eq-ddpg-theorem is known. For the rule $a = -k\,s$ the slope for $k$ is $-s$, and the critic is a parabola.
+
+```{.python filename="chapters/28-ddpg/scratch.py"}
+    s, _, _ = drive(world, K if behaviour is None else behaviour, spread, runs, moves, rng)
+    # which way the critic wants to move the action
+    uphill = action_slope(world, K, s, -s @ K.T)
+    w = world.gamma ** np.arange(moves)
+    # the action is -K s, so its slope for K is -s
+    return -np.einsum("t,trd,trn->rdn", w, uphill, s)
+```
+
+The averages agree with the slopes of the exact value, on the rail and in a world with two positions and two motors. The noise is what makes the method interesting. For $k = 0.3$ the noisy policy of the last chapter needed 67 runs until the noise was as large as the slope when its spread was 0.1, and 700 when it was 0.03. The slope without dice needs 0.7 runs. All that is left is the luck of the states. The two slopes are related. If the spread goes to 0, the average of the noisy slope with the exact critic becomes this one [@silver2014deterministic, p. 4]. Only the average does. A single noisy estimate still contains the luck of its own dice, and in the [table of chapter 27](../27-continuous/index.qmd#sec-continuous-learning) it needs 1.6 runs at a spread of 0.03, even with exact values.
+
+There is a price. This works with a critic only, and it uses the critic's slope. Nothing in the run itself corrects a wrong slope, as the reward did for the noisy policy.
+
+## Right values, wrong direction {#sec-ddpg-direction}
+
+A critic is trained to be right about values. The actor uses its slope. These are different things. Put small ripples on a perfect critic and see what the actor does.
+
+```{ojs}
+//| echo: false
+rippleLab()
+```
+
+With ripples of height 0.05 the values are nearly perfect, and the slope is wrong by more than 1. The actor stops on a small crest, far from the best action.
+
+There is a worse case, and it needs no ripples. Suppose the robot on the rail always follows its rule, $a = -0.3\,s$, and never does anything else. We collect 1000 moves and fit a critic to them. As in [chapter 13](../13-features/index.qmd#sec-settle), we solve for the point where the average TD step over these moves is 0. The next action in the target is the one of the rule. The critic has four numbers to choose, for
+
+$$
+q(s, a) = w_1 + w_2\, s^2 + w_3\, s a + w_4\, a^2 .
+$$
+
+The true critic has this form, so nothing stands in the way of a perfect fit. But in the memory $a$ is always $-0.3\,s$. Then $sa = -0.3\,s^2$ and $a^2 = 0.09\,s^2$, and the critic depends only on the sum $w_2 - 0.3\,w_3 + 0.09\,w_4$. **This sum is all the data can tell.** It is the value of the rule. How the value changes with another action is not in the data at all. Of all the critics that fit, our program takes the one with the smallest numbers. We worked out its slope by hand. At position 1 it is $+1.78$, and the truth is $-3.79$. It has the wrong sign. The robot should push harder, and the critic says less.
+
+Noise in the memory repairs this. Not the actor needs it but the driver that collects the moves.
+
+::: {.cb-rows}
+
+| noise of the driver | value at 1, exact −11.05 | slope at 1, exact −3.79 | wrong sign |
+|--:|--:|--:|--:|
+| 0 | −11.04 ± 0.53 | +1.77 ± 0.12 | 100 % |
+| 0.01 | −11.04 ± 0.60 | −3.7 ± 19 | 42 % |
+| 0.03 | −11.01 ± 0.62 | −3.7 ± 6.4 | 28 % |
+| 0.1 | −11.03 ± 0.61 | −3.8 ± 2.0 | 2.1 % |
+| 0.3 | −11.04 ± 0.63 | −3.7 ± 0.83 | 0 % |
+| 1 | −11.11 ± 1.29 | −3.8 ± 0.37 | 0 % |
+
+: A critic from 1000 moves of the rule $k = 0.3$. Average and scatter over 2000 memories {#tbl-memory}
+
+:::
+
+![The scatter of the critic's value and of its slope, for drivers with more and less noise. Each point is 2000 memories with 1000 moves each.](figures/memory.svg){#fig-ddpg-memory}
+
+Look at the two columns. The value is equally good in all rows but the last. The slope is good only if the driver tried other actions. Each time the noise is divided by about three, the scatter of the slope grows by a factor of two to a little more than three. That looks like the dilemma of chapter 27 again. But here the noise belongs to the driver and not to the policy that is judged. The critic asks what the action would bring if the robot followed its rule *without* noise from then on, because the next action in its target is $\mu(s')$ and not the driver's. So a noisy driver doesn't change the question, and there is no need to make the noise small. This is the off-policy idea of [chapter 11](../11-q-learning/index.qmd), with a policy that names numbers.
+
+## DDPG {#sec-ddpg-ddpg}
+
+**Deep deterministic policy gradient** puts networks into this. It is DQN with an actor. DQN's target needs the highest value over all actions, and for numbers that would be a search of its own at every step. The actor takes its place. It is a network that is trained to name the action that the critic likes best.
+
+```{mermaid}
+flowchart TB
+  W["the world"] --> M["memory of moves<br>s, a, r, s′"]
+  M --> C["critic: closer to<br>r + γ q(s′, μ(s′))"]
+  M --> A["actor: uphill<br>on the critic"]
+  C -- "its slope for a" --> A
+  C --> K["slow copies of both"]
+  A --> K
+  K -- "the target" --> C
+  A -- "action + noise" --> W
+```
+
+The two losses are short.
+
+```{.python filename="chapters/28-ddpg/scratch.py"}
+def critic_loss(critic, goal_actor, goal_critic, moves, gamma):
+    state, action, reward, new, terminated = moves
+    with torch.no_grad():
+        later = goal_critic(new, goal_actor(new))
+        target = reward + gamma * (1 - terminated) * later
+    # the average over a batch, one term per learner
+    return ((critic(state, action) - target) ** 2).mean(-1).sum()
+
+
+def actor_loss(actor, critic, state):
+    return -critic(state, actor(state)).mean(-1).sum()
+```
+
+In the first, the action comes from the memory. In the second, it comes from the actor, and only the state comes from the memory. PyTorch carries the slope through the critic to the action and on to the knobs of the actor, which is the product in @eq-ddpg-theorem. On the rail we compared it with the formula. The slope also ends up in the critic's own weights on the way. The optimiser of the actor doesn't touch these, and they are cleared before the critic learns the next time. The loss of the actor is $-q$, so a critic that keeps them also learns to raise its own values.
+
+Two things are different from the theorem. The states come from old policies, and they are drawn without the factor $\gamma^t$. So the arrow of the actor is no longer the slope of $J$. It is the average, over the states in the memory, of the direction that improves the action there. The paper on the theorem discusses which term is dropped [@silver2014deterministic, p. 5], and the one on DDPG says that it ignores the discount, as others do [@lillicrap2016continuous, p. 3].
+
+### Copies that follow slowly {#sec-ddpg-copies}
+
+DQN copied its network every few hundred steps, so that the target would hold still. DDPG lets the copies follow a little at every step [@lillicrap2016continuous, p. 4]:
+
+$$
+\theta' \leftarrow \tau\, \theta + (1 - \tau)\, \theta' .
+$$
+
+After $n$ steps a share $(1 - \tau)^n$ of the old weights is left.
+
+```{ojs}
+//| echo: false
+followLab()
+```
+
+With $\tau = 0.005$ it takes 138 steps to go half the way. There are copies of both networks, because the target contains both.
+
+### Noise for the driver {#sec-ddpg-noise}
+
+The robot takes $\mu(s)$ plus a random number. We draw a new one from a normal distribution for every move, with a spread of 0.1 for actions between −1 and 1. The paper used a random walk that is pulled back to 0, so that the noise pushes in one direction for a while [@lillicrap2016continuous, p. 4]. Later work found no benefit in that [@fujimoto2018addressing, p. 7]. The first 1000 moves are completely random.
+
+```{.python filename="chapters/28-ddpg/scratch.py"}
+        drawn = memory.draw(batch, rng)
+        for_critic.zero_grad()
+        critic_loss(critic, goal_actor, goal_critic, drawn, gamma).backward()
+        for_critic.step()
+        for_actor.zero_grad()
+        actor_loss(actor, critic, drawn[0]).backward()
+        for_actor.step()
+        follow(goal_actor, actor, tau)
+        follow(goal_critic, critic, tau)
+```
+
+This happens after every single move. PPO threw its moves away after a few passes. Here each move may be used again as long as it is in the memory.
+
+Our program trains ten learners side by side. Every weight matrix has one more index, for the learner, and the losses are added up. No learner has a share in the slope of another one, so this is the same as ten separate programs, and a test confirms it. It takes a fraction of the time.
+
+## First the rail, then the pendulum {#sec-ddpg-results}
+
+On the rail the answer is known. An actor with the single knob $k$, and a critic of the form above, end at 0.492 on average over ten learners. The worst of them is worth −10.02, and the best possible is −10. For the film we gave both of them networks, with two layers of 64 units, which know nothing of parabolas.
+
+The rail of the film has walls at −3 and 3. On the endless rail the first random moves can take the robot 20 or 30 units away, where a mistake of the network costs thousands, and a trial with networks there went to pieces. The parabola had no such trouble, because it has the right form everywhere.
+
+{{< video media/rail.mp4 title="The critic of a network on the rail while it learns. Position to the right, push upwards. For each position the best push according to the critic is bright. The orange line is the actor, the dashed line the best rule, half the distance back" >}}
+
+On the pendulum we compare with the PPO of the last chapter. PPO used 192 000 moves and reached −153. DDPG reaches −153 ± 16 after 8000. Nine of the ten learners are between −133 and −145, and one is at −301. The two were tested from different starts, so a few points between them mean nothing.
+
+These are the settings of DDPG. The discount is 0.97, as for PPO. Actor and critic have two hidden layers of 64 units each, and the actor ends in a tanh. Both learn with Adam, a step size of 0.001 and batches of 64 moves. The noise, the 1000 random moves and $\tau$ are the ones from above. The rewards are multiplied by 0.1 before the critic sees them. So all errors of the critic below are in these small units, and the returns are not.
+
+This doesn't mean that DDPG is the better method. It makes one step of learning per move, and PPO made 80 steps per 3200 moves, all in all 4800 against 7000. What it saves is experience. And we have not yet looked at how it fails.
+
+## How it breaks {#sec-ddpg-breaks}
+
+We took parts away and looked at ten learners each. The predictions were written down before the runs.
+
+![Return without noise during training. Averages and standard errors over ten learners.](figures/pendulum.svg){#fig-ddpg-pendulum}
+
+### Without noise and random start {#sec-ddpg-no-noise}
+
+First we take two things away at once, the noise of the driver and the random moves at the start. Only 64 random moves are left, which fill the first batch. After them the robot does what its actor says. On the rail a memory of this kind gave a slope with the wrong sign. We made two predictions for this double change. The return after 4000 moves is at least 150 lower, and the slope of the critic is the reason. We can test that, because the pendulum has no luck. The true value of a torque comes out of one run, and the true slope out of two runs with slightly different torques.
+
+The first part came out as expected. After 4000 moves the return is −656 ± 99 without the two and −285 ± 39 with them. For the second part we had predicted that the sign of the slope would be right less often by at least 0.1 of the states. It was right in 0.62 of the states against 0.70. The difference is 0.08 ± 0.03, so it points in the expected direction and is smaller than we said. **This prediction failed.** A wrong slope may be a part of the reason. We have not shown that it is all of it.
+
+After 8000 moves no difference is left that we could see, −176 ± 28 against −153 ± 16. Why is it not as bad as on the rail? There the driver never changed its rule. Here the actor changes all the time, so the memory contains the actions of many older actors for similar states. That is our guess, we did not test it.
+
+Which of the two was it? Learners with noise, but with only 64 random moves, were at −563 ± 140 after 4000 moves. Against −656 ± 99 the noise alone made no difference that we could see. So a large part of the head start may come from the random moves, though ten learners are too few to be sure.
+
+### Without slow copies {#sec-ddpg-no-copies}
+
+With $\tau = 1$ the target uses the newest networks. This is much worse, −744 ± 101 after 8000 moves, and only one learner of ten solves the task. The authors of DDPG also found that learning without copies is very poor in many of their tasks [@lillicrap2016continuous, p. 5].
+
+Our first idea was that the critic is more wrong without copies, and that the loop between actor and critic makes the errors large. For that test we also trained critics for an actor that is good already and never changes. The table says what came out. We had predicted that the copies matter at least twice as much for the error when the actor learns. Taking the copies away raises the error by 1.9 if the actor learns and by 0.95 if it is fixed. That is twice as much, but the uncertainties are 0.7 and 0.45. We had asked that the first number is at least 2.8 times its uncertainty, and it is not. **This prediction failed** too.
+
+| 8000 moves | error | keeps its sign |
+|:--|--:|--:|
+| actor learns, slow copies | 1.3 | 0.87 |
+| actor learns, no copies | 3.2 | 0.62 |
+| actor fixed, slow copies | 0.8 | 0.82 |
+| actor fixed, no copies | 1.7 | 0.82 |
+
+: Critics on the pendulum. The error is the root of the average squared error, for rewards times 0.1. The last column is explained below, it is an average over the checks from 4000 moves on {#tbl-ddpg-copies}
+
+The size of the error is not a good explanation anyway. After 4000 moves the critic *with* copies had the larger one, 6.4 against 4.0, and its actor was far better.
+
+So we looked at a few more learners, with other seeds, for something that differs. It was not that the actors were stuck at the ends of the range, those with copies are there more often. It was the direction. We noted the slope of the critic in 200 states, let the program run for 100 more moves, and asked the critic again about the same states and the same torques. With copies the sign was the same in nine of ten states. Without copies it was the same in six of ten, and a coin would give five. The actor follows a critic that changes its mind.
+
+We wrote down two new predictions and ran the same ten learners a second time, now with this measurement. It came out as predicted, 0.87 against 0.62. And with an actor that doesn't learn, the critic keeps its opinion even without copies, in 0.82 ± 0.06 of the states. So the flipping needs both, a target that moves at once and an actor that reacts to it. We read it like this. A step of the actor changes the target, the target changes the critic, and the critic turns the actor round. That the flipping is also what ruins the return is likely, but we have not shown it. The TD3 paper reports the same pattern for a simulated robot. Without slow copies its values settled if the policy was fixed, and ran away if the policy learned [@fujimoto2018addressing, p. 5].
+
+If the flipping were only a flicker, an actor could ignore it by climbing on an average of the last critics. We tried that, with a target that still has no copies. The return was −558 ± 109. That is a little better than −744 ± 101, but not by more than chance could do, and far from −153. The copies have to be in the target.
+
+![Left, typical error of the critic. Right, how often its slope for the same state and action has the same sign 100 moves later. Averages and standard errors over ten learners. In the grey dashed lines the actor is good from the start and doesn't learn.](figures/critics.svg){#fig-ddpg-critics}
+
+## What comes next {#sec-ddpg-next}
+
+The actor goes where the critic is too optimistic. If the critic is wrong by chance, up here and down there, the actor will find the ups. So the promises of the critic should be too high on average, just as they were for the maximum in [chapter 11](../11-q-learning/index.qmd#sec-double). [Chapter 29](../29-td3/index.qmd) measures it and shows what can be done.
+
+## Exercises
+
+1. A critic says $q(s, a) = -(a - s)^2$ and the actor is $\mu(s) = \theta s$ with $\theta = 0.2$. What is the slope for $\theta$ in state $s = 2$? Where does the actor end?
+2. Compute the slope of the critic with the smallest numbers for the rule $k = 0.5$ and $p = 5$ at position 1. The four numbers without $w_1$ are a multiple of $(1, -k, k^2)$, and $w_2 - k\,w_3 + k^2 w_4 = -p$
+3. Fill in the four functions in `exercise.py` and run it
+4. In the part with the ripples, keep the height at 0.05 and find the largest number of ripples per unit with which the actor still gets close to 0. Where can the ripples stop it at all?
+5. A colleague writes `critic(state, action)` with the action from the memory in the loss of the actor. The program runs. What does the actor learn?
+6. Someone uses the best actions of the critic in the target instead of the copy of the actor, found by trying 100 random actions. What is gained, and what does it cost?
+7. The reward is 1 if the action is larger than 0.5 and 0 otherwise. The actor names 0. What is the exact slope? What would the noisy policy of chapter 27 see? What would a network critic say, and is that good or bad?
+8. Research question. The noise of the driver was 0.1 everywhere. @tbl-memory suggests that a critic needs noise most where its slope is uncertain. How could a program know where that is, and does it pay to put the noise there?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The slope of the critic is $-2(0.4 - 2) = 3.2$, and the action moves by $s = 2$ per unit of $\theta$, so 6.4. It ends at $\theta = 1$, for every state other than 0
+2. The multiple is $c = -5/(1 + 0.25 + 0.0625) = -3.81$. The slope is $w_3 s + 2 w_4 a = -0.5\,c - 2 \cdot 0.25\,c \cdot 0.5 = -0.75\,c = 2.86$. The truth is 0, because 0.5 is the best rule
+3. One way to write them is
+
+```{.python filename="chapters/28-ddpg/solutions.py"}
+def uphill(s, a, p, q=3.0, r=4.0, gamma=0.8):
+    return -2 * r * a - 2 * gamma * p * (s + a)
+
+
+def target(reward, terminated, goal_value, gamma):
+    return reward + gamma * (not terminated) * goal_value
+
+
+def follow(old, new, tau):
+    return (1 - tau) * old + tau * new
+
+
+def climb(k, states, p, step):
+    slopes = [-s * uphill(s, -k * s, p) for s in states]
+    return k + step * sum(slopes) / len(slopes)
+```
+
+4. With 2.5 ripples per unit it ends at 0.09, on the crest next to 0. With 3 it is stuck at 0.37. It can only be stopped where the ripples are as steep as the true slope, $2\pi \cdot 0.05\,n \ge 2a$, so for $a$ below $0.157\,n$. With $n = 2.5$ this zone begins at 0.39, and the last crest before it is at 0.5. With $n = 3$ it begins at 0.47, and there is a crest at 0.42
+5. Nothing. The loss doesn't depend on the actor, and all its slopes are 0
+6. The target no longer depends on a copy of an actor that lags behind. It costs 100 evaluations of the critic instead of one, and the best of 100 noisy values is too high, as in chapter 11. With several motors 100 actions are few
+7. The exact slope is 0. The noisy policy sees a positive slope, because some of its actions are above 0.5, few if the spread is small. A network draws a smooth step, so its slope at 0 is a little above 0. That is good luck here. It comes from an error of the critic and not from the world
+8. There is no solution here. One place to start is to train several critics on the same memory and to compare their slopes
+:::

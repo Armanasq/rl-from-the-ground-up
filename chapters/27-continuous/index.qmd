@@ -1,0 +1,398 @@
+---
+description: "Policies that draw a number, a world in which the best number is known, and the mistakes that hide at the end of the range"
+---
+
+# Actions without a list {#sec-continuous .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- solve a small world with a continuous state and a continuous action exactly, and use it to test a learner
+- write a policy that draws numbers, with its log-density and its slopes, for one action or several
+- keep actions inside the range of a motor by cutting off or by squashing, and name what each does to the density
+- find four common mistakes in such programs with tests that take a second
+- train PPO on a pendulum
+:::
+
+You need the log-derivative trick from [chapter 20](../20-policies/index.qmd#sec-one-decision), the idea of noise in a slope from [chapter 21](../21-reinforce/index.qmd#sec-noisy), and for the last part PPO from [chapter 26](../26-ppo/index.qmd).
+
+## Play first {#sec-continuous-play}
+
+A robot stands on a rail and should stay at its charging plate, at position 0. Before each move you choose how hard it is pushed. The push can be any number, −1.3 as well as 0.2. Then a gust of wind shifts the robot a little. Being away from the plate costs 3 times the squared distance, and pushing costs 4 times the squared push. Costs that come later count less, by a factor of 0.8 per move.
+
+```{ojs}
+//| echo: false
+import {pushGame, slopeLab, rangeLab} from "./continuous.js"
+pushGame()
+```
+
+Tick the box and try again with three buttons. With them the robot cannot be brought gently to the plate. It is pushed too hard or not at all.
+
+All robots so far had a list of actions, and most methods went through the list to find the highest value. A motor has no list. This chapter gives the robot a policy that names a number.
+
+## The best push {#sec-continuous-rail}
+
+The rail is worth a closer look, because it can be solved on paper. It will be the known answer for this chapter and the next two.
+
+Write $s$ for the position, $a$ for the push and $g$ for the gust, a random number with average 0 and standard deviation 0.5. One move is
+
+$$
+s' = s + a + g , \qquad r = -(3 s^2 + 4 a^2) ,
+$$ {#eq-rail}
+
+and the discount is $\gamma = 0.8$. There is no end.
+
+Take a rule of the form "push $-k$ times the position". With $k = 1$ the robot goes straight to 0, with $k = 0$ it does nothing. What is such a rule worth? The costs are squares, so we guess that the value is a square too, $v(s) = -p\,s^2 - c$, and put the guess into the [Bellman equation](../07-solving/index.qmd#sec-bellman). After the move the robot is at $(1-k)s + g$. The average of the square of this is $(1-k)^2 s^2 + 0.25$, because the gust averages 0. So
+
+$$
+\begin{aligned}
+-p\,s^2 - c = {}& -(3 + 4k^2)\,s^2 \\
+& - 0.8\,p\,\bigl[(1-k)^2 s^2 + 0.25\bigr] \\
+& - 0.8\,c .
+\end{aligned}
+$$
+
+This has to hold for every $s$. Compare the numbers in front of $s^2$, and then what is left:
+
+$$
+\begin{aligned}
+p &= \frac{3 + 4k^2}{1 - 0.8\,(1-k)^2} \\[6pt]
+c &= \frac{0.8 \cdot 0.25\; p}{1 - 0.8} = p .
+\end{aligned}
+$$ {#eq-rail-value}
+
+The guess was right, and one number describes the value of infinitely many states. For $k = 0$ it is $p = 15$, for $k = 1$ it is 7.
+
+Now improve the rule, as in [chapter 07](../07-solving/index.qmd). An action $a$ in state $s$ is worth
+
+$$
+\begin{aligned}
+q(s, a) = {}& -3s^2 - 4a^2 \\
+& - 0.8\,p\,\bigl[(s + a)^2 + 0.25\bigr] \\
+& - 0.8\,c .
+\end{aligned}
+$$ {#eq-rail-q}
+
+With a list we would try every action. Here we take the slope for $a$ and set it to 0, $-8a - 1.6\,p\,(s + a) = 0$. The best push is
+
+$$
+a = -\frac{0.8\,p}{4 + 0.8\,p}\; s ,
+$$ {#eq-rail-gain}
+
+again a multiple of the position. The left picture shows the parabola for $s = 1$. Start with $k = 0$ and $p = 15$. The better rule has $k = 12/16 = 0.75$, and its $p$ is 5.53. The next has $k = 0.525$, then 0.5003, and it comes to rest at $k = 0.5$ and $p = 5$. You can check that by putting 5 into @eq-rail-gain, and 0.5 into @eq-rail-value. **The best rule is to push half the distance.** The robot starts at a random place with an average square of 1, so the start is worth $-p - c = -10$.
+
+![Left, the value of a push at position 1. The dots are buttons. Right, the value of the start for every rule, for pushes without noise and with a spread of 0.5.](figures/exact.svg){#fig-continuous-exact}
+
+Problems of this kind, where the next state is linear and the cost is quadratic, are called **linear-quadratic**. With several positions and several motors $s$ and $a$ become vectors, the numbers become matrices, and the same calculation leads to an equation for a matrix $P$ that is named after Riccati. The best rule is still linear in the state. For costs without discount this is a theorem in the textbooks [@agarwal2026reinforcement, p. 176], and a discount changes only the factors $\gamma$ in the code. The program works with matrices from the start. The next state is $s' = A s + B a$ plus the gust, and a move costs $s^\top Q s + a^\top R\, a$. Careful, this $Q$ is the usual name for a matrix of costs. It has nothing to do with the value of an action. On the rail $A$ and $B$ are 1, $Q$ is 3 and $R$ is 4.
+
+```{.python filename="chapters/27-continuous/scratch.py"}
+    P = Q
+    for _ in range(rounds):
+        K = np.linalg.solve(R + gamma * B.T @ P @ B, gamma * B.T @ P @ A)
+        after = A - B @ K
+        P = Q + K.T @ R @ K + gamma * after.T @ P @ after
+    return K, P
+```
+
+This is value iteration, one sweep per round for all states at once. We compared it with a solver from SciPy for 20 random worlds with three state numbers and two motors, and with a search that knows nothing of $P$ and adds up costs for one rule after the other. All agree.
+
+## The price of buttons {#sec-continuous-buttons}
+
+Why not cut the range into pieces and use the methods of [chapter 15](../15-dqn/index.qmd)? On the rail we can compute what that costs. @eq-rail-q is a parabola in $a$. For the best rule, with $p = 5$, it falls off from the best push $a^*$ as
+
+$$
+\begin{aligned}
+q(s, a) &= v(s) - (4 + 0.8\,p)\,(a - a^*)^2 \\
+&= v(s) - 8\,(a - a^*)^2 .
+\end{aligned}
+$$ {#eq-rail-parabola}
+
+If the buttons are $h$ apart and the robot takes the nearest one, the error lies anywhere between $-h/2$ and $h/2$, and its average square is $h^2/12$. That is lost in every move. Added up over all moves with the discount, a factor of $1/(1 - 0.8) = 5$, the loss is $5 \cdot 8 \cdot h^2/12 = 3.3\,h^2$.
+
+::: {.cb-rows}
+
+| distance of the buttons | loss computed | simulated | buttons from −3 to 3 | combinations for 7 motors |
+|--:|--:|--:|--:|--:|
+| 1 | 3.33 | 3.14 | 7 | 823 543 |
+| 0.5 | 0.83 | 0.83 | 13 | 63 million |
+| 0.25 | 0.21 | 0.21 | 25 | 6.1 billion |
+
+: The best possible value is −10. The loss comes on top {#tbl-buttons}
+
+:::
+
+For one motor 13 buttons are fine. The trouble is the number of combinations. A button has to be chosen for all motors together, and the numbers multiply. An arm with seven joints and only three buttons per joint already has $3^7 = 2187$ actions [@lillicrap2016continuous, p. 1]. And a list throws away something we know. Pushes of 0.50 and 0.55 do almost the same, but in a list they are two unrelated entries.
+
+## A probability for every number {#sec-continuous-density}
+
+The policies of the last chapters gave each action a probability. That cannot work for numbers. There are infinitely many, and nearly every single one must have the probability 0. What can be positive is the probability of an interval. A **density** $\pi(a \mid s)$ gives it as an area. The probability that the action falls between $a$ and $a + w$, for a small width $w$, is $\pi(a \mid s) \cdot w$. All areas together are 1. The density itself may be larger than 1 [@sutton2018reinforcement, p. 335].
+
+The usual choice is the normal distribution, also called Gaussian, with a mean $\mu$ and a standard deviation $\sigma$, which we also call its spread:
+
+$$
+\pi(a \mid s) = \frac{1}{\sigma \sqrt{2\pi}} \exp\Bigl( -\frac{(a - \mu)^2}{2 \sigma^2} \Bigr) .
+$$
+
+The $\pi$ under the root is the number 3.14159. The mean depends on the state. On the rail it is $-k\,s$, for a pendulum it comes out of a network. The spread is how much the robot tries out. It must stay positive, so programs learn its logarithm, and any number is allowed again.
+
+With $z = (a - \mu)/\sigma$, the distance from the mean in units of the spread, the logarithm and its slopes are
+
+$$
+\begin{aligned}
+\ln \pi(a \mid s) &= -\tfrac12 z^2 - \ln \sigma - \tfrac12 \ln 2\pi \\[4pt]
+\frac{\partial \ln \pi}{\partial \mu} &= \frac{z}{\sigma} \\[6pt]
+\frac{\partial \ln \pi}{\partial \ln \sigma} &= z^2 - 1 .
+\end{aligned}
+$$ {#eq-gauss-log}
+
+Take $\mu = 0.5$, $\sigma = 0.5$ and an action of 1.5. Then $z = 2$, and the log-density is $-2 + 0.693 - 0.919 = -2.226$. The slopes are 4 and 3. If this action turned out well, the mean should move up towards it, and the spread should grow, because the good action was farther out than usual. For an action close to the mean, $z^2 - 1$ is negative, and praise makes the spread smaller.
+
+An action with several parts, one per motor, usually gets one mean and one spread per part, drawn independently. Then the densities multiply and the logarithms add.
+
+```{.python filename="chapters/27-continuous/scratch.py"}
+def log_density(a, mean, log_std):
+    """The log of a normal density, summed over the parts of an action."""
+    z = (a - mean) / torch.exp(log_std)
+    return (-0.5 * z ** 2 - log_std - 0.5 * np.log(2 * np.pi)).sum(-1)
+```
+
+The `sum(-1)` is easily forgotten. `torch.distributions.Normal` does not do it, it returns one number per part. For 400 actions with one part each the result then has the shape (400, 1), and the advantages have the shape (400,). PyTorch multiplies the two without complaint, every ratio with every advantage, 160 000 products. The average of all products is the average ratio times the average advantage. Programs like PPO shift the advantages so that their average is 0. So the first slope of the policy is exactly 0, whatever the robot did. We come back to this mistake [below](#sec-continuous-pendulum).
+
+## Learning the push {#sec-continuous-learning}
+
+The policy gradient theorem of [chapter 20](../20-policies/index.qmd#sec-theorem) holds with integrals in place of sums over actions. The robot takes an action, waits for the return, and turns the knobs along $\nabla \ln \pi$ times how much better the return was than expected. For the rule $-k\,s$ with spread $\sigma$ the slope for $k$ is $\frac{z}{\sigma} \cdot (-s)$.
+
+On the rail the exact slopes are known. Noise in the pushes costs $\sigma^2\,(4 + 0.8\,p)$ in every move, so with the best rule the value of the start is $-10 - 40\,\sigma^2$. A spread of 0.5 doubles the costs. In the part below, 200 learners each estimate the slope for $k$ from a few runs of their own. Try a small spread.
+
+```{ojs}
+//| echo: false
+slopeLab()
+```
+
+One would expect a robot that pushes almost exactly as it means to have less noise in its estimates. It is the other way round.
+
+::: {.cb-rows}
+
+| spread of the pushes | exact slope for $k$ | runs, with returns | runs, with exact values |
+|--:|--:|--:|--:|
+| 1 | 37.4 | 8.7 | 4.4 |
+| 0.3 | 14.7 | 12 | 2.5 |
+| 0.1 | 12.7 | 67 | 1.8 |
+| 0.03 | 12.5 | 700 | 1.6 |
+
+: Runs until the noise is as large as the slope, for the rule $k = 0.3$ {#tbl-spread}
+
+:::
+
+The slope of the log-density contains $1/\sigma$. With a small spread the actions differ very little, and so do their true effects, but the return also contains all later gusts, and these are as large as ever. The estimate multiplies that luck by $1/\sigma$, and its variance by $1/\sigma^2$. From a spread of 0.1 to 0.03 this is a factor of 11, and the table says about the same. The last column uses the exact $q(s,a) - v(s)$ in place of the return. It shrinks together with the spread, and the noise stays small.
+
+This is a dilemma for a learner of this kind. It needs noise in its actions to learn anything, the noise costs reward, and when it reduces the noise its slopes become useless. [Chapter 28](../28-ddpg/index.qmd) finds a way around it, with a critic whose own slope says in which direction the action should move.
+
+## The end of the range {#sec-continuous-range}
+
+A motor has a largest force. A normal distribution has no largest number. There are two common ways to bring them together.
+
+The first is to cut off. The policy draws $u$, and the motor gets $a = \operatorname{clip}(u, -1, 1)$. This needs no correction, if we look at it in the right way. The robot's decision is $u$. What the motor makes of it belongs to the world. So $u$ goes into the memory, with the density of $u$.
+
+The mistake is to store the clipped number and to use the normal density for it. One of the tutorials that we compared for this chapter clips inside the function that chooses the action and returns only the clipped number. What does it do? Suppose the mean is at the end of the range, $\mu = 1$, and all actions pay the same, say 1. There is nothing to learn, and the average slope should be 0. Of the drawn numbers one half is above 1. They are stored as exactly 1, with $z = 0$. The other half is below, and their $z$ averages so that the total is $-1/\sqrt{2\pi} = -0.399$. For a spread of 0.5 the average slope is
+
+$$
+\frac{\mathbb E[z]}{\sigma} = \frac{-0.399}{0.5} = -0.80 .
+$$
+
+Every payment pulls the mean inwards, away from a border that may be the best place to be. The pull is multiplied by the payment minus the baseline. With a baseline that is right for the state, there is no pull at all in this example. So a good critic hides the mistake, and the program seems to work.
+
+A worse version stores the clipped number but keeps the log-density that was computed for the drawn one. PPO divides new densities by old ones, and before the first step this ratio must be 1. For $\mu = 1$, $\sigma = 0.5$ and a drawn 2, it is $e^2 = 7.4$.
+
+## Squashing {#sec-continuous-squash}
+
+The second way is a smooth function that maps all numbers into the range. The usual one is the hyperbolic tangent, $a = \tanh(u)$, which is nearly $u$ for small numbers and never leaves $-1 \dots 1$.
+
+Now one can ask for the density of $a$ itself. It is not the density of $u$. Where tanh is flat, many different $u$ land in a narrow strip of $a$, and the density there must be higher. Take a small interval of width $w$ around $u$. It lands on an interval of width $w \cdot (1 - \tanh^2 u)$, since $1 - \tanh^2 u$ is the slope of tanh. The probability is the same for both, so
+
+$$
+\begin{aligned}
+\pi(a) \cdot w\,(1 - a^2) &= N(u) \cdot w \\
+\ln \pi(a) &= \ln N(u) \\
+&\quad - \ln(1 - a^2) ,
+\end{aligned}
+$$ {#eq-squash}
+
+where $N$ is the normal density and $a^2 = \tanh^2 u$. With several parts, the last term is summed over the parts [@haarnoja2018applications, p. 16]. Look at both densities below. Without the correction the curve misses the bars, and its area is not 1.
+
+```{ojs}
+//| echo: false
+rangeLab()
+```
+
+An area is a good test, because nobody can argue with it. For $\mu = 0$ and $\sigma = 1$ it is 0.61 without the correction and 1 with it. We integrated the corrected density over $a$ for four policies, one with most of its actions close to the border, and found 1 to six digits each time. The share of actions above 0.999 agrees with the normal distribution too.
+
+Close to the border the formula is right and a program can still fail. For $u = 10$ the tangent is 0.999999996, and with the 7 digits of an ordinary PyTorch number it is 1. Then $1 - \tanh^2 u = 0$, and the logarithm is minus infinity. Some programs add 0.000001 before they take the logarithm. That gives −13.8 where −18.6 is right. Nothing breaks, but the program believes in a density that is wrong by a factor of 120. A little algebra avoids the subtraction. With $\tanh u = (1 - e^{-2u})/(1 + e^{-2u})$,
+
+$$
+\begin{aligned}
+1 - \tanh^2 u &= \frac{4\,e^{-2u}}{(1 + e^{-2u})^2} \\[4pt]
+\ln(1 - \tanh^2 u) &= 2 \ln 2 - 2u \\
+&\quad - 2 \ln(1 + e^{-2u}) .
+\end{aligned}
+$$ {#eq-stable}
+
+```{.python filename="chapters/27-continuous/scratch.py"}
+def log_squash_slope(u):
+    """ln(1 - tanh(u)^2), summed over the parts, exact for large u."""
+    return (2 * (np.log(2) - u - torch.nn.functional.softplus(-2 * u))).sum(-1)
+
+
+def log_squashed(u, mean, log_std):
+    """The log-density of the action tanh(u). u was drawn."""
+    return log_density(u, mean, log_std) - log_squash_slope(u)
+```
+
+`softplus(x)` is PyTorch's name for $\ln(1 + e^x)$. Note that the function wants $u$. If only $a$ was stored, $u$ has to be computed back, and for $a = 1$ that is impossible.
+
+### When the correction matters {#sec-continuous-drops-out}
+
+The correction depends on $u$ and not on $\mu$ or $\sigma$. So for a stored $u$ it has no slope for the knobs, and in PPO's ratio it appears above and below the line and cancels. REINFORCE and PPO can leave it out and nothing changes.
+
+It matters as soon as a method uses the log-density itself. An example is the entropy bonus of [chapter 22](../22-actor-critic/index.qmd#sec-critic-entropy). There the entropy was a sum over the list of actions. For a density it is the average of $-\ln \pi(a)$ over the actions that are drawn. For a normal distribution this is $\ln \sigma$ plus a constant, 1.419. So it becomes more undecided the larger its spread is, without limit. A squashed one doesn't. With a large spread nearly all actions land at one of the two ends, and that is not undecided at all. For a mean of 0 the entropy of the squashed action is largest for a spread of about 0.9, where it is 0.683. The even distribution over the range has $\ln 2 = 0.693$, and nothing can have more. For a spread of 3 it is −1.1. An entropy can be negative here, because densities can be larger than 1. A program that pays a bonus for $\ln \sigma$ and forgets the correction pays for pushing the robot to the borders. [Chapter 30](../30-sac/index.qmd) builds a method on this entropy.
+
+## The range of the motor {#sec-continuous-scale}
+
+The pendulum of the next section takes torques from −2 to 2, other worlds want 0 to 1, or a different range for each joint. The policy should not have to know. Let it live in $-1 \dots 1$, and stretch at the last moment.
+
+```{.python filename="chapters/27-continuous/scratch.py"}
+def to_range(a, low, high):
+    """From -1 ... 1 to the range of the motor."""
+    return low + (a + 1) / 2 * (high - low)
+```
+
+```{mermaid}
+flowchart TB
+  M["the network gives<br>mean and spread"] --> U["draw u"]
+  U --> T["a = tanh(u)"]
+  T --> S["stretch to the<br>range of the motor"]
+  S --> W["the world moves"]
+  U --> L["keep u and its<br>log-density"]
+```
+
+If the stretching is missing, the world raises no error. A motor that could give 2 gives 1. The learner learns, the curve goes up, and it stops at what a weak motor can do. The opposite mistake is as quiet. If the policy believes in a range of −10 to 10 and the world cuts off at 2, most of its actions are the same. Stretching also changes the density, by the factor $2/(\text{high} - \text{low})$ for each part. That is a constant. It cancels in every ratio and in every slope, but it shifts the value of the log-density, by $-\ln 2$ for our pendulum.
+
+## PPO with numbers {#sec-continuous-ppo}
+
+Now the learner of [chapter 26](../26-ppo/index.qmd) gets the new policy. Three things in the policy change. The network gives means instead of preferences, the spread is one more learned number, the same in all states, and `log_density` takes the place of the logarithm of the softmax. The paper on PPO used the same kind of policy for its simulated robots [@schulman2017proximal, p. 6].
+
+The loss below has no entropy bonus, and its settings are our own. For the pendulum the discount is 0.97 and $\lambda$ is 0.95. The rewards are multiplied by 0.1, and Adam takes steps of 0.003. A round has 3200 moves. PPO passes over them ten times, in 8 parts each time. For the rail the discount is 0.8 and the step size 0.01, with five passes in 4 parts.
+
+```{.python filename="chapters/27-continuous/scratch.py"}
+def ppo_loss(policy, critic, states, u, old, advantage, target, clip=0.2):
+    ratio = torch.exp(log_density(u, *policy(states)) - old)
+    gain = torch.minimum(ratio * advantage, ratio.clamp(1 - clip, 1 + clip) * advantage)
+    return -gain.mean() + 0.5 * ((critic(states)[..., 0] - target) ** 2).mean()
+```
+
+First the rail. The mean is one weight times the position, and the critic has the two numbers $p$ and $c$. The learner knows neither the costs nor how the robot moves. After 60 rounds of 64 runs it should push half the distance.
+
+![Left, the rule $k$ of ten learners during PPO on the rail. The dashed line is the best rule. Right, the spread of their pushes. They learn to stop trying.](figures/rail.svg){#fig-continuous-rail}
+
+It does. The average over ten seeds and the last ten rounds is $k = 0.49$, the smallest is 0.457. The worst of the ten rules is worth −10.04 without noise, and the best possible is −10.
+
+The spread falls from 1 to 0.04, because noise costs reward. By the last table the slopes should then be useless, and the rounds at the end indeed change little. PPO gets away with it here, because by then the rule is good.
+
+### One seed for two dice {#sec-continuous-seed}
+
+The numbers above are from our second attempt. In the first one the ten learners ended at 0.48 on average, and all checks were passed. But most of the learners were a little below 0.5, and six more, with longer training, came to 0.472 ± 0.005. That is a small gap, but there should be none. The spread of the pushes doesn't change the best rule.
+
+We suspected the parts of PPO first. Without the limit on the length of the slopes the gap was still there, and the same with two other values of $\lambda$. Then we compared the first slope that PPO computes with the exact one, for $k = 0.4$ and a spread of 0.3, with a critic that is exactly right. The exact slope, added up over 50 moves, is 46.6. PPO said 187.
+
+The mistake was a seed. The world draws its gusts from a generator of random numbers, and the policy draws its noise from another one. Both generators had been started with the same seed, so they gave the same numbers. Every gust came back two moves later as the noise in a push. With different seeds PPO's first slope is 47.0 ± 0.5. Longer training now gives 0.492 ± 0.006 for twelve learners.
+
+No error message can find such a mistake, and the learning curve looked fine. We found it because the best rule is known.
+
+A part of the gap is left. We started many learners at exactly $k = 0.5$ with an exact critic and a spread of 0.3, and let each do one round of PPO. On average $k$ fell by 0.008 ± 0.0004. With a spread of 0.05 it stayed. Without the clip in the ratio we saw no fall (−0.001 ± 0.001). So the clip seems to be the reason. The advantages are very noisy here, the clip cuts off some of them and not others, and what is left doesn't have to average 0. The learners drift down while their spread is wide, and they climb back only slowly when it is narrow.
+
+## A pendulum {#sec-continuous-pendulum}
+
+A rod hangs on an axle, and a motor should lift it and keep it upright. The motor gives a torque between −2 and 2, too weak to lift the rod in one go. It has to swing. Each of the 200 moves costs the squared angle to the upright position, plus small amounts for speed and torque. The clock then stops the run, and the critic judges the last state, as in [chapter 23](../23-parallel/index.qmd#sec-parallel-returns). This is `Pendulum-v1` from Gymnasium [@towers2024gymnasium]. We wrote the same physics for many pendulums at once and checked it against the original, move by move.
+
+{{< video media/pendulum.mp4 title="The same learner before training, after 20 and 30 rounds, and after 60 rounds, each starting from hanging down, without noise. The orange arc shows the torque. The learner with 30 rounds has the rod up after 97 moves, the one with 60 rounds after 121" >}}
+
+We ran PPO with ten seeds for each of four programs, and with five seeds for a fifth one. All use the same settings, 60 rounds with 16 runs of 200 moves each. Afterwards the policy drives 200 new pendulums without noise.
+
+::: {.cb-rows}
+
+| program | return without noise |
+|:--|--:|
+| cut off, with the density of the drawn number | −153 ± 1.1 |
+| squashed and stretched | −158 ± 0.8 |
+| cut off, with the density of the clipped number | −149 ± 1.4 |
+| squashed, not stretched | −298 ± 4.6 |
+| ratio of shape (B, 1), advantage of shape (B,) | −1176 ± 15 |
+
+: Average and standard error over ten seeds, five in the last row {#tbl-pendulum}
+
+:::
+
+For comparison, random torques give −1229. A driver that knows the equations and plans on a fine table, taken from [chapter 41](../41-offline/index.qmd), reaches −139 from the same starts.
+
+![Average return per run during training, with noise. Lines are averages over ten seeds, five for the wrong shape, and bands are standard errors.](figures/pendulum.svg){#fig-continuous-pendulum}
+
+Before these runs we wrote down four predictions. From a few trial runs we knew that the results scatter by about 14 between seeds, so ten seeds can show a difference of 18.
+
+- We expected the wrong density of clipped numbers to cost less than 18 points, because a good critic hides it. It cost nothing that we can see. The average is even 4 points better, with a standard error of 2
+- We expected cutting off and squashing to be within 18 points of each other. The difference is 5 ± 1
+- We expected the program that does not stretch to lose at least 200 points. Compared with the program that cuts off, it lost 145 ± 5, so this prediction was wrong. We had judged from trial runs with fewer rounds. Its curve is still rising in the last round, so with more rounds it would lose less. The planner with half the torque reaches −235
+- We expected the wrong shape to stay below −900. All five runs did
+
+The program with the clipped density and the one that does not stretch have a mistake, and their curves look like learning curves. A curve that goes up doesn't show that a program is right. The tests from this chapter do show the mistakes, and they take a second. The average slope for equal payments must be 0. Every ratio before the first step must be 1. The largest torque that the policy can ask for must be the largest that the motor can give. And the ratio and the advantage must have the same shape.
+
+Why did the wrong density do no harm? It is not harmless in general. The pull towards the middle is proportional to what the critic gets wrong, and for the pendulum the critic becomes good. What we saw in these runs is that the spread shrinks faster, to 0.09 instead of 0.35. We have not tested whether this explains the 4 points.
+
+## What this kind of policy cannot do {#sec-continuous-limits}
+
+A normal distribution has one peak. If going round an obstacle on the left is good and on the right as well, but straight on is bad, the mean of the two good actions is the bad one. [Chapter 30](../30-sac/index.qmd) comes back to this. And all parts of the action are drawn independently, although two motors of one leg may have to work together.
+
+The learner of this chapter throws its runs away after each round, as all methods with a ratio have to. PPO used 192 000 moves for the pendulum. [Chapter 28](../28-ddpg/index.qmd) keeps them in a memory, as DQN did, and has to do without a maximum over actions.
+
+## Exercises
+
+1. For the rail, compute $p$ for $k = 0.25$ with @eq-rail-value, and the better rule that follows from it
+2. A policy has $\mu = 0$ and $\sigma = 0.1$. What is the density at 0? How can it be larger than 1?
+3. Fill in the four functions in `exercise.py` and run it
+4. In the part with 200 estimates, find the number of runs per estimate for which a spread of 0.1 is as good as a spread of 0.5 with 10 runs. As good means that the scatter of the estimates, divided by the exact slope, is the same. Compare it with @tbl-spread
+5. A program squashes with tanh, stores $a$, and computes $u$ back with the inverse function. For which actions does this go wrong, and what would you see?
+6. The gusts do not appear in the best rule. Look at the derivation of @eq-rail-gain and say why. What do they change?
+7. A colleague trains with the correction in the ratio of PPO, and you train without it. Your curves differ. What do you conclude?
+8. Research question. Cutting off and squashing gave nearly the same returns here. In which tasks should they differ? Think of tasks whose best action is at the border most of the time, and of what each does to the slope for the mean there
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $p = (3 + 0.25)/(1 - 0.8 \cdot 0.5625) = 3.25/0.55 = 5.91$. The better rule is $k = 4.727/8.727 = 0.542$
+2. $1/(0.1 \sqrt{2\pi}) = 3.99$. The density is high in a narrow place. The probability of the interval from −0.05 to 0.05 is about $0.38$, below 1 as it must be
+3. One way to write them is
+
+```{.python filename="chapters/27-continuous/solutions.py"}
+def cost_of_gain(k, q, r, gamma):
+    return (q + r * k ** 2) / (1 - gamma * (1 - k) ** 2)
+
+
+def log_density(a, mean, std):
+    return sum(-0.5 * ((x - m) / s) ** 2 - math.log(s) - 0.5 * math.log(2 * math.pi)
+               for x, m, s in zip(a, mean, std))
+
+
+def log_squashed(u, mean, std):
+    slope = sum(2 * (math.log(2) - abs(x) - math.log1p(math.exp(-2 * abs(x)))) for x in u)
+    return log_density(u, mean, std) - slope
+
+
+def to_motor(a, low, high):
+    return low + (a + 1) / 2 * (high - low)
+```
+
+4. About 73 runs. For a single run the variance is 9.2 times the squared slope with a spread of 0.5, and 67 times with 0.1
+5. For $|u|$ above about 9, where tanh is rounded to 1 and the inverse is infinite. The log-density becomes minus infinity or not a number, the loss too, and after one step all weights. With a small number added inside the inverse the program survives, and the density is wrong instead
+6. The gust adds $0.8\,p \cdot 0.25$ to the cost of every action alike, so it has no slope for $a$. It raises $c$, the constant part of the costs, and with it the noise in every estimate
+7. That one of the two programs has a mistake. The correction cancels in the ratio, so with the same random numbers the two must agree up to rounding
+8. There is no solution here. When the mean of a squashed policy is far out, tanh is flat and a change of $u$ hardly changes the action. When a clipped one is far out, the action does not change at all
+:::

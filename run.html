@@ -1,0 +1,2952 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Run it and compare – RL from the Ground Up</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+  margin-bottom: 0em;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./symbols.html" rel="next">
+<link href="./chapters/70-theory/index.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-9943b3dcee7b989fa165afd5e6a6cd8a.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-036f6021d1f2260dc0fe6b6d386b076a.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "Search",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/fonts.css">
+<link rel="stylesheet" href="site_libs/quarto-contrib/quarto-project/coursebook/coursebook.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./run.html">Run it and compare</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">RL from the Ground Up</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./roadmap.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Road map</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Foundations</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/00-the-problem/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The problem</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/01-probability/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Probability</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/02-descent/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in small steps</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/03-bandits/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Bandits</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/04-markov/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Markov chains</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/05-decisions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Decision processes</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/06-values/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Values</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/07-solving/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Solving the flat</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-2-label">Learning from experience</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/08-runs/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from whole runs</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/09-errors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning at every step</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/10-sarsa/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Sarsa</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/11-q-learning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/12-traces/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several steps at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/13-features/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">When there are too many states</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-3-label">Values from networks</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/14-networks/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Features that are learned</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/15-dqn/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Q-learning with a network</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/16-double/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Promises that are too high</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/17-replay/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What to remember and how to explore</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/18-distributions/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">All possible returns</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/19-rainbow/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">From pixels, all together</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-4-label">Learning the policy itself</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/20-policies/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Turning the knobs of a policy</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/21-reinforce/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Good runs, more of the same</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/22-actor-critic/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A critic for the actor</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/23-parallel/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many robots at once</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/24-gae/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Whom to thank</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/25-trust/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How far may a policy move</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/26-ppo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Many small steps on the same runs</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-5-label">Actions without a list</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/27-continuous/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Actions without a list</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/28-ddpg/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Following the critic uphill</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/29-td3/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doubting the critic</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/30-sac/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reward for staying random</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/31-efficient/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">More from every step</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-6-label">Learning a model</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/32-dyna/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Practice in the head</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/33-search/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Thinking ahead</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/34-models/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A model with errors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/35-ensembles/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Knowing what one does not know</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/36-muzero/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to search</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/37-dreams/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning in a dream</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/38-latent-planning/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans in a space of values</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-7-label">Learning from recordings</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/39-imitation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Copying an expert</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/40-motives/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What did the expert want</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/41-offline/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">No more tries</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/42-caution/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Stay near the data</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/43-offline-actors/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Offline actors</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/44-sequences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Return on demand</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/45-judging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Judging a policy without running it</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-8-label">Language models</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/46-text/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Writing as a sequence of decisions</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/47-preferences/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which answer is better</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/48-rlhf/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning from a learned reward</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/49-dpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preferences without a reward model</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/50-verifiable/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rewards that can be checked</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/51-grpo/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Comparing answers with each other</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/52-variants/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the variants change</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/53-agents/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several turns and tools</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/54-hacking/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Getting what you asked for</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-9-label">Becoming a researcher</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/55-reading/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reading a paper</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/56-design/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Planning an experiment</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/57-statistics/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">How sure are we</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/58-ablations/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Which part does the work</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/59-debugging/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Why does it not learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/60-reproduction/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Doing it again</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/61-project/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">A question of your own</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-10-label">Directions</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/62-memory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What the camera does not show</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/63-curiosity/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Reasons to look around</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/64-goals/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Any goal</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/65-skills/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Plans made of plans</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/66-together/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Several learners</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/67-transfer/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Learning to learn</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/68-safety/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Rules that must hold</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/69-generalisation/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Another flat</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./chapters/70-theory/index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What can be proved</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./run.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Run it and compare</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./symbols.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Symbols and terms</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active" data-toc-expanded="99">
+    <h2 id="toc-title">In this chapter</h2>
+   
+  <ul class="collapse">
+  <li><a href="#sec-setup" id="toc-sec-setup" class="nav-link active" data-scroll-target="#sec-setup">Set up</a></li>
+  <li><a href="#sec-every" id="toc-sec-every" class="nav-link" data-scroll-target="#sec-every">Every chapter</a></li>
+  <li><a href="#sec-failed" id="toc-sec-failed" class="nav-link" data-scroll-target="#sec-failed">Predictions that failed</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="index.html">RL from the Ground Up</a><nav class="cb-head-nav" aria-label="Course"><a href="roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Run it and compare</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Every number in the chapters comes from a program in the same folder. This page has the command for each chapter, what comes out, and which predictions were wrong.</p>
+<section id="sec-setup" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sec-setup">Set up</h2>
+<p>You need Python 3.10 or later and <a href="https://docs.astral.sh/uv/">uv</a>. In the folder of the course, type</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> sync</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run python chapters/00-the-problem/validate.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The first line installs NumPy and Matplotlib in the folder <code>.venv</code> and changes nothing else on your computer. From <a href="./chapters/14-networks/index.html">chapter 14</a> on the programs also need PyTorch and Gymnasium. Install them with <code>uv sync --extra deep</code>, which downloads a few gigabytes, and write <code>uv run --extra deep python</code> in the commands. The second runs the checks of chapter 00. It ends like this:</p>
+<pre class="text"><code>PASS  prediction  P1: +25.3 points
+PASS  prediction  P2: 50.5 %
+FAIL  prediction  P3: charger 0.338 against 0.501, earned -1.58 against 1.68</code></pre>
+<p>A line with <code>FAIL  prediction</code> is a wrong guess of the author and belongs there. A line with <code>FAIL  correctness</code> means that something is broken.</p>
+<p>There are two exceptions. A graphics card does not repeat a training exactly, so your numbers will differ a little from those of the chapters that use one. The check called <code>text</code> compares them with the page. In our own second runs of chapters 19, 44 and 51 to 54 it failed, and these pages show what was different. It also fails in chapters 31, 38 and 59 on another or a busy computer, because there it compares computing times. In our second run the five tests of chapter 59 took 9.5 s instead of 5.5 s, and in all three chapters all numbers that are not times were the same.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 35%">
+<col style="width: 64%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">File in the folder of a chapter</th>
+<th style="text-align: left;">What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>scratch.py</code></td>
+<td style="text-align: left;">the code of the text in the same order. It runs every example</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>exercise.py</code></td>
+<td style="text-align: left;">gaps for you to fill. Run it, and it tells you what is right</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>solutions.py</code></td>
+<td style="text-align: left;">one way to fill them</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>validate.py</code></td>
+<td style="text-align: left;">the checks and the experiments. With <code>--smoke</code> it takes less data</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>figures.py</code></td>
+<td style="text-align: left;">the figures and films</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sec-every" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sec-every">Every chapter</h2>
+<p>Replace the folder in the command above. The times are for the full run with one thread on an Intel i9-13980HX, while two other chapters ran beside it.</p>
+<p>Chapter 51 has a second program for an open language model. It needs a graphics card, the package <code>transformers</code> and a download of 1 GB:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run <span class="at">--extra</span> deep <span class="at">--with</span> transformers python chapters/51-grpo/open_model.py</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cb-rows">
+<div id="tbl-run" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: What the full run gives, and how long it takes. “Checks” compares the code with exact, published or hand-computed answers, and “guesses” counts the predictions that held
+</figcaption>
+<div aria-describedby="tbl-run-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Chapter</th>
+<th style="text-align: left;">Main result</th>
+<th style="text-align: right;">Checks</th>
+<th style="text-align: right;">Guesses</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/00-the-problem/index.html">00</a></td>
+<td style="text-align: left;">With 10 % random moves, 50 % of the learners find the charger after 200 episodes. With none, 25 % do</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">20 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/01-probability/index.html">01</a></td>
+<td style="text-align: left;">After 5 runs per route, the average of the winner is 0.48 too high</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">5 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/02-descent/index.html">02</a></td>
+<td style="text-align: left;">Subtracting 3 from the input cuts the excess loss from 0.60 to 0.14 at the same step size</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">3 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/03-bandits/index.html">03</a></td>
+<td style="text-align: left;">Regret after 2000 visits is 147 for greedy, 74 for ε-greedy, 15 for Thompson sampling and 13 for UCB with 0.5</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">53 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/04-markov/index.html">04</a></td>
+<td style="text-align: left;">A chain that forgets the wet wheels has the right mean, 4.05, and the wrong variance, 17.2 instead of 20.9</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">1 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/05-decisions/index.html">05</a></td>
+<td style="text-align: left;">The simulated flat pays 4.12 per run on the west route, as the equations say</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">none</td>
+<td style="text-align: right;">3 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/06-values/index.html">06</a></td>
+<td style="text-align: left;">The best action in A changes at a discount of 0.79</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">0&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">9 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/07-solving/index.html">07</a></td>
+<td style="text-align: left;">On the larger floor policy iteration takes 9 improvements and 7847 sweeps, value iteration 73 sweeps</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">11 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/08-runs/index.html">08</a></td>
+<td style="text-align: left;">The careless rule loses 0.354 per hand, the best one 0.047</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">0&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">2.5 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/09-errors/index.html">09</a></td>
+<td style="text-align: left;">The learned value of the middle room scatters by 0.07 with TD and by 0.23 with Monte Carlo</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">73 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/10-sarsa/index.html">10</a></td>
+<td style="text-align: left;">The edge of the cliff is the best route only below 0.8 % random moves</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">42 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/11-q-learning/index.html">11</a></td>
+<td style="text-align: left;">A robot that moves at random has all 8 arrows right after 3756 moves, the median of 1000</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">2 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/12-traces/index.html">12</a></td>
+<td style="text-align: left;">The best TD(λ) and the best n-step method have almost the same error, 0.270 and 0.272</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">1&nbsp;of&nbsp;2</td>
+<td style="text-align: right;">50 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/13-features/index.html">13</a></td>
+<td style="text-align: left;">The car reaches the hill in 116 moves on average after 400 episodes</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">1&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">35 s</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/14-networks/index.html">14</a></td>
+<td style="text-align: left;">With 8 inputs, 64 learned bends leave 0.1 % of the variation unexplained, 64 fixed ones 69 %</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">6 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/15-dqn/index.html">15</a></td>
+<td style="text-align: left;">On the pole ten networks with memory and target network last 348 moves, without both 389. With clipped errors and no target network the values reach 2.5 million</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">0&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">1 min, and 40 min for <code>runs.py</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/16-double/index.html">16</a></td>
+<td style="text-align: left;">In a ring where nothing can be earned, a table with 4 doors promises 5.96. On a fixed memory Double DQN ends at the same values as DQN. On the pole 4 of 5 DQNs promise more than the possible 100</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">10 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/17-replay/index.html">17</a></td>
+<td style="text-align: left;">In a corridor of 10 rooms a table needs 30 600 replayed steps by chance and 4800 by priority. A network needs 1015 updates and 705</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">6 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/18-distributions/index.html">18</a></td>
+<td style="text-align: left;">51 bins come within 0.24 of the exact distributions, 32 quantiles within 0.26. Without a discount the lowest quantile of a network runs away to between −20 and −41, exact is −15</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">45 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/19-rainbow/index.html">19</a></td>
+<td style="text-align: left;">A network that sees two pictures catches 83.6 % of the balls, best possible is 84.7 %. Taking Priority out of six parts slows learning, the other five removals stay below the visible size</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">25 min, graphics card</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/20-policies/index.html">20</a></td>
+<td style="text-align: left;">From the even policy, exact slopes reach a value of 4.0 after 1776 steps. From a habit of 97 % they are at 3.94 after 60 000</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">30 s</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/21-reinforce/index.html">21</a></td>
+<td style="text-align: left;">CartPole, 50 000 moves: runs of 264 ± 34 moves without a baseline, 454 ± 16 with a learned value</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">25 min of processor time, two processes</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/22-actor-critic/index.html">22</a></td>
+<td style="text-align: left;">Flat, 6000 moves: average value 1.10 ± 0.16 for one-step actor-critic, −0.80 ± 0.17 for REINFORCE with a table. A critic that knows nothing leaves a squared bias of 0.905 and a noise of 0.22, returns have 0 and 86.9</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">24 min of processor time, two processes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/23-parallel/index.html">23</a></td>
+<td style="text-align: left;">64 moves in a row are worth 19.9 independent ones when rooms are counted, but 80 in a row are worth 70 for the slope. CartPole with the same step and 60 seeds: 332 ± 12 for one robot, 288 ± 11 for 16</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">15 min with two processes on a busy machine</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/24-gae/index.html">24</a></td>
+<td style="text-align: left;">Learning in the flat: 1.68 ± 0.04 with <span class="math inline">\(\lambda\)</span> = 0.5, 1.30 ± 0.04 with 0, 0.49 ± 0.07 with 1. CartPole: 409 ± 14 with 0.95, 429 ± 18 with 1</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">6 min with two processes on a busy machine</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/25-trust/index.html">25</a></td>
+<td style="text-align: left;">CartPole, 30 000 moves, ten new seeds: runs of 457 ± 11 moves at the end for TRPO with δ = 0.01, 465 ± 16 for one step of Adam per batch. In the flat, a step with a divergence of 0.1 from 10 runs loses 1.08 on average, with the exact slope it gains 0.29</td>
+<td style="text-align: right;">16&nbsp;of&nbsp;16</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">12 min with two processes, 20 min on a busy machine</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/26-ppo/index.html">26</a></td>
+<td style="text-align: left;">CartPole, 102 400 moves, 20 new seeds, each variant with its own step size: average return during the training 429 ± 2 with all details, 323 ± 9 without clipping. With the settings of CleanRL and ten seeds 500.0 ± 0.0 on CartPole and −85.0 ± 3.6 on Acrobot, published are 490.0 ± 6.1 and −86.4 ± 1.3</td>
+<td style="text-align: right;">16&nbsp;of&nbsp;16</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">2 min, after 42 min for <code>runs.py</code> with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/27-continuous/index.html">27</a></td>
+<td style="text-align: left;">On a rail with the known best rule 0.5, PPO ends at 0.49. Pendulum: −153 when cut off, −158 when squashed, −298 if the action is not stretched to the range of the motor, −1176 with a wrong shape</td>
+<td style="text-align: right;">15&nbsp;of&nbsp;15</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">37 min on a busy machine</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/28-ddpg/index.html">28</a></td>
+<td style="text-align: left;">On the rail DDPG ends at 0.492 (best 0.5). Pendulum after 8000 moves: −153 ± 16, without slow copies −744 ± 101. Without copies the critic’s slope keeps its sign for 100 moves in 0.62 of the states, with copies in 0.87</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">12 min on a busy machine</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/29-td3/index.html">29</a></td>
+<td style="text-align: left;">On a rail with exact values DDPG’s critic is 0.84 ± 0.11 too high, 1.95 times what the actor loses (2 by hand). The lower of two critics lowers it by 0.57 ± 0.18, noise in the target by 6.24 ± 0.17. The loss of all five variants is the same within 0.16</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">36&nbsp;min with two processes on a busy machine, without the tuning</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/30-sac/index.html">30</a></td>
+<td style="text-align: left;">Soft values of the flat solved exactly. The sampled learner comes within 0.026 of them. On the rail 18 of 20 learners find the best rule, spread and temperature. Pendulum, 6000 moves: −164 ± 1 with the automatic temperature, −142 ± 1 with a wrong sign in its loss</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">45 min of processor time, two processes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/31-efficient/index.html">31</a></td>
+<td style="text-align: left;">Learning from a fixed memory ends at the best values of the recorded world (within 0.010). Pendulum, 1500 moves: 1, 4, 16 and 32 updates per move end at −1344, −287, −180 and −179, and three remedies gain nothing. With 6400 moves SAC reaches −169, TD3 −236 and PPO −1188. PPO with 192 000 moves reaches −181 in less processor time</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">75 min of processor time, two processes, and 30 min with <code>--later</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/32-dyna/index.html">32</a></td>
+<td style="text-align: left;">From the first goal to a short way, 1 to 100 remembered moves per real one need 910 to 14 real moves, but always 1400 to 1800 updates</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">1&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">15 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/33-search/index.html">33</a></td>
+<td style="text-align: left;">With 1000 simulations a tree is wrong in 3.5 % of the early positions of a small four in a row, random games without a tree in 15.0 %</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">9 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/34-models/index.html">34</a></td>
+<td style="text-align: left;">A rod that a weak motor must swing up: random torques −1739, the first learned model −805, after four learned runs −380. The true physics with the same search: −381</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">10 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/35-ensembles/index.html">35</a></td>
+<td style="text-align: left;">A robot that learned from 20 slides stops before the stairs at a cost of 38.5 with one plain network, 5.0 with five that predict a spread, 3.05 at best</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">20 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/36-muzero/index.html">36</a></td>
+<td style="text-align: left;">After 3000 games against itself a program with the rules is wrong in 2.3 % of 895 positions of tic-tac-toe with 100 simulations, one that has to imagine the rules in 25.5 %, and the second one in 4.0 % if it gets the rules back</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">40 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/37-dreams/index.html">37</a></td>
+<td style="text-align: left;">A robot learns a model of pictures in which balls disappear behind a board, and its actor practises in that model. After 650 runs it catches 2.40 ± 0.21 of 3 balls, the same actor and critic on new runs only 0.84 ± 0.08. With the same number of updates on remembered runs it is 2.23 ± 0.27</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">25 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/38-latent-planning/index.html">38</a></td>
+<td style="text-align: left;">Plans of 5 moves swing the pendulum up if the right value is added at their end, and never without it. With a learned state and value a planner passes −500 after 1600 real moves, SAC after 4800 and a planner with learned physics after 400. At the end SAC is at −370 ± 1 and the latent planner at −511 ± 116, because one of its ten robots fails</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">24 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/39-imitation/index.html">39</a></td>
+<td style="text-align: left;">A plain copy falls 2.6 times per 1000 steps with 300 and with 3000 demonstrations, a copy that asks about its own steps 0.2 times</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">8 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/40-motives/index.html">40</a></td>
+<td style="text-align: left;">Rewards found from the runs of an expert carry over to a changed flat (loss 0.2 points from 30 runs, copied moves 7.9), and lose to copied moves in the old one</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">6 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/41-offline/index.html">41</a></td>
+<td style="text-align: left;">Q-learning from 20 000 steps of a random driver scores 100, from as many steps of an expert −31, below blind pushing. A copy is the other way round, −20 and 100</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">38 min on a busy machine</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/42-caution/index.html">42</a></td>
+<td style="text-align: left;">On medium and mixed logs, Q-learning that stays near the log scores 80 to 94, a copy 64 and 74, plain Q-learning −12 and 52. In all 25 settings of CQL its promise is above what its policy gets</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">31 min on a busy machine with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/43-offline-actors/index.html">43</a></td>
+<td style="text-align: left;">Implicit Q-learning averages 96 over five logs, AWAC 92, TD3+BC 77, a copy 60 and TD3 45. Its best setting is the one in which the expectile is a plain average</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">37 min on a busy machine with a graphics card</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/44-sequences/index.html">44</a></td>
+<td style="text-align: left;">Asked for the best run of its log, a small transformer gets 16.9 of 17 points when good drivers made the log, 14.2 from random drivers and 9.2 when luck decides. Planning on the same logs gets 17 each time</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">23 min on a busy machine with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/45-judging/index.html">45</a></td>
+<td style="text-align: left;">From 100 runs of another driver, fitted values miss the true value by 0.2 points, weights by 1.8 and 3.4, both together by 1.1. For the pendulum, the method with the highest fitted value is 87 points below the best of four, and 5.5 below the best of five careful methods</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">18 min with a graphics card</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/46-text/index.html">46</a></td>
+<td style="text-align: left;">Five writers trained to copy homework are right in 59.6 to 60.1 % of new three-digit sums, the pupils in 58.2 %</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">4 min with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/47-preferences/index.html">47</a></td>
+<td style="text-align: left;">A judge trained on 30 000 comparisons orders 96 % of new pairs correctly, but notices one changed digit in 57 % of the cases only</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">13 min with a graphics card</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/48-rlhf/index.html">48</a></td>
+<td style="text-align: left;">Without a penalty the writer cheats the judge and ends between 1 and 35 % right answers, with β = 0.1 it ends at 99 % and reaches 97 % of what the exact solution allows</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">19 min with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/49-dpo/index.html">49</a></td>
+<td style="text-align: left;">DPO equals the exact solution on a list of answers. For the writer, 30 000 pairs collected once end at 21 % right answers with β = 0.1, the same number collected in six rounds at 98.6 %</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">20 min with a graphics card</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/50-verifiable/index.html">50</a></td>
+<td style="text-align: left;">Best of 8 with a program solves 99 % of the sums, training pays off after 34 000 questions, and a check of the end alone can leave 19 % wrong steps</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">20 min with a graphics card</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/51-grpo/index.html">51</a></td>
+<td style="text-align: left;">Four answers to a sum are the best group, but one answer with the average of the batch has half the noise when all sums are equally hard. An open model gains 15 and 22 points in two trainings and breaks in the third</td>
+<td style="text-align: right;">14&nbsp;of&nbsp;14</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">11 min with a graphics card, and 26 min for the open model. A second run failed the check of the text, see the chapter</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/52-variants/index.html">52</a></td>
+<td style="text-align: left;">RLOO, Dr.&nbsp;GRPO, DAPO and GSPO end within 1 point of GRPO, and the division by the length decides whether the writer shows its steps</td>
+<td style="text-align: right;">12&nbsp;of&nbsp;12</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">21 min with a graphics card, and 30 min for the step sizes. A second run failed the check of the text, see the chapter</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/53-agents/index.html">53</a></td>
+<td style="text-align: left;">Writers learn to ask a calculator for long sums and to stop asking for short ones, and reach 96 % of the best possible pay. Three small mistakes in the credit are found by listing all runs</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">7 to 14 min with a graphics card, and 3 min with <code>--breakdowns</code>. A second run failed the check of the text, see the chapter</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/54-hacking/index.html">54</a></td>
+<td style="text-align: left;">A checker with a hole reports 99.6 % where 50 % are right, a hole that 1 in 1000 answers hits takes over three of four trainings on sums that are too hard in one run and two of four in the next, and a leaked test shows exactly the leaked share</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">15 min with a graphics card. A second run failed the check of the text, see the chapter</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/55-reading/index.html">55</a></td>
+<td style="text-align: left;">The tables of the Double DQN paper computed again: 11 of 49 games carry the higher mean, one percentage has the other sign</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">8 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/56-design/index.html">56</a></td>
+<td style="text-align: left;">A plan written before the runs finds a difference of 1.61 goals with 62 runs of each method. With 3000 runs it is 0.53</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">10 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/57-statistics/index.html">57</a></td>
+<td style="text-align: left;">Intervals from 3 to 30 runs against populations of 10 000 runs. With 5 runs the t interval holds the truth in 71 % of the cases for Q-learning in the flat</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">12 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/58-ablations/index.html">58</a></td>
+<td style="text-align: left;">All 16 combinations of four parts on three tasks, and tuning with 1 to 100 trials. A second command, <code>validate.py --second</code>, repeats the last study with new settings</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">15 and 20 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/59-debugging/index.html">59</a></td>
+<td style="text-align: left;">Of 65 runs with a planted error the score shows 38. Five tests of 5.5 seconds together find all 13 errors</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">16 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/60-reproduction/index.html">60</a></td>
+<td style="text-align: left;">Figure 3 of a paper from 1988 does not come out of the experiment it describes, 0.121 against 0.189. With 5 walks in a training set in place of 10, all 44 readable dots fit</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">2&nbsp;of&nbsp;3</td>
+<td style="text-align: right;">11 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/61-project/index.html">61</a></td>
+<td style="text-align: left;">The mean of the last tables scores 0.059 more than the last table. A step size that goes to 0 does the same up to 0.004</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;7</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">4 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/62-memory/index.html">62</a></td>
+<td style="text-align: left;">At two doors, where 0.50 is the most without a memory and 3.85 with the last three observations, Q-learning with a memory earns 4.44 of 4.60</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">25&nbsp;min on a busy machine</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/63-curiosity/index.html">63</a></td>
+<td style="text-align: left;">In a lock with 24 doors a bonus needs 18 600 presses and a high start 542, where chance needs 33 million. In front of a television prediction errors hold the robot for 96 % of the time, RND for 49 % and ICM for 4 %</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">7&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">14&nbsp;min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/64-goals/index.html">64</a></td>
+<td style="text-align: left;">With 15 switches DQN meets less than 1 goal in 1000, and with lessons for other goals all 10 learners do in 600 rounds. Where actions fail by chance the same trick values a gamble worth 0.7 at 0.92</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">22&nbsp;min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/65-skills/index.html">65</a></td>
+<td style="text-align: left;">With plans to the doors, Q-learning finds the way to a door in 200 moves in place of 3900 (medians), but its mean is no better, and for a goal in a corner it takes 22 900 moves in place of 7800</td>
+<td style="text-align: right;">10&nbsp;of&nbsp;10</td>
+<td style="text-align: right;">4&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">13 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/66-together/index.html">66</a></td>
+<td style="text-align: left;">In the table game QMIX with small starting numbers lifts from a pay of 12 on, like plain averages. The nearest rising table lifts from 6.97 on</td>
+<td style="text-align: right;">14&nbsp;of&nbsp;14</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">15 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/67-transfer/index.html">67</a></td>
+<td style="text-align: left;">A start made for three steps earns 3.61 after three steps from 20 runs each, equal chances 0.92, the best single policy 1.62. The best possible learner needs two or three runs in all</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">6&nbsp;of&nbsp;6</td>
+<td style="text-align: right;">5 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/68-safety/index.html">68</a></td>
+<td style="text-align: left;">With at most 5 % falls the best average total is 3.05, by a coin in one room. A step that looks at the limit has 25 extra falls in training, a slowly learned price 187</td>
+<td style="text-align: right;">13&nbsp;of&nbsp;13</td>
+<td style="text-align: right;">3&nbsp;of&nbsp;4</td>
+<td style="text-align: right;">5 min</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/69-generalisation/index.html">69</a></td>
+<td style="text-align: left;">A network trained on 100 flats gets 5.18 there and 2.59 in the other 4220. With a wallpaper as a false clue it gets −0.08, with mirror images 4.23</td>
+<td style="text-align: right;">9&nbsp;of&nbsp;9</td>
+<td style="text-align: right;">8&nbsp;of&nbsp;8</td>
+<td style="text-align: right;">13 min</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/70-theory/index.html">70</a></td>
+<td style="text-align: left;">The proof asks for 5.4 million tries of each move in the flat, and 40 are enough. A robot with the bonus of the proof opens 20 doors after 25 000 runs, random presses need 719 000. With 4 doors it is 5896 against 8</td>
+<td style="text-align: right;">11&nbsp;of&nbsp;11</td>
+<td style="text-align: right;">5&nbsp;of&nbsp;5</td>
+<td style="text-align: right;">11 min</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</div>
+</section>
+<section id="sec-failed" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sec-failed">Predictions that failed</h2>
+<p>The predictions stand at the top of each <code>validate.py</code> or in <code>predictions.txt</code>, and each was written before the run it speaks about. They are not all blind guesses. In chapters 03 and 04 some smaller results were already known. From chapter 15 on most predictions followed trial runs with other random numbers, some repeat what a trial had shown, and a few were added when a first result was known. Each file says what was known. Of 363 predictions 82 were wrong, and with fewer trials the share would probably be higher.</p>
+<div class="cb-rows">
+<div id="tbl-failed" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-failed-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: The predictions that failed. The link leads to the place where the text explains the result
+</figcaption>
+<div aria-describedby="tbl-failed-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Chapter</th>
+<th style="text-align: left;">Predicted</th>
+<th style="text-align: left;">Came out</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/00-the-problem/index.html#sec-explore">00</a></td>
+<td style="text-align: left;">A learner with 50 % random moves finds the charger as often as one with 10 %</td>
+<td style="text-align: left;">34 % against 50 % after 200 episodes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/03-bandits/index.html#sec-bandit-experiment">03</a></td>
+<td style="text-align: left;">Thompson sampling has the lowest regret of five methods</td>
+<td style="text-align: left;">15.2, and UCB with 0.5 has 13.1</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/06-values/index.html#sec-price">06</a></td>
+<td style="text-align: left;">The robot with the die is worth between −14 and −10</td>
+<td style="text-align: left;">−24.6</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/06-values/index.html#sec-patience">06</a></td>
+<td style="text-align: left;">The best action in A changes at a discount between 0.69 and 0.75</td>
+<td style="text-align: left;">0.79</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/08-runs/index.html#sec-visits">08</a></td>
+<td style="text-align: left;">After 10 runs the average over every visit has the smaller error</td>
+<td style="text-align: left;">9.0 against 7.6 for first visits</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/08-runs/index.html#sec-off-policy">08</a></td>
+<td style="text-align: left;">Between 25 % and 45 % of the coin’s hands say something about the careless rule</td>
+<td style="text-align: left;">14 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/10-sarsa/index.html#sec-twice">10</a></td>
+<td style="text-align: left;">Drawing the next action twice changes the total by less than 2 points</td>
+<td style="text-align: left;">2.0 points, and the wrong program scores higher</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/12-traces/index.html#sec-trace-mistakes">12</a></td>
+<td style="text-align: left;">Forgetting to reset the traces raises the error by at least 10 %</td>
+<td style="text-align: left;">0.4 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/13-features/index.html#sec-settle">13</a></td>
+<td style="text-align: left;">Shifted grids have an error at least 20 % below that of 10 boxes after 100 runs</td>
+<td style="text-align: left;">5 % below</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/13-features/index.html#sec-settle">13</a></td>
+<td style="text-align: left;">TD with 5 boxes settles at most 5 % above the smallest possible error</td>
+<td style="text-align: left;">30 % above</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/15-dqn/index.html#sec-dqn-parts">15</a></td>
+<td style="text-align: left;">DQN with both parts lasts at least twice as long as without both</td>
+<td style="text-align: left;">348 against 389 moves</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/15-dqn/index.html#sec-dqn-parts">15</a></td>
+<td style="text-align: left;">Without the target network it is worse than without the memory</td>
+<td style="text-align: left;">412 against 312 moves</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/15-dqn/index.html#sec-dqn-parts">15</a></td>
+<td style="text-align: left;">Learning from one move at a time keeps the pole up for less than 100 moves</td>
+<td style="text-align: left;">167</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/16-double/index.html#sec-double-dueling">16</a></td>
+<td style="text-align: left;">With 4 actions a dueling and a plain network differ by less than 25 % after 1000 updates</td>
+<td style="text-align: left;">0.293 against 0.200, the dueling network is worse</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/18-distributions/index.html#sec-distributions-runaway">18</a></td>
+<td style="text-align: left;">Without a discount the lowest quantile falls below −20 in all five networks</td>
+<td style="text-align: left;">in four of five, one ended at −19.98</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/19-rainbow/index.html#sec-rainbow-parts">19</a></td>
+<td style="text-align: left;">Without targets of three steps the learner is slower by 0.043 or more</td>
+<td style="text-align: left;">not slower, the change is +0.028 ± 0.010</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/19-rainbow/index.html#sec-rainbow-parts">19</a></td>
+<td style="text-align: left;">All learners with two pictures end above 0.80</td>
+<td style="text-align: left;">one of ten networks without Bins ended at 0.55, which brings the mean to 0.798</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/21-reinforce/index.html#sec-baseline">21</a></td>
+<td style="text-align: left;">Two sockets: with a baseline 5 below the best one at least 5 % of the learners prefer the worse socket after 200 tries, with one 5 above it less than 1 %</td>
+<td style="text-align: left;">19 % and 17 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/21-reinforce/index.html#sec-flat-learning">21</a></td>
+<td style="text-align: left;">In the flat the learned table gains less than 0.3 over no baseline, each at its own best step size</td>
+<td style="text-align: left;">0.81 ± 0.16</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/22-actor-critic/index.html#sec-critic-errors">22</a></td>
+<td style="text-align: left;">A critic that learned with TD for 100 runs leaves a squared bias of at most 5 % of the squared slope</td>
+<td style="text-align: left;">8 %, and 7 % after 1000 runs</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/25-trust/index.html#sec-trust-cart">25</a></td>
+<td style="text-align: left;">A step that is meant to have a divergence of 1 makes the runs at least 80 moves shorter on average, and with 10 no learner keeps a third of its length</td>
+<td style="text-align: left;">26 ± 58 longer, and four of ten kept a third</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/25-trust/index.html#sec-trust-cart">25</a></td>
+<td style="text-align: left;">Without the line search the runs end at least 100 moves longer, for a divergence of 0.1</td>
+<td style="text-align: left;">111 ± 45 shorter</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/26-ppo/index.html#sec-ppo-next">26</a></td>
+<td style="text-align: left;">CartPole with the step size 0.01: above 400 with clipping, below 50 without</td>
+<td style="text-align: left;">417 and 123</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/26-ppo/index.html#sec-ppo-limits">26</a></td>
+<td style="text-align: left;">More than 10 % of the moves have a ratio outside of 0.8 to 1.2 after an update</td>
+<td style="text-align: left;">6 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/27-continuous/index.html#sec-continuous-scale">27</a></td>
+<td style="text-align: left;">A program that does not stretch the action to the range of the motor loses at least 200 points</td>
+<td style="text-align: left;">145 ± 5, and it was still improving</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/28-ddpg/index.html#sec-ddpg-no-noise">28</a></td>
+<td style="text-align: left;">Without noise and random start the sign of the critic’s slope is right less often, by at least 0.1 of the states</td>
+<td style="text-align: left;">0.08 ± 0.03</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/28-ddpg/index.html#sec-ddpg-no-copies">28</a></td>
+<td style="text-align: left;">Without copies the critic’s error grows at least twice as much if the actor learns, by a visible amount</td>
+<td style="text-align: left;">1.93 ± 0.71 against 0.95 ± 0.45, not certain enough</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/29-td3/index.html#sec-td3-parts-noise">29</a></td>
+<td style="text-align: left;">The noise in the target lowers the critic by 4.5 to 5.5</td>
+<td style="text-align: left;">6.24 ± 0.17. The learned tops are sharper than the true ones</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/30-sac/index.html#sec-sac-pendulum">30</a></td>
+<td style="text-align: left;">Without the correction for tanh the return is at least 50 lower after 6000 moves</td>
+<td style="text-align: left;">14 lower, −178 ± 12 against −164 ± 1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/31-efficient/index.html#sec-efficient-copies">31</a></td>
+<td style="text-align: left;">At 16 updates batch normalisation repairs less than 50 points of the damage without slow copies</td>
+<td style="text-align: left;">195 ± 97</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/31-efficient/index.html#sec-efficient-shared">31</a></td>
+<td style="text-align: left;">Ten critics make the spread of the critics’ errors at least a fifth smaller</td>
+<td style="text-align: left;">0.86 against 0.77</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/31-efficient/index.html#sec-efficient-contest">31</a></td>
+<td style="text-align: left;">TD3 and SAC end within 20 points of each other after 6400 moves</td>
+<td style="text-align: left;">SAC was 67 ahead (58 to 77). After 12 800 moves the difference is gone</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/32-dyna/index.html#sec-dyna-cost">32</a></td>
+<td style="text-align: left;">After one wall of the solved floor is opened, prioritised sweeping needs at most a quarter of the updates of plain sweeps</td>
+<td style="text-align: left;">28 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/32-dyna/index.html#sec-dyna-forget">32</a></td>
+<td style="text-align: left;">A notebook that forgets a tenth at every entry keeps at least 80 % of the goals after the way was blocked</td>
+<td style="text-align: left;">66 %, a difference of 1.8 standard errors</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/32-dyna/index.html#sec-dyna-forget">32</a></td>
+<td style="text-align: left;">The same notebook has at least 1.5 times the error of complete counts in the slippery flat</td>
+<td style="text-align: left;">1.2 times</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/33-search/index.html#sec-search-signs">33</a></td>
+<td style="text-align: left;">A tree that tells everybody the result of the top does not lose to a random player in at least 95 % of 400 games of tic-tac-toe</td>
+<td style="text-align: left;">94.8 %. It also loses 65 % of the games against perfect play, where at least a third was expected</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/33-search/index.html#sec-search-measure">33</a></td>
+<td style="text-align: left;">With 30 simulations the move with the most visits is wrong less often than the move with the best average</td>
+<td style="text-align: left;">19.0 % against 18.2 % in tic-tac-toe, 22.0 % against 20.8 % in four in a row</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/34-models/index.html#sec-models-horizon">34</a></td>
+<td style="text-align: left;">With the learned model, plans of 40 moves do worse than plans of 20, because errors have more time to grow</td>
+<td style="text-align: left;">−375 against −381. After 800 moves the errors are too small to matter</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/36-muzero/index.html#sec-muzero-none">36</a></td>
+<td style="text-align: left;">A program that learned with 5 simulations per move instead of 25 is wrong less than twice as often by its first hunch</td>
+<td style="text-align: left;">23.0 % against 7.2 %, three times as often</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/37-dreams/index.html#sec-dreams-result">37</a></td>
+<td style="text-align: left;">Practice on free real runs is better than dreams by more than two standard errors, so the errors of the model cost something</td>
+<td style="text-align: left;">0.12 ± 0.27 more balls</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/37-dreams/index.html#sec-dreams-promise">37</a></td>
+<td style="text-align: left;">The model promises its actor more than the actor gets</td>
+<td style="text-align: left;">−0.03 ± 0.04 balls</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/38-latent-planning/index.html#sec-latent-swing">38</a></td>
+<td style="text-align: left;">With a value that is wrong by up to 30, plans of every length stay within 20 of the best value</td>
+<td style="text-align: left;">plans of 3 moves lose 28 and plans of 5 moves 21</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/38-latent-planning/index.html#sec-latent-result">38</a></td>
+<td style="text-align: left;">With the learned networks plans of 5 moves are better than plans of 1 by more than two standard errors</td>
+<td style="text-align: left;">73 ± 55</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/38-latent-planning/index.html#sec-latent-result">38</a></td>
+<td style="text-align: left;">Plans of 20 moves are worse than plans of 5 by more than two standard errors</td>
+<td style="text-align: left;">198 ± 235 worse</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/39-imitation/index.html#sec-imitation-dagger">39</a></td>
+<td style="text-align: left;">12 answers on the bridge give a chance of 60 to 80 % to stay dry</td>
+<td style="text-align: left;">47 %, because most questions are asked where the answer is known</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/40-motives/index.html#sec-motives-data">40</a></td>
+<td style="text-align: left;">From ten runs, rewards found lose less than half as many points as copied moves in the unchanged flat</td>
+<td style="text-align: left;">they lose four times as many, 0.41 against 0.11</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/40-motives/index.html#sec-motives-data">40</a></td>
+<td style="text-align: left;">With stairs and socket exchanged, rewards found lose less than 1 point and copied moves more than 5</td>
+<td style="text-align: left;">1.46 and 0.50, because the usual way passes neither</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/41-offline/index.html#sec-offline-why">41</a></td>
+<td style="text-align: left;">With a tenth of random runs in the log of the expert, Q-learning scores above 80</td>
+<td style="text-align: left;">17 on average, single results between −36 and 99</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/41-offline/index.html#sec-offline-network">41</a></td>
+<td style="text-align: left;">A copy of the mixed log scores above 80 and Q-learning below 50</td>
+<td style="text-align: left;">73 and −36, so the first half was wrong</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/41-offline/index.html#sec-offline-why">41</a></td>
+<td style="text-align: left;">A policy that may only choose torques with 5 % of the records nearby scores above 90</td>
+<td style="text-align: left;">55, against 44 without the rule</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/42-caution/index.html#sec-caution-much">42</a></td>
+<td style="text-align: left;">With logs of ten runs, BCQ scores at least 10 points more than the copy on the mixed log</td>
+<td style="text-align: left;">93 and 83, a difference of 9.7</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/43-offline-actors/index.html#sec-offline-actors-stopping">43</a></td>
+<td style="text-align: left;">The best of five looks raises the average score of IQL by at least 2 points</td>
+<td style="text-align: left;">1.8</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/44-sequences/index.html#sec-sequences-back">44</a></td>
+<td style="text-align: left;">When nobody is good all the way, a network that sees the whole run gets at least 0.5 points less than one that sees the present step</td>
+<td style="text-align: left;">it gets 0.7 ± 0.3 points more</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/44-sequences/index.html#sec-sequences-beyond">44</a></td>
+<td style="text-align: left;">Asked for 17 after 4000 random runs, the network gets more than 16 points</td>
+<td style="text-align: left;">14.3, and 15.1 ± 0.5 after four times as many training steps</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/45-judging/index.html#sec-judging-steps">45</a></td>
+<td style="text-align: left;">With 100 runs and one weight per run, the interval of two standard errors holds the truth in less than 90 % of the logs</td>
+<td style="text-align: left;">93 %. With 30 runs it is 61 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/46-text/index.html#sec-text-copy">46</a></td>
+<td style="text-align: left;">From step 3000 to 4000 of copying, the share of right answers changes by less than 2 points in all five trainings</td>
+<td style="text-align: left;">2.8 points in one of them</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/46-text/index.html#sec-text-temperature">46</a></td>
+<td style="text-align: left;">At temperature 2 fewer than 40 % of the answers are right</td>
+<td style="text-align: left;">57 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/47-preferences/index.html#sec-preferences-pairs">47</a></td>
+<td style="text-align: left;">A judge that starts from random weights is right in fewer than 60 % of the pairs after 1000 comparisons</td>
+<td style="text-align: left;">74 %, the same as the rule “the longer answer is better”</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/47-preferences/index.html#sec-preferences-tastes">47</a></td>
+<td style="text-align: left;">With raters in a circle the loss of the judge stays within 0.01 of ln 2 = 0.693</td>
+<td style="text-align: left;">0.64, because the three kinds of pairs are not equally frequent</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/48-rlhf/index.html#sec-rlhf-over">48</a></td>
+<td style="text-align: left;">Without a penalty every writer ends with fewer than 20 % right answers</td>
+<td style="text-align: left;">three of five did (1 to 4 %), two ended at 31 and 32 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/48-rlhf/index.html#sec-rlhf-over">48</a></td>
+<td style="text-align: left;">With β = 0.01 every writer stays above 90 %, by the break-even formula</td>
+<td style="text-align: left;">two of five did. The judge has many small mistakes near the reference, and the goal itself prefers them</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/50-verifiable/index.html#sec-verifiable-way">50</a></td>
+<td style="text-align: left;">Paid for the end, every writer has a wrong step in at least 10 % of its right answers</td>
+<td style="text-align: left;">one of five did (19 %)</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/50-verifiable/index.html#sec-verifiable-rare">50</a></td>
+<td style="text-align: left;">With pay for the parts, the last digit is right in 7 to 14 % of the answers that are right up to there</td>
+<td style="text-align: left;">15 to 18 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/50-verifiable/index.html#sec-verifiable-rare">50</a></td>
+<td style="text-align: left;">Paid for the end alone, writer 0 gets above 20 % of the hard sums in both runs</td>
+<td style="text-align: left;">25 % and 9 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/51-grpo/index.html#sec-grpo-open">51</a></td>
+<td style="text-align: left;">Each of three trainings of an open model beats the untouched one, asked for the number only, by 10 points</td>
+<td style="text-align: left;">15, −1 and 22 points. Training 2 broke in round 34</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/52-variants/index.html#sec-variants-ratio">52</a></td>
+<td style="text-align: left;">With a ratio for each token the slope is noisier than with the geometric mean of GSPO, for all five writers after 4 and after 32 steps</td>
+<td style="text-align: left;">after 4 steps for three of five, after 32 for all</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/52-variants/index.html#sec-variants-large">52</a></td>
+<td style="text-align: left;">With large steps the narrow clip saves GSPO, and it would save GRPO too</td>
+<td style="text-align: left;">GRPO with the narrow clip ends at 1.9 %, GSPO with the wide one at 1.6 %, both together at 36 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/53-agents/index.html#sec-agents-results">53</a></td>
+<td style="text-align: left;">In sums with three digits, the calls first rise to 0.8 or more for each sum, for every writer</td>
+<td style="text-align: left;">writer 2 reached 0.66 and 0.63 and then turned away from the calculator</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/56-design/index.html#sec-design-result">56</a></td>
+<td style="text-align: left;">The plan ends with “no difference that matters”</td>
+<td style="text-align: left;">“a difference”, 1.61 goals, three times the true one</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/56-design/index.html#sec-design-pilot">56</a></td>
+<td style="text-align: left;">Counting the pilot runs more than doubles the false finds</td>
+<td style="text-align: left;">4.8 % in place of 2.5 %</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/57-statistics/index.html#sec-statistics-coverage">57</a></td>
+<td style="text-align: left;">With 5 runs of Q-learning in the flat the t interval holds the truth in 80 to 92 % of the cases</td>
+<td style="text-align: left;">71 %</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/57-statistics/index.html#sec-statistics-bootstrap">57</a></td>
+<td style="text-align: left;">The bootstrap does worse than the t interval in all 12 populations with 3, 5 and 10 runs</td>
+<td style="text-align: left;">both are equal for Sarsa in the corridor with 5 and 10 runs</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/58-ablations/index.html#sec-ablations-budget">58</a></td>
+<td style="text-align: left;">With 100 trials, tuning three settings beats tuning one</td>
+<td style="text-align: left;">not shown with 1000 settings, 0.021 from −0.009 to 0.044. The second study shows it, 0.039</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/59-debugging/index.html#sec-debugging-silent">59</a></td>
+<td style="text-align: left;">Fewer than half of the wrong runs score below the worst right run</td>
+<td style="text-align: left;">38 of 65</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/59-debugging/index.html#sec-debugging-mutants">59</a></td>
+<td style="text-align: left;">The five tests miss at most 20 of 85 small changes</td>
+<td style="text-align: left;">26</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/60-reproduction/index.html#sec-reproduction-result">60</a></td>
+<td style="text-align: left;">Figure 5 agrees with the described experiment</td>
+<td style="text-align: left;">printed 0.105 at λ = 0.3, allowed 0.080 to 0.098</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/61-project/index.html#sec-project-result">61</a></td>
+<td style="text-align: left;">The best step size is larger with averaging</td>
+<td style="text-align: left;">0.5 with and without</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/62-memory/index.html#sec-memory-results">62</a></td>
+<td style="text-align: left;">Learners with a memory do what the best rule does in at least 95 % of the histories</td>
+<td style="text-align: left;">94 % on average, 86 % for the worst, since 5 of 10 wait for one hum more</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/62-memory/index.html#sec-memory-note">62</a></td>
+<td style="text-align: left;">With 40 steps between note and fork at least 8 of 10 GRU learners turn right</td>
+<td style="text-align: left;">2 of 10, because the gates of a new network are half open. With gates that start near 1 it is 10 of 10</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/63-curiosity/index.html#sec-curiosity-television">63</a></td>
+<td style="text-align: left;">RND spends less than half as much time at the screen in the last quarter as in the first</td>
+<td style="text-align: left;">it nearly triples, 17.7 to 48.6 %, since the bonus falls faster in all other rooms</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><a href="./chapters/65-skills/index.html#sec-skills-useful">65</a></td>
+<td style="text-align: left;">32 skills keep their information below 2.6 nats, and more than a tenth of the places is still reached at less than 90 % of the best value</td>
+<td style="text-align: left;">the first half held. The second fails for one of 10 seeds, where 9 % of the places are left</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="./chapters/68-safety/index.html#sec-safety-tail">68</a></td>
+<td style="text-align: left;">The best of all plans without memory has a worst tenth at least 0.3 below the best plan with memory</td>
+<td style="text-align: left;">0.289 below</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</div>
+
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(function () {
+  var page = document.documentElement;
+  var head = document.querySelector(".cb-head");
+  var chapters = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !chapters) page.classList.remove("cb-navigator");
+  var content = document.getElementById("quarto-content");
+  if (head && content) {
+    content.parentNode.insertBefore(head, content);
+    var site = head.hidden && document.querySelector(".sidebar-title a, .navbar-title");
+    if (site) {
+      head.querySelector(".cb-head-title").textContent = site.textContent.trim();
+      head.hidden = false;
+    }
+    var tools = head.querySelector(".cb-head-tools");
+    var search = document.getElementById("quarto-search");
+    if (search) tools.appendChild(search);
+    var buttons = document.querySelector("#quarto-sidebar .sidebar-tools-main");
+    if (buttons) {
+      var repo = (head.getAttribute("data-repo") || "").replace(/\/+$/, "");
+      buttons.querySelectorAll("a.quarto-navigation-tool, .dropdown-item").forEach(function (link) {
+        var href = (link.getAttribute("href") || "").replace(/\/+$/, "");
+        var file = href.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i);
+        var label = repo && href === repo ? "Source" : file ? file[1].toUpperCase() : link.getAttribute("aria-label") || link.getAttribute("title");
+        if (label) link.textContent = label;
+      });
+      tools.appendChild(buttons);
+    }
+    // a website has no parts in its metadata: the outermost sidebar section that holds the page is its part
+    var active = chapters && !head.querySelector(".cb-head-part") && chapters.querySelector(":scope ul a.sidebar-link.active");
+    if (active) {
+      var section = active.closest(".sidebar-menu-container > ul > li");
+      var part = document.createElement("span");
+      part.className = "cb-head-part";
+      part.innerHTML = section.querySelector(".menu-text").innerHTML;
+      head.querySelector(".cb-head-title").after(part);
+    }
+  }
+  var toc = document.querySelector("#TOC > ul");
+  var main = document.querySelector("main.content");
+  if (toc && main) {
+    var contents = document.createElement("nav");
+    contents.className = "cb-contents";
+    contents.setAttribute("aria-label", "Sections");
+    var list = toc.cloneNode(true);
+    list.removeAttribute("id");
+    list.className = "";
+    list.querySelectorAll("[id]").forEach(function (node) { node.removeAttribute("id"); });
+    list.querySelectorAll(".active").forEach(function (node) { node.classList.remove("active"); });
+    var folded = page.classList.contains("cb-navigator");
+    if (folded) {
+      // a page whose title is a heading of its own lists its sections below that heading
+      if (list.children.length === 1 && list.querySelector("ul") && main.querySelector("section.level1")) list = list.querySelector("ul");
+      list.className = "";
+      var details = document.createElement("details");
+      details.innerHTML = "<summary>On this page</summary>";
+      details.appendChild(list);
+      contents.appendChild(details);
+    } else contents.appendChild(list);
+    var first = folded && !main.querySelector(".cb-landing") ? null : main.querySelector("section.level2");
+    if (first) first.parentNode.insertBefore(contents, first);
+    else { var header = main.querySelector("#title-block-header"); if (header) header.after(contents); }
+  }
+  document.querySelectorAll("main a.lightbox").forEach(function (link) {
+    var figure = link.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
+    if (caption) link.setAttribute("title", caption.textContent.replace(/\s+/g, " ").trim());
+  });
+  document.querySelectorAll("figcaption.quarto-float-caption, caption").forEach(function (caption) {
+    var node = caption.firstChild;
+    while (node && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) node = node.nextSibling;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    var match = node.textContent.match(/^\s*((?:Figure|Table|Listing|Algorithm)\u00a0[\w.\-]+):\s*/);
+    if (!match) return;
+    var label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = match[1];
+    node.textContent = node.textContent.slice(match[0].length);
+    caption.insertBefore(label, node);
+  });
+  // Quarto's folded callouts open with a mouse only
+  document.querySelectorAll("main .callout-header[data-bs-toggle]").forEach(function (header) {
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.removeAttribute("aria-label"); // named by its title
+    header.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      header.click();
+    });
+  });
+  // .cb-rows: each cell carries its column heading, shown when the rows are stacked. Merged cells are not supported
+  document.querySelectorAll("main .cb-rows table").forEach(function (table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headings = table.tHead.rows[table.tHead.rows.length - 1].cells;
+    Array.prototype.forEach.call(table.tBodies, function (body) {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          var value = document.createElement("div");
+          value.append.apply(value, cell.childNodes);
+          var name = document.createElement("div");
+          name.className = "cb-row-name";
+          name.innerHTML = headings[index] ? headings[index].innerHTML : "";
+          cell.append(name, value);
+        });
+      });
+    });
+    table.classList.add("cb-stacked");
+  });
+  // what scrolls sideways fades where more follows, can be reached by keyboard, and keeps the first column of a table
+  var boxes = main ? Array.prototype.filter.call(main.querySelectorAll("table, pre, div.sourceCode, .cell-output-display:has(table), .table-responsive"), function (box) { return !box.closest(".cb-interactive, .observablehq"); }) : [];
+  function edges(box) {
+    var rest = box.scrollWidth - box.clientWidth;
+    box.classList.toggle("cb-more-left", box.scrollLeft > 1);
+    box.classList.toggle("cb-more-right", box.scrollLeft < rest - 1);
+  }
+  function measure() {
+    boxes.forEach(function (box) {
+      var scrolls = box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(box).overflowX);
+      if (!scrolls && !box.classList.contains("cb-scrolls")) return;
+      var table = box.tagName === "TABLE" ? box : box.querySelector("table");
+      box.classList.toggle("cb-scrolls", scrolls);
+      if (scrolls) {
+        box.tabIndex = 0;
+        if (box !== table) box.setAttribute("role", "group");
+        if (!(box === table && table.caption)) box.setAttribute("aria-label", (table ? "Table" : box.closest(".cell-output") ? "Printed output" : "Code") + ", scrolls sideways");
+        edges(box);
+      } else {
+        ["tabindex", "role", "aria-label"].forEach(function (name) { box.removeAttribute(name); });
+        box.classList.remove("cb-more-left", "cb-more-right");
+      }
+      var first = table && table.rows[0] && table.rows[0].cells;
+      var width = first && first.length ? first[0].getBoundingClientRect().width : 0;
+      var keep = scrolls && width > 0 && first.length > 2 && width <= .42 * box.clientWidth;
+      if (table) table.classList.toggle("cb-keep-first", keep);
+      box.style.setProperty("--cb-kept", keep ? width + "px" : "0px");
+    });
+  }
+  if (boxes.length) {
+    main.addEventListener("scroll", function (event) { if (event.target.classList.contains("cb-scrolls")) edges(event.target); }, { capture: true, passive: true });
+    // fonts, formulas, folded callouts and tabs change the widths late
+    var resized = new ResizeObserver(measure);
+    boxes.forEach(function (box) { resized.observe(box.tagName === "TABLE" && box.tBodies[0] || box); });
+    resized.observe(main);
+    document.fonts.ready.then(measure);
+  }
+  var typesetting = false, untypesettable = new Set();
+  function hasSource(item) { return !untypesettable.has(item.innerHTML) && (item.textContent.indexOf("\\(") >= 0 || item.textContent.indexOf("\\[") >= 0); }
+  function typesetResults() {
+    if (typesetting || !window.MathJax || !MathJax.typesetPromise) return;
+    var items = Array.prototype.filter.call(document.querySelectorAll(".aa-Item .search-item"), hasSource);
+    if (!items.length) return;
+    var before = items.map(function (item) { return item.innerHTML; });
+    typesetting = true;
+    MathJax.typesetPromise(items).finally(function () {
+      items.forEach(function (item, index) { if (item.innerHTML === before[index]) untypesettable.add(before[index]); });
+      typesetting = false;
+      typesetResults();
+    });
+  }
+  new MutationObserver(typesetResults).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+// The course navigator (coursebook.navigator) and chapter numbers from zero (coursebook.chapters-from)
+(function () {
+  const page = document.documentElement, on = page.classList.contains("cb-navigator");
+  const head = document.querySelector(".cb-head"), main = document.querySelector("main.content");
+  const menu = document.querySelector("#quarto-sidebar .sidebar-menu-container > ul");
+  if (!head || !main || !menu || !(on || head.dataset.from)) return;
+  const make = (tag, name, text) => Object.assign(document.createElement(tag), { className: name || "", textContent: text || "" });
+  const root = new URL(".", head.querySelector(".cb-head-title").href);
+  const path = (url) => new URL(url, location.href).pathname.replace(root.pathname, "").replace(/(^|\/)$/, "$1index.html");
+
+  // The chapters: in a book, the pages inside its parts and the numbered pages before them; in a website, the pages inside sections.
+  // The appendices are the section after the last part
+  const book = head.dataset.parts !== undefined;
+  const parts = Array.from(menu.children).filter((li) => li.matches(".sidebar-item-section")).slice(0, head.dataset.parts);
+  const inParts = parts.flatMap((li) => Array.from(li.querySelectorAll((book ? ":scope > ul " : "") + "a.sidebar-link")));
+  const loose = book ? Array.from(menu.querySelectorAll(":scope > li > .sidebar-item-container > a")).filter((a) => a.querySelector(".chapter-number")) : [];
+  const inCourse = (a) => a.href.startsWith(root.href);
+  const inOrder = loose.concat(inParts).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1);
+  const chapters = new Map(inOrder.filter(inCourse).map((a) => [path(a.href), ""]));
+  if (book && head.dataset.from) inParts.forEach((a, index) => chapters.set(path(a.href), String(+head.dataset.from + index).padStart(head.dataset.from.length, "0")));
+  const addNumber = (link, text) => {
+    const number = chapters.get(path(link.href));
+    if (number) text.prepend(make("span", "chapter-number", number), " ");
+  };
+  // the links to the pages before and after come later in the document than this script
+  const items = new Map();
+  document.addEventListener("DOMContentLoaded", () => document.querySelectorAll(".page-navigation a").forEach((a) => {
+    addNumber(a, a.querySelector(".nav-page-text"));
+    a.classList.toggle("cb-chapter", chapters.has(path(a.href)));
+    const page = items.get(path(a.href)), chapter = page && page.parentNode.parentNode.parentNode;
+    if (chapter && chapter.matches("li:not(.cb-nav-part)")) a.dataset.chapter = title(chapter.firstChild);
+  }));
+  const title = (a) => { const copy = a.cloneNode(true); copy.querySelectorAll(".chapter-number, .header-section-number").forEach((n) => n.remove()); return copy.textContent.trim(); };
+  if (!on) return;
+
+  // The list. Parts show all their chapters; a chapter with pages of its own shows them only while one of them is open
+  const nav = make("nav", "cb-nav"), here = path(location.href);
+  let current = null;
+  const build = (list, top) => {
+    const ul = make("ul");
+    for (const li of list.children) {
+      const text = li.querySelector(":scope > .sidebar-item-container .menu-text"), pages = li.querySelector(":scope > ul");
+      if (!text) continue;
+      const link = li.querySelector(":scope > .sidebar-item-container > a[href]"), item = make("li"), name = make(link ? "a" : "span", "cb-nav-name no-external"); // Quarto opens other links in a new tab in a local preview
+      name.innerHTML = text.innerHTML;
+      name.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      const number = name.querySelector(".chapter-number");
+      if (number && number.nextSibling) number.nextSibling.textContent = " ";
+      item.append(name);
+      if (link) {
+        name.href = link.href;
+        addNumber(name, name);
+        items.set(path(link.href), name);
+        if (link.matches(".active")) { current = name; name.setAttribute("aria-current", "page"); }
+      }
+      if (pages) {
+        const part = top && (book || !link || pages.querySelector("ul"));
+        if (part) item.className = "cb-nav-part";
+        item.append(build(pages, false));
+        item.lastChild.hidden = !part && !li.querySelector("a.active");
+      }
+      ul.append(item);
+    }
+    return ul;
+  };
+  nav.id = "cb-nav";
+  nav.setAttribute("aria-label", "Course contents");
+  nav.append(build(menu, true));
+
+  // The sections of this page, under its own entry
+  const toc = document.querySelector(".cb-contents ul"), sections = toc ? toc.cloneNode(true) : make("ul");
+  sections.className = "cb-nav-sections";
+  if (current && toc) current.after(sections);
+  const links = Array.from(sections.querySelectorAll("a[data-scroll-target]"));
+  const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+  const steps = links.filter((a) => a.parentNode.parentNode === sections);
+
+  // Links that have no room in the running head of a phone, and the page actions of the section list
+  const more = make("div", "cb-nav-more");
+  head.querySelectorAll(".cb-head-nav > a, .cb-head-tools a[href]:not([href='#'])").forEach((a) => {
+    if (Array.from(items.values()).some((name) => name.href === a.href)) return;
+    const copy = make("a", "cb-nav-phone no-external", a.textContent.trim());
+    copy.href = a.href;
+    more.append(copy);
+  });
+  document.querySelectorAll("#TOC .toc-actions a").forEach((a) => more.append(a));
+  if (more.children.length) nav.append(more);
+  head.after(nav);
+
+  // Below 1200 px the list is a panel
+  const open = make("button", "cb-head-open", "Contents");
+  open.type = "button";
+  open.setAttribute("aria-controls", "cb-nav");
+  open.setAttribute("aria-expanded", "false");
+  head.prepend(open);
+  const isOpen = () => nav.classList.contains("cb-open");
+  const show = (yes, focus) => {
+    nav.classList.toggle("cb-open", yes);
+    open.setAttribute("aria-expanded", yes);
+    open.textContent = yes ? "Close" : "Contents";
+    if (yes) { (current || nav.querySelector("a")).focus({ preventScroll: true }); follow(); }
+    else if (focus) open.focus({ preventScroll: true });
+  };
+  open.addEventListener("click", () => show(!isOpen(), true));
+  nav.addEventListener("click", (event) => { if (event.target.closest("a")) show(false); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && isOpen()) show(false, true); });
+  document.addEventListener("click", (event) => {
+    if (isOpen() && !nav.contains(event.target) && !open.contains(event.target)) show(false, !event.target.closest("a, button, input, select, textarea, summary, [tabindex='0']"));
+  });
+  // tabbing out of the panel closes it; a click on the text focuses main and is dealt with above
+  nav.addEventListener("focusout", (event) => { const to = event.relatedTarget; if (isOpen() && to && to !== open && to !== main && !nav.contains(to)) show(false); });
+
+  // Progress stays in this browser, under a key of this course. Where storage is refused there is none
+  const key = "coursebook:" + root.pathname;
+  const read = () => { try { return Object(JSON.parse(localStorage.getItem(key))); } catch (error) { return {}; } };
+  const write = (change) => { try { localStorage.setItem(key, JSON.stringify(Object.assign(read(), change))); return true; } catch (error) { return false; } };
+  const kept = write({}), done = () => Object(read().done);
+  const count = make("p", "cb-nav-count"), mark = make("button", "cb-done"), resume = make("a");
+  function progress() {
+    const marked = done(), isDone = (a) => marked[path(a.href)] === true;
+    items.forEach((a) => {
+      const pages = Array.from(a.parentNode.querySelectorAll("a.cb-nav-name")).filter((page) => chapters.has(path(page.href)));
+      a.classList.toggle("cb-nav-done", chapters.has(path(a.href)) && pages.every(isDone));
+    });
+    count.textContent = Array.from(chapters.keys()).filter((page) => marked[page] === true).length + " of " + chapters.size + " done";
+    mark.textContent = marked[here] === true ? "\u2713 Marked as done" : "Mark as done";
+    mark.setAttribute("aria-pressed", marked[here] === true);
+    const last = Object(read().last), chapter = items.get(last.page), actions = document.querySelector(".cb-actions");
+    if (!actions || !chapter) return;
+    actions.querySelectorAll(".cb-start").forEach((a) => a.classList.remove("cb-start"));
+    resume.className = "cb-start no-external";
+    resume.href = chapter.href + (last.section ? "#" + last.section : "");
+    resume.textContent = "Continue: " + title(chapter) + (last.name ? ", " + last.name : "");
+    actions.prepend(resume);
+  }
+  if (kept && chapters.size) {
+    nav.prepend(count);
+    mark.type = "button";
+    mark.addEventListener("click", () => {
+      const marked = done();
+      if (marked[here]) delete marked[here]; else marked[here] = true;
+      write({ done: marked });
+      progress();
+    });
+    if (chapters.has(here)) main.append(mark);
+    progress();
+    addEventListener("pageshow", (event) => { if (event.persisted) progress(); });
+  }
+
+  // On a chapter the running head names it, and says how many come after it; on a phone the panel says that
+  if (chapters.has(here) && items.has(here)) {
+    const after = chapters.size - 1 - Array.from(chapters.keys()).indexOf(here);
+    const left = after ? after + (after === 1 ? " chapter left" : " chapters left") : "last chapter";
+    const name = make("span", "cb-head-chapter"), part = head.querySelector(".cb-head-part");
+    name.innerHTML = items.get(here).innerHTML;
+    if (part) part.remove();
+    head.querySelector(".cb-head-title").after(name, make("span", "cb-head-left", left));
+    nav.prepend(make("p", "cb-nav-left", left));
+  }
+
+  // A long page on a small screen has a bar with the section reached and the ones before and after
+  const bar = make("nav", "cb-steps"), say = make("p"), back = make("button", "", "\u2190"), next = make("button", "", "\u2192");
+  bar.setAttribute("aria-label", "Sections of this page");
+  bar.hidden = true;
+  const go = (index) => { asked = links.indexOf(steps[index]); targets[asked].scrollIntoView(); };
+  [[back, "Previous section", -1], [next, "Next section", 1]].forEach(([button, name, by]) => {
+    button.type = "button";
+    button.setAttribute("aria-label", name);
+    button.addEventListener("click", () => go(step + by));
+  });
+  bar.append(back, say, next);
+  // the button to the top shares the foot of the window with the bar
+  const foot = make("div", "cb-foot"), up = make("button", "cb-top", "\u2191");
+  up.type = "button";
+  up.setAttribute("aria-label", "Back to top");
+  up.hidden = true;
+  up.addEventListener("click", () => { scrollTo({ top: 0, behavior: "instant" }); main.focus({ preventScroll: true }); });
+  foot.append(bar, up);
+  document.body.append(foot);
+
+  // Where the reader is: the last heading above the upper edge. At the foot of the page it is the last one,
+  // or the one just asked for, by a click or by the address, if the page is too short to bring it up
+  const opened = performance.getEntriesByType("navigation")[0]?.type === "navigate"; // not a reload, not back or forward
+  let at = null, asked = opened ? links.findIndex((a) => a.hash === location.hash) : -1, step = -1, frame = 0;
+  // Until the reader moves, what changes the position is the browser and what is drawn late. The section of the address
+  // is brought back to the upper edge, and the stored place of the chapter where the reader stopped stays as it is
+  const goal = targets[asked];
+  let held = Object(read().last).page === here, moved = false;
+  const hold = () => { if (goal && !moved) goal.scrollIntoView({ behavior: "instant" }); };
+  const move = () => { if (!moved) { moved = true; at = null; } }; // store the place next time, even if the section is the same
+  ["wheel", "touchstart", "pointerdown", "keydown", "click", "hashchange"].forEach((type) => addEventListener(type, move, { capture: true, passive: true }));
+  links.forEach((a, index) => a.addEventListener("click", () => { asked = index; }));
+  function place() {
+    frame = 0;
+    const edge = parseFloat(getComputedStyle(page).scrollPaddingTop) + 4, top = (node) => node.getBoundingClientRect().top;
+    let now = -1;
+    targets.forEach((node, index) => { if (node && node.getClientRects().length && top(node) <= edge) now = index; });
+    if (scrollY > 0 && innerHeight + scrollY >= page.scrollHeight - 2) now = targets[asked] && top(targets[asked]) >= 0 && top(targets[asked]) < innerHeight ? asked : links.length - 1;
+    bar.hidden = steps.length < 2 || main.scrollHeight <= 10000;
+    up.hidden = scrollY <= innerHeight;
+    if (now === at) return;
+    at = now;
+    links.forEach((a, index) => { if (index === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+    step = steps.filter((a) => links.indexOf(a) <= at).length - 1;
+    back.disabled = step < 1;
+    next.disabled = step === steps.length - 1;
+    say.replaceChildren(make("b", "", step < 0 ? steps.length + " sections" : "Section " + (step + 1) + " of " + steps.length), make("span", "", step < 0 ? "" : title(steps[step])));
+    if (kept && chapters.has(here) && (moved || !held || goal && at >= 0)) write({ last: at < 0 ? { page: here } : { page: here, section: links[at].hash.slice(1), name: title(links[at]) } });
+    follow();
+  }
+  // the current entry stays in view in the list
+  function follow() {
+    const entry = links[at] || current;
+    if (!entry || !nav.clientHeight || nav.matches(":hover")) return;
+    const box = entry.getBoundingClientRect(), view = nav.getBoundingClientRect();
+    const covered = nav.querySelector(".cb-nav-left")?.offsetHeight || 0; // by the line that stays at the top of a phone's panel
+    if (box.top < view.top + Math.max(20, covered) || box.bottom > view.bottom - 40) nav.scrollTop += box.top - view.top - view.height / 3;
+  }
+  const again = () => { if (!frame) frame = requestAnimationFrame(place); };
+  addEventListener("scroll", again, { passive: true });
+  addEventListener("resize", again);
+  document.fonts.ready.then(again);
+  new ResizeObserver(() => { hold(); again(); }).observe(main); // interactive figures and formulas are drawn late
+  // a page from the back/forward cache is shown again after another may have been stored
+  addEventListener("pageshow", (event) => { if (event.persisted) { held = Object(read().last).page === here; at = null; again(); } });
+  hold();
+  place();
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./chapters/70-theory/index.html" class="pagination-link" aria-label="What can be proved">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">What can be proved</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./symbols.html" class="pagination-link" aria-label="Symbols and terms">
+        <span class="nav-page-text">Symbols and terms</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>RL from the Ground Up, by Arman Asgharpoor</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
