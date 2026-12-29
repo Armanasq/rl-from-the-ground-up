@@ -109,6 +109,9 @@ div.csl-indent {
 <link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link href="../../site_libs/bootstrap/bootstrap-dark-70ba08fd6fa8594d86caa9724923d685.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="../../site_libs/bootstrap/bootstrap-db5febdda5b958f3d85449f8dd7fdeac.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/mathjax-4.1.3/mathjax-config.js" defer=""></script>
+<script src="../../site_libs/quarto-contrib/mathjax-4.1.3/tex-chtml.js" defer=""></script>
+<script src="../../site_libs/quarto-contrib/coursebook-ojs/ojs-local.js"></script>
 <script src="../../site_libs/quarto-contrib/videojs/video.min.js"></script>
 <link href="../../site_libs/quarto-contrib/videojs/video-js.css" rel="stylesheet">
 <script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
@@ -144,8 +147,7 @@ div.csl-indent {
 <script type="module" src="../../site_libs/quarto-ojs/quarto-ojs-runtime.js"></script>
 <link href="../../site_libs/quarto-ojs/quarto-ojs.css" rel="stylesheet">
 
-  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
-  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+  <!-- MathJax is served with the book -->
 
 <script type="text/javascript">
 const typesetMath = (el) => {
@@ -384,6 +386,7 @@ window.Quarto = {
     <div class="sidebar-title mb-0 py-0">
       <a href="../../">RL from the Ground Up</a> 
         <div class="sidebar-tools-main">
+    <a href="https://github.com/Armanasq/rl-from-the-ground-up" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
   <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
 </div>
     </div>
@@ -948,7 +951,7 @@ window.Quarto = {
   <li><a href="#sec-part-end" id="toc-sec-part-end" class="nav-link" data-scroll-target="#sec-part-end">The end of part I</a></li>
   <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises">Exercises</a></li>
   </ul>
-</nav>
+<div class="toc-actions"><ul class="collapse"><li><a href="https://github.com/Armanasq/rl-from-the-ground-up/blob/main/chapters/07-solving/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/rl-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
@@ -957,7 +960,7 @@ window.Quarto = {
 <!-- main -->
 <main class="content page-columns page-full" id="quarto-document-content" tabindex="-1">
 
-<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part I, Foundations</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
+<script>document.documentElement.classList.add("cb-navigator")</script><header class="cb-head" data-repo="https://github.com/Armanasq/rl-from-the-ground-up" data-parts="10" data-from="00"><a class="cb-head-title" href="../../index.html">RL from the Ground Up</a><span class="cb-head-part">Part I, Foundations</span><nav class="cb-head-nav" aria-label="Course"><a href="../../roadmap.html">Road map</a><span class="cb-head-tools"></span></nav></header>
 
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../../chapters/00-the-problem/index.html">Foundations</a></li><li class="breadcrumb-item"><a href="../../chapters/07-solving/index.html">Solving the flat</a></li></ol></nav>
 <div class="quarto-title">
@@ -1037,7 +1040,7 @@ v_\pi(s) = \sum_a \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a) \bigl[ r + \gamm
 \tag{1}\]</span></span></p>
 <p>This is the <strong>Bellman equation</strong> of <span class="math inline">\(v_\pi\)</span> <span class="citation" data-cites="sutton2018reinforcement"><a href="../../references.html#ref-sutton2018reinforcement" role="doc-biblioref">[224, p. 59]</a></span>. The inner sum is <span class="math inline">\(q_\pi(s, a)\)</span>, one number per action, and the outer sum averages them. For the robot with the die in room H, the four numbers for up, down, left and right are −9.41, −6.91, −16.34 and 6.16, and</p>
 <div class="no-row-height column-margin column-container"></div><p><span class="math display">\[
-v_\pi(\text{H}) = \tfrac14\,(-9.41 - 6.91 - 16.34 + 6.16) = -6.62 .
+v_\pi(\text{H}) = \tfrac14\,(-9.41 - 6.91 - 16.34 + 6.16) = -6.625 .
 \]</span></p>
 <p>The value of a state must agree with the values of its neighbours. You have solved it several times, for the rooms E and H by hand in <a href="../../chapters/01-probability/index.html">chapter 01</a> and as <span class="math inline">\(\mathbf{v} = \mathbf{r} + Q\mathbf{v}\)</span> in <a href="../../chapters/04-markov/index.html">chapter 04</a>. It has one equation per state and is linear in the values.</p>
 <section id="sec-optimality" class="level3 page-columns page-full">
@@ -1180,7 +1183,7 @@ Table&nbsp;1: The same stopping rule, three discounts.
 <section id="sec-policy-iteration" class="level2 page-columns page-full">
 <h2 class="anchored" data-anchor-id="sec-policy-iteration">Judge, then improve</h2>
 <p>There is a second way, and it is closer to how people work. Take a policy, find out how good it is, and repair it where you can.</p>
-<p>The first half is called <strong>policy evaluation</strong>. Sweep as before, but with the average over the policy from <a href="#eq-bellman" class="quarto-xref">Equation&nbsp;<span>1</span></a> in place of the maximum. For the robot with the die it gives the table of <a href="../../chapters/06-values/index.html">chapter 06</a>, with −6.62 in H. The second half you have seen in the inspector there. In H the action right is worth 6.16. Replace the die by the best action according to <span class="math inline">\(q_\pi\)</span>, in every room at once.</p>
+<p>The first half is called <strong>policy evaluation</strong>. Sweep as before, but with the average over the policy from <a href="#eq-bellman" class="quarto-xref">Equation&nbsp;<span>1</span></a> in place of the maximum. For the robot with the die it gives the table of <a href="../../chapters/06-values/index.html">chapter 06</a>, with −6.625 in H. The second half you have seen in the inspector there. In H the action right is worth 6.16. Replace the die by the best action according to <span class="math inline">\(q_\pi\)</span>, in every room at once.</p>
 <div class="code-with-filename">
 <div class="code-with-filename-file">
 <pre><strong>chapters/07-solving/scratch.py</strong></pre>
@@ -1896,7 +1899,7 @@ window._ojs.runtime.interpretFromScriptTags();
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp('/' + window.location.host + '/');
+        var filterRegex = new RegExp("https:\/\/armanasq\.github\.io\/rl-from-the-ground-up\/");
       const newWindowLabel = "(opens in a new tab)";
       const newWindowNoteId = "quarto-ext-newwindow-label";
       // Links reference one hidden label through aria-describedby, so the
@@ -2343,7 +2346,7 @@ window._ojs.runtime.interpretFromScriptTags();
 </div>   
     <div class="nav-footer-center">
       &nbsp;
-    </div>
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Armanasq/rl-from-the-ground-up/blob/main/chapters/07-solving/index.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/Armanasq/rl-from-the-ground-up/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
     <div class="nav-footer-right">
       &nbsp;
     </div>
