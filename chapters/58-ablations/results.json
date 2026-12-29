@@ -1,0 +1,779 @@
+{
+ "runs": 1000,
+ "settings": 1000,
+ "tuning runs": 10,
+ "fresh runs": 50,
+ "checks": [
+  {
+   "id": "58-learner",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "landing, plain loop and side by side: (0, 0, 0, 0): 0.271 and 0.246, 1.2 standard errors; (1, 1, 1, 1): 0.949 and 0.956, -1.7 standard errors; (1, 1, 0, 0): 0.910 and 0.909, 0.3 standard errors; (1, 0, 1, 1): 0.200 and 0.232, -1.4 standard errors; limit 3.3"
+  },
+  {
+   "id": "58-old",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "step size 0.5: 0.898, chapter 57 0.895, 0.4 standard errors apart, limit 3.3"
+  },
+  {
+   "id": "58-effects",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "scores 1, 2, 3, 8: effects 4 and 3, interaction 4; largest difference from a least squares fit 3.6e-15"
+  },
+  {
+   "id": "58-session",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "even scores, budgets 1, 4, 19: [0.499, 0.799, 0.95], exact 0.5, 0.8, 0.95; pure noise, budget 5: tuning score 1.159, exact 1.163, fresh score 0.001, exact 0"
+  },
+  {
+   "id": "58-solutions",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "the exercise file accepts the solutions"
+  },
+  {
+   "id": "58-alone",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "in the landing, next to exploration, the big step alone and the falling step alone both lower the score, and both together raise it above 0.9. Measured 0.2468 without both, 0.1144 and -0.4117 with one, 0.9359 with both"
+  },
+  {
+   "id": "58-average",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "in the landing the main effect of the falling step is below 0.05, although the full learner loses more than 0.5 without it. Measured 0.0052 and 0.6847"
+  },
+  {
+   "id": "58-elsewhere",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "the two step parts also have an interaction above 0.1 in the flat and in the yard. Measured 0.4422 and 0.55"
+  },
+  {
+   "id": "58-idle",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "the expected target changes the score of the full learner by less than 0.05 in all three tasks. Measured [0.0132, 0.0042, -0.0003]"
+  },
+  {
+   "id": "58-noise",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "without slipping the big step alone scores above 0.9 in the landing. Measured [0.9885, 0.0018]"
+  },
+  {
+   "id": "58-turn",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "in the flat the constant step beats the method with three settings at a budget of 2, and loses at 100, both with intervals that do not contain 0. Three settings minus constant [-0.0698, -0.0858, -0.0525] and [0.0205, -0.0087, 0.0441], with 95 % intervals"
+  },
+  {
+   "id": "58-flattery",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "with 100 settings the tuning score of each method is too high by more than the difference between the constant step and the method with three settings. Too high by 0.068, 0.046, 0.047, difference 0.0205"
+  },
+  {
+   "id": "58-second",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "with 4000 new settings per method: the constant step beats three settings at a budget of 2 and loses at 100, both with intervals that do not contain 0. Three settings minus constant [-0.0649, -0.0772, -0.0538] and [0.0388, 0.0233, 0.0531], with 95 % intervals"
+  },
+  {
+   "id": "58-text",
+   "kind": "text",
+   "pass": true,
+   "detail": "31 sentences and table rows with numbers stand in the chapter as computed"
+  }
+ ],
+ "predictions": {
+  "alone": "in the landing, next to exploration, the big step alone and the falling step alone both lower the score, and both together raise it above 0.9",
+  "average": "in the landing the main effect of the falling step is below 0.05, although the full learner loses more than 0.5 without it",
+  "elsewhere": "the two step parts also have an interaction above 0.1 in the flat and in the yard",
+  "idle": "the expected target changes the score of the full learner by less than 0.05 in all three tasks",
+  "noise": "without slipping the big step alone scores above 0.9 in the landing",
+  "turn": "in the flat the constant step beats the method with three settings at a budget of 2, and loses at 100, both with intervals that do not contain 0",
+  "flattery": "with 100 settings the tuning score of each method is too high by more than the difference between the constant step and the method with three settings",
+  "second": "with 4000 new settings per method: the constant step beats three settings at a budget of 2 and loses at 100, both with intervals that do not contain 0"
+ },
+ "parts": {
+  "landing": {
+   "means": {
+    "0000": 0.2542,
+    "0001": 0.2663,
+    "0010": 0.2468,
+    "0011": 0.1946,
+    "0100": -0.4018,
+    "0101": -0.4063,
+    "0110": -0.4117,
+    "0111": -0.4244,
+    "1000": 0.3102,
+    "1001": 0.3441,
+    "1010": 0.1144,
+    "1011": 0.2643,
+    "1100": 0.8962,
+    "1101": 0.8995,
+    "1110": 0.9359,
+    "1111": 0.9491
+   },
+   "errors": {
+    "0000": 0.0148,
+    "0001": 0.0148,
+    "0010": 0.0146,
+    "0011": 0.0151,
+    "0100": 0.0093,
+    "0101": 0.0092,
+    "0110": 0.0091,
+    "0111": 0.0089,
+    "1000": 0.0139,
+    "1001": 0.0138,
+    "1010": 0.018,
+    "1011": 0.0157,
+    "1100": 0.0042,
+    "1101": 0.0046,
+    "1110": 0.0039,
+    "1111": 0.0037
+   },
+   "effects": [
+    0.6745,
+    0.0052,
+    -0.0367,
+    0.0179
+   ],
+   "removed": [
+    1.3735,
+    0.6847,
+    0.0496,
+    0.0132
+   ],
+   "added": [
+    0.056,
+    -0.656,
+    -0.0074,
+    0.012
+   ],
+   "step x fall": 1.3134,
+   "all pairs": {
+    "01": 1.3134,
+    "02": -0.0198,
+    "03": 0.0644,
+    "12": 0.104,
+    "13": -0.0361,
+    "23": 0.0134
+   }
+  },
+  "flat": {
+   "means": {
+    "0000": 0.8512,
+    "0001": 0.8517,
+    "0010": 0.855,
+    "0011": 0.862,
+    "0100": 0.8199,
+    "0101": 0.8237,
+    "0110": 0.8371,
+    "0111": 0.8319,
+    "1000": 0.4938,
+    "1001": 0.463,
+    "1010": 0.4411,
+    "1011": 0.4585,
+    "1100": 0.8469,
+    "1101": 0.8459,
+    "1110": 0.9104,
+    "1111": 0.9146
+   },
+   "errors": {
+    "0000": 0.0009,
+    "0001": 0.0008,
+    "0010": 0.0008,
+    "0011": 0.0006,
+    "0100": 0.0016,
+    "0101": 0.0014,
+    "0110": 0.001,
+    "0111": 0.0011,
+    "1000": 0.0148,
+    "1001": 0.0151,
+    "1010": 0.016,
+    "1011": 0.0158,
+    "1100": 0.0015,
+    "1101": 0.0014,
+    "1110": 0.0027,
+    "1111": 0.0025
+   },
+   "effects": [
+    -0.1698,
+    0.1942,
+    0.0143,
+    -0.0005
+   ],
+   "removed": [
+    0.0827,
+    0.4562,
+    0.0688,
+    0.0042
+   ],
+   "added": [
+    -0.3574,
+    -0.0313,
+    0.0038,
+    0.0005
+   ],
+   "step x fall": 0.4422,
+   "all pairs": {
+    "01": 0.4422,
+    "02": 0.0089,
+    "03": -0.0041,
+    "12": 0.0502,
+    "13": 0.002,
+    "23": 0.0127
+   }
+  },
+  "yard": {
+   "means": {
+    "0000": 0.985,
+    "0001": 0.9869,
+    "0010": 0.9909,
+    "0011": 0.9875,
+    "0100": 0.9754,
+    "0101": 0.974,
+    "0110": 0.9819,
+    "0111": 0.9637,
+    "1000": 0.4438,
+    "1001": 0.4617,
+    "1010": 0.4247,
+    "1011": 0.482,
+    "1100": 0.9806,
+    "1101": 0.9845,
+    "1110": 0.996,
+    "1111": 0.9957
+   },
+   "errors": {
+    "0000": 0.0008,
+    "0001": 0.0006,
+    "0010": 0.0004,
+    "0011": 0.0005,
+    "0100": 0.0012,
+    "0101": 0.0012,
+    "0110": 0.001,
+    "0111": 0.0015,
+    "1000": 0.0144,
+    "1001": 0.0138,
+    "1010": 0.0142,
+    "1011": 0.0138,
+    "1100": 0.0016,
+    "1101": 0.0013,
+    "1110": 0.0003,
+    "1111": 0.0002
+   },
+   "effects": [
+    -0.2595,
+    0.2612,
+    0.0038,
+    0.0072
+   ],
+   "removed": [
+    0.0321,
+    0.5138,
+    0.0113,
+    -0.0003
+   ],
+   "added": [
+    -0.5412,
+    -0.0096,
+    0.0059,
+    0.0019
+   ],
+   "step x fall": 0.55,
+   "all pairs": {
+    "01": 0.55,
+    "02": 0.0063,
+    "03": 0.025,
+    "12": 0.0038,
+    "13": -0.0224,
+    "23": 0.0033
+   }
+  }
+ },
+ "why": {
+  "as before": {
+   "0010": [
+    0.2475,
+    0.0215
+   ],
+   "1010": [
+    0.1335,
+    0.0253
+   ],
+   "0110": [
+    -0.4275,
+    0.0129
+   ],
+   "1110": [
+    0.9382,
+    0.0044
+   ]
+  },
+  "no slipping": {
+   "0010": [
+    1.0,
+    0.0
+   ],
+   "1010": [
+    0.9885,
+    0.0018
+   ],
+   "0110": [
+    -0.3389,
+    0.0211
+   ],
+   "1110": [
+    0.9929,
+    0.0014
+   ]
+  },
+  "ten times the moves": {
+   "0010": [
+    0.9833,
+    0.0014
+   ],
+   "1010": [
+    0.165,
+    0.0231
+   ],
+   "0110": [
+    0.6907,
+    0.0174
+   ],
+   "1110": [
+    0.9895,
+    0.0005
+   ]
+  }
+ },
+ "curve": {
+  "step sizes": [
+   0.0125,
+   0.0177,
+   0.025,
+   0.0354,
+   0.05,
+   0.0707,
+   0.1,
+   0.1414,
+   0.2,
+   0.2828,
+   0.4,
+   0.5657,
+   0.8,
+   1.1314,
+   1.6
+  ],
+  "constant": {
+   "means": [
+    0.7028,
+    0.815,
+    0.8262,
+    0.8351,
+    0.8451,
+    0.8501,
+    0.8545,
+    0.865,
+    0.9032,
+    0.9227,
+    0.8798,
+    0.752,
+    0.5871,
+    0.3331,
+    -0.4814
+   ],
+   "errors": [
+    0.0084,
+    0.0013,
+    0.001,
+    0.0009,
+    0.0009,
+    0.0008,
+    0.0009,
+    0.0013,
+    0.0028,
+    0.0043,
+    0.0079,
+    0.0124,
+    0.0152,
+    0.0165,
+    0.0078
+   ]
+  },
+  "falling": {
+   "means": [
+    0.0161,
+    0.1033,
+    0.1966,
+    0.3696,
+    0.5208,
+    0.7939,
+    0.8342,
+    0.8487,
+    0.8539,
+    0.8542,
+    0.8565,
+    0.877,
+    0.9061,
+    0.9144,
+    0.9095
+   ],
+   "errors": [
+    0.014,
+    0.0148,
+    0.0153,
+    0.0143,
+    0.0122,
+    0.0049,
+    0.0012,
+    0.001,
+    0.0008,
+    0.0009,
+    0.001,
+    0.0018,
+    0.0023,
+    0.003,
+    0.0037
+   ]
+  }
+ },
+ "budget": {
+  "constant": {
+   "1": [
+    0.8175,
+    0.8172
+   ],
+   "2": [
+    0.8725,
+    0.8605
+   ],
+   "3": [
+    0.8918,
+    0.8756
+   ],
+   "5": [
+    0.9106,
+    0.8886
+   ],
+   "10": [
+    0.9336,
+    0.9001
+   ],
+   "20": [
+    0.9521,
+    0.9071
+   ],
+   "50": [
+    0.9665,
+    0.9065
+   ],
+   "100": [
+    0.973,
+    0.9052
+   ]
+  },
+  "falling": {
+   "1": [
+    0.632,
+    0.6364
+   ],
+   "2": [
+    0.8025,
+    0.7941
+   ],
+   "3": [
+    0.855,
+    0.8462
+   ],
+   "5": [
+    0.8847,
+    0.873
+   ],
+   "10": [
+    0.9075,
+    0.8893
+   ],
+   "20": [
+    0.926,
+    0.8996
+   ],
+   "50": [
+    0.945,
+    0.9059
+   ],
+   "100": [
+    0.9554,
+    0.909
+   ]
+  },
+  "flexible": {
+   "1": [
+    0.6324,
+    0.6335
+   ],
+   "2": [
+    0.8008,
+    0.7907
+   ],
+   "3": [
+    0.8574,
+    0.847
+   ],
+   "5": [
+    0.8915,
+    0.879
+   ],
+   "10": [
+    0.9166,
+    0.8967
+   ],
+   "20": [
+    0.9381,
+    0.9085
+   ],
+   "50": [
+    0.9604,
+    0.9191
+   ],
+   "100": [
+    0.9723,
+    0.9257
+   ]
+  },
+  "falling minus constant": {
+   "1": [
+    -0.1808,
+    -0.207,
+    -0.155
+   ],
+   "2": [
+    -0.0664,
+    -0.0805,
+    -0.0505
+   ],
+   "3": [
+    -0.0294,
+    -0.0388,
+    -0.0205
+   ],
+   "5": [
+    -0.0156,
+    -0.0231,
+    -0.0079
+   ],
+   "10": [
+    -0.0108,
+    -0.0213,
+    -0.0028
+   ],
+   "20": [
+    -0.0075,
+    -0.0175,
+    0.0042
+   ],
+   "50": [
+    -0.0006,
+    -0.0166,
+    0.0139
+   ],
+   "100": [
+    0.0038,
+    -0.0181,
+    0.0235
+   ]
+  },
+  "flexible minus constant": {
+   "1": [
+    -0.1837,
+    -0.21,
+    -0.1614
+   ],
+   "2": [
+    -0.0698,
+    -0.0858,
+    -0.0525
+   ],
+   "3": [
+    -0.0286,
+    -0.0405,
+    -0.0189
+   ],
+   "5": [
+    -0.0096,
+    -0.0184,
+    -0.0019
+   ],
+   "10": [
+    -0.0034,
+    -0.0141,
+    0.0044
+   ],
+   "20": [
+    0.0014,
+    -0.0119,
+    0.0128
+   ],
+   "50": [
+    0.0126,
+    -0.0101,
+    0.0295
+   ],
+   "100": [
+    0.0205,
+    -0.0087,
+    0.0441
+   ]
+  }
+ },
+ "pool": {
+  "constant": {
+   "median fresh": 0.846,
+   "share below 0.8": 0.21
+  },
+  "falling": {
+   "median fresh": 0.834,
+   "share below 0.8": 0.394
+  },
+  "flexible": {
+   "median fresh": 0.835,
+   "share below 0.8": 0.422
+  }
+ },
+ "second": {
+  "settings": 4000,
+  "tuning runs": 10,
+  "fresh runs": 20,
+  "budget": {
+   "constant": {
+    "1": [
+     0.8097,
+     0.809
+    ],
+    "2": [
+     0.8692,
+     0.8569
+    ],
+    "3": [
+     0.8883,
+     0.8717
+    ],
+    "5": [
+     0.9084,
+     0.8838
+    ],
+    "10": [
+     0.9318,
+     0.8967
+    ],
+    "20": [
+     0.9509,
+     0.9012
+    ],
+    "50": [
+     0.9666,
+     0.9009
+    ],
+    "100": [
+     0.9739,
+     0.9007
+    ]
+   },
+   "flexible": {
+    "1": [
+     0.6336,
+     0.6327
+    ],
+    "2": [
+     0.8036,
+     0.792
+    ],
+    "3": [
+     0.8548,
+     0.8459
+    ],
+    "5": [
+     0.8894,
+     0.8783
+    ],
+    "10": [
+     0.9153,
+     0.8995
+    ],
+    "20": [
+     0.9394,
+     0.9169
+    ],
+    "50": [
+     0.9646,
+     0.9332
+    ],
+    "100": [
+     0.9768,
+     0.9395
+    ]
+   },
+   "flexible minus constant": {
+    "1": [
+     -0.1763,
+     -0.1978,
+     -0.1592
+    ],
+    "2": [
+     -0.0649,
+     -0.0772,
+     -0.0538
+    ],
+    "3": [
+     -0.0258,
+     -0.0343,
+     -0.0187
+    ],
+    "5": [
+     -0.0055,
+     -0.0108,
+     -0.0004
+    ],
+    "10": [
+     0.0028,
+     -0.0019,
+     0.0112
+    ],
+    "20": [
+     0.0157,
+     0.008,
+     0.0242
+    ],
+    "50": [
+     0.0323,
+     0.0215,
+     0.0446
+    ],
+    "100": [
+     0.0388,
+     0.0233,
+     0.0531
+    ]
+   }
+  },
+  "pool": {
+   "constant": {
+    "median fresh": 0.843,
+    "share below 0.8": 0.224
+   },
+   "flexible": {
+    "median fresh": 0.833,
+    "share below 0.8": 0.422
+   }
+  }
+ },
+ "exercise 6": [
+  0.905,
+  0.227
+ ]
+}

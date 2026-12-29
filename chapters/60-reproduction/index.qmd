@@ -1,0 +1,350 @@
+---
+description: "A figure of 1988 computed again from the paper alone: what counts as agreement, what the text leaves open, and a search for the difference"
+---
+
+# Doing it again {#sec-reproduction .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- read numbers out of a printed figure and check your reading
+- decide before the run what will count as agreement
+- list what a paper leaves open, and choose without looking at the result
+- test a program against answers that do not come from the paper
+- search for the cause of a difference by changing one thing at a time, and report what you found, how you found it and what you do not know
+:::
+
+You need the traces of [chapter 12](../12-traces/index.qmd#sec-backward), the repeated runs of [chapter 09](../09-errors/index.qmd#sec-batch) and the resampled studies of [chapter 57](../57-statistics/index.qmd#sec-statistics-coverage).
+
+## A figure from 1988 {#sec-reproduction-figure}
+
+The paper is the one that introduced TD(λ) [@sutton1988learning]. To show that TD learns more from few data than the supervised rule, it uses a walk so small that you could do the experiment with a coin.
+
+There are seven places in a row, A to G. Each walk starts in the middle, in D. A coin sends it left or right until it reaches A or G. The learner has to say, in each place, how likely the walk is to end in G. The right answers for B to F are 1/6, 2/6, 3/6, 4/6 and 5/6 [@sutton1988learning, p. 12].
+
+The learner sees a **training set** of 10 walks, again and again, until its predictions no longer change. Then its error is measured, the root of the mean squared difference between its five predictions and the five right answers. This is done for 100 training sets, and the 100 errors are averaged [@sutton1988learning, p. 12]. The result is one dot in the figure. There is a dot for each of seven values of λ. With λ = 1 the learner is the supervised rule, with λ = 0 it is the TD of [chapter 09](../09-errors/index.qmd).
+
+Below is our program for this experiment, written from the description. It runs in your browser, with new coins each time. Orange are the printed dots. Before you press, guess how far from them a new study will land.
+
+```{ojs}
+//| echo: false
+import {again, causes} from "./reproduction.js"
+page = FileAttachment("data/studies.json").json()
+again(page)
+```
+
+The curve has the right shape and lies in the wrong place, far below the printed one. In 1000 studies none came as high as the printed dots, neither at λ = 0 nor at λ = 1.
+
+So something is wrong in our program, in our reading of the paper, or in the paper. The rest of the chapter is about finding out which. It starts with what has to be settled before the first run.
+
+## What shall agree? {#sec-reproduction-agreement}
+
+"It reproduces" can mean several things. We separate them.
+
+- The **claims** of the text. Here the paper says that the error is lowest at λ = 0 and that the supervised rule is worst [@sutton1988learning, p. 13]
+- The **numbers**, up to chance. The author had his coins and we have ours, so the two results differ even when everything is right
+- The **runs**, digit by digit. That needs the original program and its random numbers, and we have neither
+
+We will test the claims and the numbers. For the numbers we first have to know them. The paper prints no table, only dots.
+
+### Reading a figure {#sec-reproduction-reading}
+
+In the scan of the page, count the pixels from the top to each tick of the axis and to the middle of each dot. The ticks give pairs of pixel and value, and a straight line through them turns any pixel into a value.
+
+```{.python filename="chapters/60-reproduction/scratch.py"}
+def read_off(pixel, ticks):
+    """ticks is a list of (pixel, value). A straight line through all of them turns a pixel into a value."""
+    slope, start = np.polyfit(*np.array(ticks).T, 1)
+    return start + slope * np.asarray(pixel)
+```
+
+Is such a reading any good? The paper has a dot whose value we know. In its figure 4 the first dot belongs to a step size of 0. There nothing is learned, and each prediction stays at its first value, 0.5 [@sutton1988learning, p. 14]. The error must be
+
+$$
+\sqrt{\tfrac{1}{5} \Big( \tfrac{1}{9} + \tfrac{1}{36} + 0 + \tfrac{1}{36} + \tfrac{1}{9} \Big)} = 0.2357 .
+$$
+
+We read 0.2337. The difference is 2 pixels of the scan. In figure 3 one pixel is worth much less, because its axis covers a smaller range. There we allow an error of 0.0003.
+
+The seven dots of figure 3 are at 0.189, 0.190, 0.191, 0.194, 0.200, 0.218 and 0.246.
+
+One warning came with the paper. The figure 3 in the article is the wrong one. Its dots are those of figure 5, printed twice by mistake. The right figure appeared in a later issue as a correction, one page long [@sutton1988learning, p. 37]. Somebody who has the article without that page would search for a mistake in their own program that is not there. So before you start, look for corrections, later versions and comments.
+
+### The rule {#sec-reproduction-rule}
+
+How much may chance do? The caption says that the standard error of each dot is about 0.01 [@sutton1988learning, p. 37]. Here we need not rely on this, because a study is cheap. We repeat the whole study 1000 times with new walks and look where the printed number lies among ours.
+
+We compare two numbers of the figure, the error at λ = 0, and how much higher the error is at λ = 1. The first tests the level and the second the shape. Each has to lie in the middle 97.5 % of our 1000 studies, widened by the error of reading. A right program is then rejected in at most 5 % of the cases, by the correction for two comparisons from [chapter 57](../57-statistics/index.qmd#sec-statistics-many).
+
+```{.python filename="chapters/60-reproduction/scratch.py"}
+def agrees(published, ours, reading, level=0.975):
+    """ours holds the same number from many repeated studies. The middle part of them, widened by the reading error."""
+    low, high = np.quantile(ours, [(1 - level) / 2, (1 + level) / 2])
+    return low - reading <= published <= high + reading, low, high
+```
+
+Why not take all seven dots? They all come from the same 100 training sets. If these were unlucky, all seven are too high together. Seven tests would mostly ask the same question seven times.
+
+This rule, our choices and three predictions were written into the file `plan.json` before we had run anything.
+
+## What the paper leaves open {#sec-reproduction-open}
+
+While you turn a description into a program, you have to decide things that the paper does not mention. Write them down as you meet them, with the choice you made and the reason. Otherwise you will later not know what you could change.
+
+::: {.cb-rows}
+| open | what the paper says | our first choice |
+|---|---|---|
+| when to stop repeating | until there are no more "significant changes" | the point where nothing changes at all, computed exactly |
+| step size while repeating | small | none is needed then |
+| first predictions in figure 3 | they make no difference | 0.5. It matters only for a place that no walk visited |
+| average of 100 errors | "averaged over 100 training sets" | a root for each training set, then the mean of the roots |
+| very long walks | nothing | they are kept |
+| the best step size in figure 5 | chosen from those in figure 4 | the lowest of 0, 0.05, 0.10 to 0.60 |
+
+: Choices that had to be made. The statements are on pages 12 to 14 of the paper. {#tbl-reproduction-open}
+:::
+
+The text and the figures differ in a small point. The text speaks of seven values of λ for all procedures, among them no 0.8 [@sutton1988learning, p. 12]. Figure 4 has a curve for 0.8, and figure 5 has eleven dots. So the second experiment used more values than the text says.
+
+## From an equation to a program {#sec-reproduction-program}
+
+The rule is equation (4) of the paper [@sutton1988learning, p. 7]. In our notation it changes the prediction $w_i$ of place $i$ at each step from $s_t$ to $s_{t+1}$ by
+
+$$
+\Delta w_i = \alpha \, \big( P(s_{t+1}) - P(s_t) \big) \, e_i , \qquad e_i = \sum_{k \le t,\ s_k = i} \lambda^{t-k} .
+$$ {#eq-reproduction-td}
+
+$P$ is the prediction of a place, with 0 for A and 1 for G. The trace $e_i$ is the one of [chapter 12](../12-traces/index.qmd#sec-backward) without a discount.
+
+In both experiments the weights change only after a walk or after a whole training set. So $P$ stays the same during a walk, and all its changes can be added up before we know $P$. Each step adds $e$ to the column of the new place and subtracts it from the column of the old one. The result is a table $M$ with a row for each of B to F and a column for each of A to G, and the change by the whole walk is
+
+$$
+\Delta w = \alpha \, M P , \qquad P = (0, w_B, w_C, w_D, w_E, w_F, 1) .
+$$ {#eq-reproduction-table}
+
+Take the walk D C D E F G with λ = 0.5. The step from D to C adds 1 to column C of row D and −1 to column D. Then the trace of D is halved. The step back from C to D adds 0.5 to column D and −0.5 to column C. With the visit that follows, the trace of D is 1.25, and the last three steps move 1.25, 0.625 and 0.3125 one place to the right. Row D ends as
+
+| | A | B | C | D | E | F | G |
+|---|---|---|---|---|---|---|---|
+| D | 0 | 0 | 0.5 | −1.75 | 0.625 | 0.3125 | 0.3125 |
+
+A row always adds up to 0, because each step adds and subtracts the same number.
+
+```{.python filename="chapters/60-reproduction/scratch.py"}
+def tables(path, lam):
+    """One table per walk, 5 x 7. The change of the weights by the walk is alpha * table @ predictions."""
+    n = len(path)
+    table, trace = np.zeros((n, 7, 7)), np.zeros((n, 7))
+    for now, new in zip(path.T, path.T[1:]):
+        on = np.flatnonzero((now > 0) & (now < 6))       # the walks that are still under way
+        trace[on] *= lam
+        trace[on, now[on]] += 1
+        table[on, :, new[on]] += trace[on]
+        table[on, :, now[on]] -= trace[on]
+    return table[:, 1:6]
+```
+
+`path` has one row per walk, and all walks are followed at the same time. The rows for A and G are thrown away at the end.
+
+For the first experiment add the tables of the ten walks. The predictions stop changing when $M P = 0$. These are five linear equations for five unknown weights, so no step size and no stopping rule is needed.
+
+```{.python filename="chapters/60-reproduction/scratch.py"}
+def settled(table, start=0.5):
+    """The weights that a table no longer changes: table @ (0, w, 1) = 0."""
+    left, right = -table[..., 1:6], table[..., 6:]
+    never = np.eye(5) * (np.diagonal(left, axis1=-2, axis2=-1) == 0)[..., None]     # states without a visit
+    return np.linalg.solve(left + never, right + start * never.sum(-1, keepdims=True))[..., 0]
+```
+
+The second experiment is the one of figures 4 and 5. Each walk is shown once, the weights change after each walk, and there is a curve over the step size $\alpha$ [@sutton1988learning, p. 14]. Figure 5 shows for each $\lambda$ the error at its best $\alpha$. There we compare $\lambda = 0.3$, where the paper puts the lowest point, and how much higher the error is at $\lambda = 1$. The following lines are the body of `once(table, alphas, measure)`, which gets the walks, the step sizes from 0 to 0.6 and the error to compute.
+
+```{.python filename="chapters/60-reproduction/scratch.py"}
+    w = np.full((len(table), len(alphas), 5), 0.5)
+    for walk in range(table.shape[1]):
+        ends = np.zeros((*w.shape[:2], 1))
+        predictions = np.concatenate([ends, w, ends + 1], 2)              # A is worth 0 and G is worth 1
+        w = w + alphas[:, None] * np.einsum("sij,saj->sai", table[:, walk], predictions)
+    return measure(w)
+```
+
+Why bother with the second experiment, if we want figure 3? It uses the same walks and the same equation. A mistake in our walks or in our traces would show in both.
+
+## Is it our mistake? {#sec-reproduction-checks}
+
+The first suspect is the new program. In the way of [chapter 59](../59-debugging/index.qmd) it has to pass tests whose answers do not come from the figures.
+
+- The mean length of 200 000 walks is 8.99 moves, exact is 9. Half of the walks end on the right
+- For λ = 1 the paper proves that the changes add up to those of the supervised rule, outcome minus prediction for each visit [@sutton1988learning, p. 7]. We computed them that way for 200 walks, and the largest difference is below $10^{-12}$
+- For λ = 0 it proves that the predictions end at those of the counted chain [@sutton1988learning, p. 23]. We counted the steps of 300 training sets and solved the equations of [chapter 04](../04-markov/index.qmd). The answers are the same
+- The rule itself, applied with a tiny step size until nothing moves, ends where `settled` says
+
+One more test covers the whole way from the coin to the error. Take training sets with a single walk and λ = 1. After such a walk each visited place predicts the outcome, 0 or 1, and the others stay at 0.5. Suppose the walk ends on the right. Then D, E and F were visited. How far to the left did it get? With the chances of a fair coin, its farthest place is D in half of these walks, C in 3/10 and B in 1/5. The three errors are
+
+$$
+\sqrt{\tfrac{19}{180}} , \quad \sqrt{\tfrac{34}{180}} , \quad \sqrt{\tfrac{55}{180}} ,
+$$
+
+and their weighted mean is 0.4034. The program gives 0.4036 with a standard error of 0.0002.
+
+There is also a rough answer for the real case. With ten walks and λ = 1 the prediction for D is close to the share of the ten walks that end on the right. A share of ten coins has a spread of $0.5 / \sqrt{10} = 0.16$. The other places are visited by fewer walks but have less spread. So the error should be near 0.17, or a little above, since long walks count more. The figure says 0.246. This estimate stood in the plan before the first run, together with the prediction that the level of figure 3 would not agree.
+
+## The result {#sec-reproduction-result}
+
+![Our 1000 studies and the printed dots. The line is the mean, and 95 % of the studies lie in the band.](figures/described.svg){#fig-reproduction-described}
+
+| | printed | our mean | middle 97.5 % of our studies, from | to | agrees |
+|---|---|---|---|---|---|
+| figure 3, λ = 0 | 0.189 | 0.121 | 0.106 | 0.140 | no |
+| figure 3, λ = 1 minus λ = 0 | 0.057 | 0.055 | 0.039 | 0.071 | yes |
+| figure 5, λ = 0.3 | 0.105 | 0.088 | 0.080 | 0.098 | no |
+| figure 5, λ = 1 minus λ = 0.3 | 0.099 | 0.094 | 0.083 | 0.104 | yes |
+
+: The four numbers of the plan, for the program as the paper describes it. {#tbl-reproduction-verdict}
+
+By our own rule neither figure is reproduced. The claims are. In both experiments the supervised rule has the highest mean error, and with repeated walks the mean error grows with λ from the first dot to the last.
+
+We had predicted that figure 5 would agree. It does not, and this is useful. A mistake in the stopping rule could only touch figure 3. Something that lifts both figures must be common to both.
+
+## One change at a time {#sec-reproduction-search}
+
+Now the list of open choices pays off. Change one entry, leave the rest, repeat the 1000 studies, and look at both figures. Each explanation has to pass two tests, because a change that repairs figure 3 and spoils figure 5 is not the cause.
+
+Try to find it.
+
+```{ojs}
+//| echo: false
+causes(page)
+```
+
+::: {.cb-rows}
+| change | figure 3, λ = 0 | figure 5, λ = 0.3 | agrees |
+|---|---|---|---|
+| none | 0.121 | 0.088 | neither |
+| stop when no weight changes by more than 0.001, with a step size of 0.01 | 0.106 | | no |
+| the same, with first predictions of 0 | 0.124 | | no |
+| one root over all 100 sets together | 0.143 | 0.097 | figure 5 |
+| the largest of the five errors | 0.171 | 0.139 | neither |
+| no walk with more than 20 moves | 0.121 | 0.079 | neither |
+| a new visit sets the trace to 1 | 0.121 | 0.088 | neither |
+| the weights change after each move | | 0.075 | no |
+| 5 walks in a training set | 0.180 | 0.109 | both |
+| printed | 0.189 | 0.105 | |
+
+: Mean of 1000 studies for each change, 200 for the change after each move. {#tbl-reproduction-changes}
+:::
+
+One change stands out, and it is not on the list of open choices. The rough estimate above contains the number of walks under the root. Fewer walks, larger error. For an error of 0.246 in place of 0.176 there would have to be about half as many.
+
+![The error of figure 3 for different numbers of walks in a training set. Dashed lines are the printed values, bands contain 95 % of the studies.](figures/walks.svg){#fig-reproduction-walks}
+
+With 5 walks both numbers of figure 3 are inside the allowed range. With 4 they are too, with 3 or 6 they are not. Alone this would be weak evidence, since whoever tries enough numbers will find one that fits. But the number was suggested by figure 3 only. Figure 5, and figure 4 with its four curves, can say whether it is right.
+
+![The program with five walks in each training set, compared with all printed dots that can be read. Lines are means of 1000 studies, 95 % of the studies lie in the bands.](figures/five.svg){#fig-reproduction-five}
+
+They fit as well. Some dots of figure 4 touch each other and were left out. Of 44 dots in three figures, 44 lie in the band of the studies with five walks. With ten walks 14 do, all of them in figure 4. With four walks it is 35 and with six 33.
+
+Look at λ = 0 in figure 4. At a step size of 0.6 it shoots up, to a printed error of 0.53. With five walks the mean is 0.55, and with ten it is 11, because each further walk multiplies an error that is already growing. A dot at such a place says more than many dots in the flat part.
+
+The position of the lowest dot fits too. The text says that the best λ in the second experiment is "somewhere near 0.3" [@sutton1988learning, p. 14]. With five walks it is 0.3 in 65 % of our studies, with ten walks it is 0.2 in 87 %.
+
+{{< video media/studies.mp4 title="Sixty repeated studies with ten walks in each training set, then sixty with five. The printed dots stay where they are" >}}
+
+### In which order it was found {#sec-reproduction-order}
+
+A table of changes looks tidier than the work was. This is how it went. The first trial runs showed the gap in figure 3. Because of the estimate with the root we then tried 3 to 10 walks, and in the same trial early stopping with several first predictions. Five walks fitted figure 3. Next we computed figures 4 and 5 for ten walks, which did not agree, and then for 4 to 10 walks, where five fitted again. The other changes of @tbl-reproduction-changes came last, to see whether something else does the same. All numbers on this page come from a later run with new coins.
+
+You should know two things about this order. We did not write down a prediction for five walks before we looked at figures 4 and 5, so we cannot count their agreement as a prediction that came true. And the changes we tried last had less of a chance, because we already had a favourite. What speaks for five walks is the 37 dots of the other two figures, which could easily have disagreed.
+
+## What we may say now {#sec-reproduction-verdict}
+
+It is tempting to write that the study was done with five walks. We do not know that. The paper says ten, in the text and in the caption of figure 4 [@sutton1988learning, pp. 12-13]. What we know is this.
+
+- The program that the paper describes does not give its figures
+- The same program with half the walks agrees with all dots that we can read, within chance
+- Seven other changes do not
+- The order of the methods, which is what the paper concludes, is the same with ten walks and with five
+
+Perhaps the number in the text is a slip, perhaps the program of 1988 did something that has the effect of halving the data, perhaps there is a cause that we did not think of. We have not asked the author, and we have not searched whether somebody has reported this before. In our plan a cause had to fit the figures and also the text. This one contradicts the text. So by our plan the cause is not established, only the difference and one change that removes it.
+
+The claim that the paper is known for does not depend on this number. A reader who wants to compare a new method with the printed values, though, would be misled by about a third of the error.
+
+## When a run takes a day {#sec-reproduction-large}
+
+We could repeat a study 1000 times. For most papers in deep RL one run takes hours. The steps stay the same, but there are fewer chances to test an explanation.
+
+Patterson and others describe such a case. They repeated the comparison of two methods for continuous control on a simulated running robot. With 30 runs the newer method scored lower than reported. The paper had not mentioned that in several examples of its code the first 10 000 moves of a run are random. With them the mean came close to the published one [@patterson2024empirical, pp. 39-40]. They also found that the score of the older method had been reported too low [@patterson2024empirical, p. 40].
+
+Some advice for this situation.
+
+- Start with the smallest task of the paper. If that does not agree, there is no point in paying for the large one
+- Look for numbers that need no training, such as the number of weights of the network or the score of a random policy. Our dot at step size 0 was one
+- Compare curves at several times, not only at the end
+- Compute how large a difference you would notice, with the formula of [chapter 56](../56-design/index.qmd#sec-design-runs). With 3 runs on each side "it agrees" may mean nothing
+- If the authors have published their code, first write yours from the paper, then compare. Where the two differ, the paper left something open
+- Ask the authors. A short message with one question, the number you get and the number they print is easy to answer
+
+Henderson and others say in their abstract that reproducing results of deep RL is "seldom straightforward" [@henderson2018matters, p. 1]. They ran published programs for the same method against each other and ask that details of the implementation be written down and code be published with the paper [@henderson2018matters, p. 6].
+
+## The report {#sec-reproduction-report}
+
+A report about a repetition is short. Ours would contain
+
+- the source, its version, and the figure that was repeated, with its correction
+- the rule for agreement, and when it was written
+- the list of open choices with what was chosen
+- the tests of the program that do not use the paper
+- the table of the four numbers, with the verdict "no"
+- every change that was tried, also those that failed, and the order in which they were tried
+- what is not known
+
+The second last item is the one that is easiest to leave out. Somebody who reads only "with five walks it agrees" cannot judge how many attempts stand behind the sentence.
+
+```{mermaid}
+%%| fig-cap: "The order that we recommend. We took the step before the last one without writing a prediction first"
+%%| label: fig-reproduction-order
+flowchart TB
+  A["read the figure,<br>look for corrections"] --> B["write down the rule<br>and the open choices"]
+  B --> C["program from the text"]
+  C --> D["tests with answers<br>from outside the paper"]
+  D --> E{"figures agree?"}
+  E -->|no| F["change one thing"]
+  F --> E
+  E -->|yes| G["write a prediction for data that<br>had no part in the search, test it"]
+  G --> H["report"]
+```
+
+## Exercises
+
+1. In a scan, the ticks 0.2 and 0.3 are at the pixels 861 and 761, counted from the top. A dot is at 604. Which value does it have? How large is the error if you are off by 2 pixels?
+2. Fill in the three functions in `exercise.py`: reading a dot, the change of the weights by one walk, and the comparison of a printed number with repeated studies
+3. A training set contains one walk, D E F G, and λ = 0. The walk is shown again and again until nothing changes. What are the five predictions, and what is the error? Compare it with λ = 1
+4. In the second play part, move the slider to 4 and to 6 walks. Which of the figures speaks against each? Why does figure 3 not separate 4 from 5?
+5. Lower all dots of figure 3 by 0.07 and they fit ten walks. So the labels of the axis could be wrong. What speaks against this explanation?
+6. You repeat a published comparison with 5 runs per method and get a difference of 40 points, where the paper reports 90. The spread of single runs is 60. What do you report?
+7. Research question, without a solution. Take a figure from another paper that you have read for this book, one that costs less than an hour of computing time. Write the plan with the rule and the open choices, and give it to somebody before you run anything
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. One tenth is 100 pixels. The dot is 257 pixels above the tick of 0.2, so its value is 0.457. Two pixels are 0.002
+2. The functions are in `solutions.py`. This is the second one
+
+```{.python filename="chapters/60-reproduction/solutions.py"}
+def change(walk, w, alpha, lam):
+    predictions, new, trace = {"A": 0, **w, "G": 1}, dict(w), dict.fromkeys(w, 0)
+    for now, after in zip(walk, walk[1:]):
+        trace = {state: lam * value for state, value in trace.items()}
+        trace[now] += 1
+        for state in w:
+            new[state] += alpha * (predictions[after] - predictions[now]) * trace[state]
+    return new
+```
+
+3. F moves to 1, then E follows F and D follows E, so all three end at 1. B and C stay at 0.5. The error is $\sqrt{19/180} = 0.325$. With λ = 1 it is the same, because every visited place saw one outcome. The methods differ only when walks share places and end differently
+4. With 4 walks figure 5 does not agree, with 6 walks figure 3 does not. The error at λ = 0 has a standard error of about 0.012 with 5 walks, and the means for 4 and 5 are 0.022 apart, less than two standard errors. Figure 5 has a smaller standard error, so it can tell the two apart
+5. Figure 5 is too high as well, by 0.017 at λ = 0.3, and its axis has other labels. In figure 4 the known first dot shows that the labels are right, and 12 of its 26 dots do not fit ten walks. So the explanation would need a second mistake for the other two figures. For figure 3 alone it cannot be excluded
+6. The standard error of the difference is $60 \sqrt{2/5} = 38$, so your 40 is compatible with 0 and with 90. The study cannot decide. Report the interval, and say how many runs would be needed
+7. There is no solution here. If the other person can tell from your plan what each outcome will mean, it is finished
+:::
+
+## References {.unnumbered}

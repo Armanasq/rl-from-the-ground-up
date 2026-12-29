@@ -1,0 +1,975 @@
+{
+ "checks": [
+  {
+   "id": "59-one line",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "13 planted errors, 85 small changes"
+  },
+  {
+   "id": "59-corridor",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "largest difference 9e-16"
+  },
+  {
+   "id": "59-discounted",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "the gap is 1.000, by hand 1"
+  },
+  {
+   "id": "59-clock",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "fixed point [0.099, 0.197, 0.342, 0.486, 0.743], simulated [0.098, 0.197, 0.342, 0.486, 0.744]; largest error 0.180 exact, 0.181 with scratch.py, 0.033 for the right learner"
+  },
+  {
+   "id": "59-halving",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "8385 cases, wrong: []"
+  },
+  {
+   "id": "59-solutions",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "problems found: []"
+  },
+  {
+   "id": "59-right",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "what the checks say about the right program: {'by hand': '', 'by heart': '', 'diary': '', 'weights': '', 'known world': ''}, the three later ones: (None, '')"
+  },
+  {
+   "id": "59-P1",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "38 of 65 wrong runs score below 189, the lowest of 15 right ones"
+  },
+  {
+   "id": "59-P2",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "right 243, best wrong (257.5296, 'reward discounted')"
+  },
+  {
+   "id": "59-P3",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "26 of 85 missed, 29 crash by themselves"
+  },
+  {
+   "id": "59-P4",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "largest gap 0.0400 in 30 runs"
+  },
+  {
+   "id": "59-P5",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "higher at the end in 15 of 15 runs"
+  },
+  {
+   "id": "59-relu",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "{'by heart': 'after 300 rounds on the same 16 examples the loss is still 12 % of the variance of the targets', 'known world': 'a value in the corridor is off by 10.00'}"
+  },
+  {
+   "id": "59-buttons",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "{'right': [0.08, 0.12, 0.15], 'few rows': [1.27, 1.32, 1.52]}"
+  },
+  {
+   "id": "59-text",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "22 entries agree"
+  }
+ ],
+ "ladder": {
+  "right": {
+   "by hand": [
+    "",
+    0.003
+   ],
+   "by heart": [
+    "",
+    2.252
+   ],
+   "diary": [
+    "",
+    0.409
+   ],
+   "weights": [
+    "",
+    0.236
+   ],
+   "known world": [
+    "",
+    4.492
+   ]
+  },
+  "no end": {
+   "by hand": [
+    "the targets are 8.92 and 6.94, by hand 8.92 and 1",
+    0.003
+   ],
+   "by heart": [
+    "",
+    2.497
+   ],
+   "diary": [
+    "",
+    0.399
+   ],
+   "weights": [
+    "",
+    0.247
+   ],
+   "known world": [
+    "a value in the corridor is off by 18.55",
+    4.119
+   ]
+  },
+  "reward discounted": {
+   "by hand": [
+    "the targets are 8.91 and 0.99, by hand 8.92 and 1",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.493
+   ],
+   "diary": [
+    "",
+    0.371
+   ],
+   "weights": [
+    "",
+    0.258
+   ],
+   "known world": [
+    "a value in the corridor is off by 1.00",
+    4.646
+   ]
+  },
+  "one shape too many": {
+   "by hand": [
+    "the loss is 16.14, by hand (3.92\u00b2 + 3\u00b2) / 2 = 12.18",
+    0.001
+   ],
+   "by heart": [
+    "after 300 rounds on the same 16 examples the loss is still 100 % of the variance of the targets",
+    0.44
+   ],
+   "diary": [
+    "",
+    0.372
+   ],
+   "weights": [
+    "",
+    0.252
+   ],
+   "known world": [
+    "a value in the corridor is off by 5.93",
+    4.393
+   ]
+  },
+  "few rows": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.476
+   ],
+   "diary": [
+    "only 16 % of the steps were ever drawn",
+    0.353
+   ],
+   "weights": [
+    "",
+    0.234
+   ],
+   "known world": [
+    "",
+    4.1
+   ]
+  },
+  "wrong row": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.445
+   ],
+   "diary": [
+    "it learned from a step from 76 to 78. The diary has 77 to 78, an end",
+    0.304
+   ],
+   "weights": [
+    "",
+    0.27
+   ],
+   "known world": [
+    "a value in the corridor is off by 2.81",
+    5.505
+   ]
+  },
+  "whole division": {
+   "by hand": [
+    "after 0, 10 000 and 40 000 moves the share of random moves is [1.0, 0.05, 0.05], by hand 1, 0.525 and 0.05",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.405
+   ],
+   "diary": [
+    "",
+    0.4
+   ],
+   "weights": [
+    "",
+    0.231
+   ],
+   "known world": [
+    "a value in the corridor is off by 7.84",
+    4.788
+   ]
+  },
+  "state too late": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.712
+   ],
+   "diary": [
+    "it learned from a step from 77 to 77. The diary has 77 to 78, an end",
+    0.53
+   ],
+   "weights": [
+    "",
+    0.369
+   ],
+   "known world": [
+    "a value in the corridor is off by 16.66",
+    4.53
+   ]
+  },
+  "clock is an end": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.39
+   ],
+   "diary": [
+    "it learned from a step from 41 to 42, an end. The diary has 41 to 42",
+    0.312
+   ],
+   "weights": [
+    "",
+    0.257
+   ],
+   "known world": [
+    "a value in the corridor is off by 2.19",
+    4.268
+   ]
+  },
+  "clock forgotten": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.395
+   ],
+   "diary": [
+    "the run was over, and the learner went on",
+    0.003
+   ],
+   "weights": [
+    "the run was over, and the learner went on",
+    0.002
+   ],
+   "known world": [
+    "",
+    4.326
+   ]
+  },
+  "wrong network": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.527
+   ],
+   "diary": [
+    "",
+    0.304
+   ],
+   "weights": [
+    "after move 108 the weights are not those of a plain Adam step",
+    0.154
+   ],
+   "known world": [
+    "a value in the corridor is off by 10.05",
+    2.658
+   ]
+  },
+  "slopes pile up": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.508
+   ],
+   "diary": [
+    "",
+    0.379
+   ],
+   "weights": [
+    "after move 112 the weights are not those of a plain Adam step",
+    0.219
+   ],
+   "known world": [
+    "a value in the corridor is off by 7.63",
+    3.917
+   ]
+  },
+  "large step": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.409
+   ],
+   "diary": [
+    "",
+    0.363
+   ],
+   "weights": [
+    "after move 108 the weights are not those of a plain Adam step",
+    0.19
+   ],
+   "known world": [
+    "a value in the corridor is off by 0.26",
+    4.371
+   ]
+  },
+  "copy is no copy": {
+   "by hand": [
+    "",
+    0.001
+   ],
+   "by heart": [
+    "",
+    0.675
+   ],
+   "diary": [
+    "",
+    0.571
+   ],
+   "weights": [
+    "after move 108 the target network is not the last copy",
+    0.223
+   ],
+   "known world": [
+    "",
+    4.715
+   ]
+  }
+ },
+ "planted": {
+  "no end": [
+   [
+    "return reward + gamma * (1 - terminated) * best"
+   ],
+   [
+    "return reward + gamma * best"
+   ]
+  ],
+  "reward discounted": [
+   [
+    "return reward + gamma * (1 - terminated) * best"
+   ],
+   [
+    "return gamma * (reward + (1 - terminated) * best)"
+   ]
+  ],
+  "one shape too many": [
+   [
+    "q = net(state)[torch.arange(len(action)), action]"
+   ],
+   [
+    "q = net(state).gather(1, action[:, None])"
+   ]
+  ],
+  "wrong row": [
+   [
+    "self.next_state[i], self.terminated[i] = next_state, terminated"
+   ],
+   [
+    "self.next_state[i - 1], self.terminated[i] = next_state, terminated"
+   ]
+  ],
+  "few rows": [
+   [
+    "return self.rows(rng.integers(len(self), size=batch))"
+   ],
+   [
+    "return self.rows(rng.integers(batch, size=batch))"
+   ]
+  ],
+  "whole division": [
+   [
+    "return max(end, start + (end - start) * step / over)"
+   ],
+   [
+    "return max(end, start + (end - start) * step // over)"
+   ]
+  ],
+  "state too late": [
+   [
+    "buffer.add(state, action, reward, new, terminated)"
+   ],
+   [
+    "buffer.add(new, action, reward, new, terminated)"
+   ]
+  ],
+  "clock is an end": [
+   [
+    "buffer.add(state, action, reward, new, terminated)"
+   ],
+   [
+    "buffer.add(state, action, reward, new, terminated or truncated)"
+   ]
+  ],
+  "clock forgotten": [
+   [
+    "state = env.reset()[0] if terminated or truncated else new"
+   ],
+   [
+    "state = env.reset()[0] if terminated else new"
+   ]
+  ],
+  "slopes pile up": [
+   [
+    "optimiser.zero_grad()"
+   ],
+   []
+  ],
+  "wrong network": [
+   [
+    "optimiser = torch.optim.Adam(net.parameters(), lr=lr)"
+   ],
+   [
+    "optimiser = torch.optim.Adam(target_net.parameters(), lr=lr)"
+   ]
+  ],
+  "large step": [
+   [
+    "def train(env, steps, seed, gamma=0.99, lr=5e-4, batch=128, memory=10_000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):"
+   ],
+   [
+    "def train(env, steps, seed, gamma=0.99, lr=5e-2, batch=128, memory=10_000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):"
+   ]
+  ],
+  "copy is no copy": [
+   [
+    "return copy.deepcopy(net)"
+   ],
+   [
+    "return net"
+   ]
+  ]
+ },
+ "seconds": {
+  "by hand": 0.0,
+  "by heart": 0.48,
+  "diary": 0.37,
+  "weights": 0.23,
+  "known world": 4.38
+ },
+ "small": {
+  "count": 85,
+  "crash": 29,
+  "found by": {
+   "by hand": 13,
+   "by heart": 0,
+   "diary": 9,
+   "weights": 8,
+   "known world": 0
+  },
+  "missed": [
+   [
+    "Replay",
+    "return self.rows(np.arange(self.count - batch, self.count) % self.size)",
+    "return self.rows(np.arange(self.count - batch, self.count) // self.size)",
+    null
+   ],
+   [
+    "Replay",
+    "return self.rows(np.arange(self.count - batch, self.count) % self.size)",
+    "return self.rows(np.arange(self.count + batch, self.count) % self.size)",
+    null
+   ],
+   [
+    "train",
+    "torch.manual_seed(seed)",
+    "pass",
+    "repeats"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=1.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=129, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10001, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1001, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=5, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=501, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "settings"
+   ],
+   [
+    "train",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5000, net=None):",
+    "def train(env, steps, seed, gamma=0.99, lr=0.0005, batch=128, memory=10000, warmup=1000, every=4, period=500, replay=True, loss=dqn_loss, test=None, test_every=5001, net=None):",
+    null
+   ],
+   [
+    "train",
+    "for step in range(1, steps + 1):",
+    "for step in range(2, steps + 1):",
+    null
+   ],
+   [
+    "train",
+    "action = greedy(net, state)",
+    "pass",
+    "obeys"
+   ],
+   [
+    "train",
+    "history.append((step, float(np.mean(test(net))), believed))",
+    "pass",
+    null
+   ],
+   [
+    "train",
+    "for step in range(1, steps + 1):",
+    "for step in range(1, steps - 1):",
+    null
+   ],
+   [
+    "train",
+    "for step in range(1, steps + 1):",
+    "for step in range(1, steps + 2):",
+    null
+   ],
+   [
+    "train",
+    "if rng.random() < exploration(step):",
+    "if rng.random() <= exploration(step):",
+    null
+   ],
+   [
+    "train",
+    "if step % period == 0:",
+    "if step % period == 1:",
+    null
+   ],
+   [
+    "train",
+    "believed = net(buffer.latest(min(500, len(buffer)))[0]).max(1).values.mean().item()",
+    "pass",
+    null
+   ],
+   [
+    "train",
+    "if step > warmup and step % every == 0:",
+    "if step >= warmup and step % every == 0:",
+    null
+   ],
+   [
+    "train",
+    "if step > warmup and step % every == 0:",
+    "if step > warmup and step % every == 1:",
+    null
+   ],
+   [
+    "train",
+    "if test is not None and step % test_every == 0:",
+    "if test is not None and step % test_every != 0:",
+    null
+   ],
+   [
+    "train",
+    "if test is not None and step % test_every == 0:",
+    "if test is not None and step % test_every == 1:",
+    null
+   ],
+   [
+    "train",
+    "if test is not None and step % test_every == 0:",
+    "if test is not None and step // test_every == 0:",
+    null
+   ],
+   [
+    "train",
+    "believed = net(buffer.latest(min(500, len(buffer)))[0]).max(1).values.mean().item()",
+    "believed = net(buffer.latest(min(500, len(buffer)))[0]).max(2).values.mean().item()",
+    null
+   ],
+   [
+    "train",
+    "believed = net(buffer.latest(min(500, len(buffer)))[0]).max(1).values.mean().item()",
+    "believed = net(buffer.latest(min(500, len(buffer)))[1]).max(1).values.mean().item()",
+    null
+   ],
+   [
+    "train",
+    "believed = net(buffer.latest(min(500, len(buffer)))[0]).max(1).values.mean().item()",
+    "believed = net(buffer.latest(min(501, len(buffer)))[0]).max(1).values.mean().item()",
+    null
+   ]
+  ]
+ },
+ "gaps": [
+  0.0002,
+  0.0013,
+  0.0001,
+  0.0015,
+  0.0,
+  0.0016,
+  0.0,
+  0.0003,
+  0.04,
+  0.0,
+  0.0384,
+  0.0,
+  0.0007,
+  0.0001,
+  0.0009,
+  0.0001,
+  0.0,
+  0.0,
+  0.0001,
+  0.0001,
+  0.0017,
+  0.0002,
+  0.0003,
+  0.0001,
+  0.0,
+  0.0001,
+  0.0131,
+  0.0002,
+  0.0077,
+  0.002
+ ],
+ "score": {
+  "right": [
+   237.8,
+   193.9,
+   266.2,
+   206.7,
+   306.3,
+   295.7,
+   237.2,
+   188.7,
+   267.5,
+   205.8,
+   218.5,
+   314.7,
+   270.6,
+   238.1,
+   203.9
+  ],
+  "no end": [
+   9.3,
+   9.3,
+   9.4,
+   9.4,
+   9.3
+  ],
+  "one shape too many": [
+   9.6,
+   12.9,
+   39.0,
+   16.0,
+   13.9
+  ],
+  "reward discounted": [
+   305.5,
+   182.4,
+   230.7,
+   302.8,
+   266.2
+  ],
+  "wrong row": [
+   266.0,
+   245.4,
+   230.6,
+   291.1,
+   195.6
+  ],
+  "few rows": [
+   109.7,
+   10.0,
+   41.0,
+   143.6,
+   411.5
+  ],
+  "state too late": [
+   18.4,
+   21.1,
+   19.4,
+   23.0,
+   20.0
+  ],
+  "whole division": [
+   302.6,
+   403.5,
+   109.6,
+   177.1,
+   161.3
+  ],
+  "clock is an end": [
+   237.8,
+   193.9,
+   266.2,
+   206.7,
+   306.3
+  ],
+  "clock forgotten": [
+   237.8,
+   193.9,
+   266.2,
+   206.7,
+   306.3
+  ],
+  "wrong network": [
+   9.3,
+   9.4,
+   9.4,
+   10.5,
+   9.4
+  ],
+  "slopes pile up": [
+   38.8,
+   33.1,
+   28.4,
+   39.2,
+   15.4
+  ],
+  "large step": [
+   72.3,
+   75.9,
+   80.4,
+   158.5,
+   59.7
+  ],
+  "copy is no copy": [
+   222.9,
+   238.6,
+   239.6,
+   286.0,
+   196.3
+  ]
+ },
+ "top q": {
+  "right": [
+   21.3,
+   20.8,
+   22.3,
+   20.6,
+   21.1,
+   20.8,
+   21.4,
+   20.9,
+   21.4,
+   21.5,
+   20.5,
+   20.4,
+   20.9,
+   20.8,
+   21.0
+  ],
+  "no end": [
+   39.1,
+   34.5,
+   37.5,
+   36.3,
+   30.7
+  ],
+  "one shape too many": [
+   12.1,
+   12.4,
+   13.3,
+   12.3,
+   13.8
+  ],
+  "reward discounted": [
+   21.4,
+   20.7,
+   20.0,
+   20.7,
+   21.1
+  ],
+  "wrong row": [
+   19.7,
+   19.5,
+   19.7,
+   19.1,
+   19.3
+  ],
+  "few rows": [
+   23.4,
+   47.9,
+   32.3,
+   20.4,
+   23.9
+  ],
+  "state too late": [
+   17.7,
+   18.4,
+   17.3,
+   18.5,
+   18.1
+  ],
+  "whole division": [
+   18.6,
+   20.1,
+   18.2,
+   18.0,
+   18.9
+  ],
+  "clock is an end": [
+   21.3,
+   20.8,
+   22.3,
+   20.6,
+   21.1
+  ],
+  "clock forgotten": [
+   21.3,
+   20.8,
+   22.3,
+   20.6,
+   21.1
+  ],
+  "wrong network": [
+   0.2,
+   0.2,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "slopes pile up": [
+   150.6,
+   66.3,
+   75.7,
+   139.2,
+   62.7
+  ],
+  "large step": [
+   18.3,
+   19.6,
+   18.8,
+   19.2,
+   18.6
+  ],
+  "copy is no copy": [
+   131.6,
+   139.9,
+   134.5,
+   239.7,
+   97.3
+  ]
+ },
+ "training seconds": 12.2,
+ "noticed": {
+  "no end": 5,
+  "reward discounted": 1,
+  "one shape too many": 5,
+  "wrong row": 0,
+  "few rows": 4,
+  "whole division": 3,
+  "state too late": 5,
+  "clock is an end": 0,
+  "clock forgotten": 0,
+  "slopes pile up": 5,
+  "wrong network": 5,
+  "large step": 5,
+  "copy is no copy": 0
+ },
+ "lowest": 188.73200000000003,
+ "rising": 15.0,
+ "lengths": {
+  "100": [
+   0.068,
+   0.392
+  ],
+  "1000": [
+   0.101,
+   0.944
+  ],
+  "3000": [
+   0.108,
+   0.972
+  ]
+ },
+ "fixed": [
+  0.099,
+  0.197,
+  0.342,
+  0.486,
+  0.743
+ ]
+}

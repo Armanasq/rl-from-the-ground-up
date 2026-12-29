@@ -1,0 +1,52 @@
+id: double-dqn-2016
+title: Deep Reinforcement Learning with Double Q-learning
+authors: [Hado van Hasselt, Arthur Guez, David Silver]
+year: 2016
+version_read: arXiv 1509.06461v3, 13 pages
+read_on: 2026-12-29
+question: Does DQN promise too much, does this harm it, and does a second opinion help?
+change: The network that learns chooses the best next action, the target network says what it is worth (p. 4)
+data: 49 Atari games, 200 million frames each, settings of DQN (pp. 4, 9)
+
+claims:
+  - page: 2
+    quote: estimation errors of any kind can induce an upward bias
+    evidence: proved
+    note: Theorem 1 gives the smallest possible bias, the proof is on p. 8. It speaks of states in which all actions are equally good
+  - page: 3
+    quote: The orange line is almost always positive
+    evidence: shown
+    note: Figure 2 on p. 4. It has no chance in it and can be repeated from the text
+  - page: 5
+    quote: overestimations were observed for DQN in all 49 tested Atari games
+    evidence: only said
+    note: Figure 3 shows six games. For the other 43 there is this sentence and no number
+  - page: 5
+    quote: Learning with Double DQN is much more stable
+    evidence: shown
+    note: Figure 3, with 6 runs of each method, for two games that were chosen because the values explode there. Nothing is shown about the scores during training in the other games
+  - page: 6
+    quote: there are several games in which Double DQN greatly improves upon DQN
+    evidence: shown
+    note: Tables 3 and 4 on pp. 10 and 11 give the scores of all games. How many training runs stand behind a score is not written
+  - page: 6
+    quote: The only difference between Double DQN and DQN is the target
+    evidence: does not fit
+    note: True for the program. But the scores of DQN in the tables are copied from two earlier studies (captions of Tables 1 and 2), so the two columns were not made in one experiment
+  - page: 6
+    quote: Each of these changes improved performance
+    evidence: only said
+    note: The tuned version has three changes. The tables show only all three together
+  - page: 4
+    quote: approximately 1.5M parameters in total
+    evidence: does not fit
+    note: The layers on p. 9 add up to 1.69 million with 18 actions. Nothing depends on it, but one can check it in two minutes
+  - page: 7
+    quote: obtaining new state-of-the-art results on the Atari 2600 domain
+    evidence: does not fit
+    note: By the median. On p. 6 the authors give the mean of another method, Gorila, as 495 %. Theirs is 330 %
+
+open:
+  - number of training runs behind Tables 3 to 6
+  - whether the kept network was tested anew
+  - overestimation for the 43 games that are not shown

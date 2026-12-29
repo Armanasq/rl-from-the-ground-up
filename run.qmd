@@ -101,6 +101,13 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [52](chapters/52-variants/index.qmd) | RLOO, Dr. GRPO, DAPO and GSPO end within 1 point of GRPO, and the division by the length decides whether the writer shows its steps | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;9 | 21 min with a graphics card, and 30 min for the step sizes. A second run failed the check of the text, see the chapter |
 | [53](chapters/53-agents/index.qmd) | Writers learn to ask a calculator for long sums and to stop asking for short ones, and reach 96 % of the best possible pay. Three small mistakes in the credit are found by listing all runs | 9&nbsp;of&nbsp;9 | 7&nbsp;of&nbsp;8 | 7 to 14 min with a graphics card, and 3 min with `--breakdowns`. A second run failed the check of the text, see the chapter |
 | [54](chapters/54-hacking/index.qmd) | A checker with a hole reports 99.6 % where 50 % are right, a hole that 1 in 1000 answers hits takes over three of four trainings on sums that are too hard in one run and two of four in the next, and a leaked test shows exactly the leaked share | 10&nbsp;of&nbsp;10 | 8&nbsp;of&nbsp;8 | 15 min with a graphics card. A second run failed the check of the text, see the chapter |
+| [55](chapters/55-reading/index.qmd) | The tables of the Double DQN paper computed again: 11 of 49 games carry the higher mean, one percentage has the other sign | 11&nbsp;of&nbsp;11 | 3&nbsp;of&nbsp;3 | 8 min |
+| [56](chapters/56-design/index.qmd) | A plan written before the runs finds a difference of 1.61 goals with 62 runs of each method. With 3000 runs it is 0.53 | 8&nbsp;of&nbsp;8 | 4&nbsp;of&nbsp;6 | 10 min |
+| [57](chapters/57-statistics/index.qmd) | Intervals from 3 to 30 runs against populations of 10 000 runs. With 5 runs the t interval holds the truth in 71 % of the cases for Q-learning in the flat | 10&nbsp;of&nbsp;10 | 6&nbsp;of&nbsp;8 | 12 min |
+| [58](chapters/58-ablations/index.qmd) | All 16 combinations of four parts on three tasks, and tuning with 1 to 100 trials. A second command, `validate.py --second`, repeats the last study with new settings | 5&nbsp;of&nbsp;5 | 7&nbsp;of&nbsp;8 | 15 and 20 min |
+| [59](chapters/59-debugging/index.qmd) | Of 65 runs with a planted error the score shows 38. Five tests of 5.5 seconds together find all 13 errors | 10&nbsp;of&nbsp;10 | 3&nbsp;of&nbsp;5 | 16 min |
+| [60](chapters/60-reproduction/index.qmd) | Figure 3 of a paper from 1988 does not come out of the experiment it describes, 0.121 against 0.189. With 5 walks in a training set in place of 10, all 44 readable dots fit | 8&nbsp;of&nbsp;8 | 2&nbsp;of&nbsp;3 | 11 min |
+| [61](chapters/61-project/index.qmd) | The mean of the last tables scores 0.059 more than the last table. A step size that goes to 0 does the same up to 0.004 | 7&nbsp;of&nbsp;7 | 3&nbsp;of&nbsp;4 | 4 min |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -108,7 +115,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Of 276 predictions 68 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 313 predictions 77 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -181,6 +188,15 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [52](chapters/52-variants/index.qmd#sec-variants-ratio) | With a ratio for each token the slope is noisier than with the geometric mean of GSPO, for all five writers after 4 and after 32 steps | after 4 steps for three of five, after 32 for all |
 | [52](chapters/52-variants/index.qmd#sec-variants-large) | With large steps the narrow clip saves GSPO, and it would save GRPO too | GRPO with the narrow clip ends at 1.9 %, GSPO with the wide one at 1.6 %, both together at 36 % |
 | [53](chapters/53-agents/index.qmd#sec-agents-results) | In sums with three digits, the calls first rise to 0.8 or more for each sum, for every writer | writer 2 reached 0.66 and 0.63 and then turned away from the calculator |
+| [56](chapters/56-design/index.qmd#sec-design-result) | The plan ends with "no difference that matters" | "a difference", 1.61 goals, three times the true one |
+| [56](chapters/56-design/index.qmd#sec-design-pilot) | Counting the pilot runs more than doubles the false finds | 4.8 % in place of 2.5 % |
+| [57](chapters/57-statistics/index.qmd#sec-statistics-coverage) | With 5 runs of Q-learning in the flat the t interval holds the truth in 80 to 92 % of the cases | 71 % |
+| [57](chapters/57-statistics/index.qmd#sec-statistics-bootstrap) | The bootstrap does worse than the t interval in all 12 populations with 3, 5 and 10 runs | both are equal for Sarsa in the corridor with 5 and 10 runs |
+| [58](chapters/58-ablations/index.qmd#sec-ablations-budget) | With 100 trials, tuning three settings beats tuning one | not shown with 1000 settings, 0.021 from −0.009 to 0.044. The second study shows it, 0.039 |
+| [59](chapters/59-debugging/index.qmd#sec-debugging-silent) | Fewer than half of the wrong runs score below the worst right run | 38 of 65 |
+| [59](chapters/59-debugging/index.qmd#sec-debugging-mutants) | The five tests miss at most 20 of 85 small changes | 26 |
+| [60](chapters/60-reproduction/index.qmd#sec-reproduction-result) | Figure 5 agrees with the described experiment | printed 0.105 at λ = 0.3, allowed 0.080 to 0.098 |
+| [61](chapters/61-project/index.qmd#sec-project-result) | The best step size is larger with averaging | 0.5 with and without |
 
 : The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

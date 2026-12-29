@@ -1,0 +1,775 @@
+{
+ "runs": 10000,
+ "tries": 5000,
+ "tables": 2000,
+ "resamples": 2000,
+ "checks": [
+  {
+   "id": "57-multipliers",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "n = 3, 10, 1000: [4.303, 2.262, 1.962], printed 4.303, 2.262, 1.962; 7 printed pairs of t and p agree within rounding"
+  },
+  {
+   "id": "57-worlds",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "six worlds, random and best policy, largest difference from chapter 07 1.9e-09"
+  },
+  {
+   "id": "57-learner",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "landing, 1000 runs each: plain loop minus side by side, in standard errors: Q-learning 0.49, Sarsa -0.71; limit 3.3"
+  },
+  {
+   "id": "57-exact-boot",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "normal numbers, 2, 3, 5 runs: measured [0.4974, 0.7548, 0.8314], exact 0.5, 0.75 and 0.8389 from all resamples; limit 3.5 standard errors of 0.0061 plus 0.004 for the finite number of resamples"
+  },
+  {
+   "id": "57-exact-t",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "normal numbers, 2, 3, 5, 10, 30 runs: [0.9466, 0.9484, 0.9558, 0.9504, 0.9488], exact 0.95, limit 3.5 standard errors of 0.0031"
+  },
+  {
+   "id": "57-averages",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "1 to 7 and 80: mean 13.5, median 4.5, IQM 4.5; scores 0, 1, 1, 3 above 0, 1, 2: 3/4, 1/4, 1/4; chance of a win (3/8 + 1/2) / 2"
+  },
+  {
+   "id": "57-best-of-k",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "uniform numbers, k = 1, 2, 5, 10, 100: largest difference from k / (k + 1) 8.3e-08"
+  },
+  {
+   "id": "57-solutions",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "the exercise file accepts the solutions"
+  },
+  {
+   "id": "57-family",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "10 copies, one baseline, 200 normal runs each: 0.276 have a false find, the integral for many runs gives 0.287"
+  },
+  {
+   "id": "57-zero-width",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "share of samples with equal runs against the sum of the powers of the shares, 48 cases, largest difference 1.4 standard errors, limit 4"
+  },
+  {
+   "id": "57-t-flat",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "t interval, 5 runs, Q-learning in the flat: between 0.80 and 0.92. Measured 0.709"
+  },
+  {
+   "id": "57-t-maze",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "t interval, 5 runs, Q-learning in the maze: below 0.50, because more than half of the samples show no failure. Measured 0.421"
+  },
+  {
+   "id": "57-boot-below-t",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "for 3, 5 and 10 runs the bootstrap covers less than the t interval in all 12 populations. Exceptions: ['corridor, sarsa 5', 'corridor, sarsa 10']"
+  },
+  {
+   "id": "57-strat-3",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "mean of six tasks, 3 runs: the stratified bootstrap covers less than 0.90 for both learners. Measured [0.735, 0.83]"
+  },
+  {
+   "id": "57-strat-10",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "IQM of six tasks, 10 runs: at least 0.92 for both learners. Measured [0.931, 0.9285]"
+  },
+  {
+   "id": "57-turn",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "in the flat the step size 0.2 has the higher mean and 0.5 the higher IQM. Measured mean 0.9075, 0.7977; IQM 0.9102, 0.9391"
+  },
+  {
+   "id": "57-best-5",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "best of 5 Sarsa runs beats the mean of 5 Q-learning runs in the flat in more than 90 % of the comparisons. Measured 0.964"
+  },
+  {
+   "id": "57-family-10",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "10 copies against one baseline, 10 runs each, flat: a false find in 20 to 35 % of the studies. Measured 0.202"
+  },
+  {
+   "id": "57-text",
+   "kind": "text",
+   "pass": true,
+   "detail": "47 sentences and table rows with numbers stand in the chapter as computed"
+  }
+ ],
+ "normal": {
+  "t": {
+   "2": 0.9466,
+   "3": 0.9484,
+   "5": 0.9558,
+   "10": 0.9504,
+   "30": 0.9488
+  },
+  "bootstrap": {
+   "2": 0.4974,
+   "3": 0.7548,
+   "5": 0.8314,
+   "10": 0.9,
+   "30": 0.9342
+  }
+ },
+ "predictions": {
+  "t-flat": "t interval, 5 runs, Q-learning in the flat: between 0.80 and 0.92",
+  "t-maze": "t interval, 5 runs, Q-learning in the maze: below 0.50, because more than half of the samples show no failure",
+  "boot-below-t": "for 3, 5 and 10 runs the bootstrap covers less than the t interval in all 12 populations",
+  "strat-3": "mean of six tasks, 3 runs: the stratified bootstrap covers less than 0.90 for both learners",
+  "strat-10": "IQM of six tasks, 10 runs: at least 0.92 for both learners",
+  "turn": "in the flat the step size 0.2 has the higher mean and 0.5 the higher IQM",
+  "best-5": "best of 5 Sarsa runs beats the mean of 5 Q-learning runs in the flat in more than 90 % of the comparisons",
+  "family-10": "10 copies against one baseline, 10 runs each, flat: a false find in 20 to 35 % of the studies"
+ },
+ "training": {
+  "seconds": 278,
+  "moves": 245000000
+ },
+ "populations": {
+  "flat, q-learning": {
+   "mean": 0.7977,
+   "median": 0.9604,
+   "iqm": 0.9391,
+   "sd": 0.3485,
+   "below half": 0.1426,
+   "highest": 1.0,
+   "at the top": 0.0356
+  },
+  "flat, sarsa": {
+   "mean": 0.7738,
+   "median": 0.935,
+   "iqm": 0.9093,
+   "sd": 0.3421,
+   "below half": 0.1655,
+   "highest": 1.0,
+   "at the top": 0.0333
+  },
+  "flat, q-learning 0.2": {
+   "mean": 0.9075,
+   "median": 0.8887,
+   "iqm": 0.9102,
+   "sd": 0.0858,
+   "below half": 0.0036,
+   "highest": 1.0,
+   "at the top": 0.02
+  },
+  "corridor, q-learning": {
+   "mean": 0.8866,
+   "median": 0.9033,
+   "iqm": 0.9033,
+   "sd": 0.103,
+   "below half": 0.04,
+   "highest": 1.0,
+   "at the top": 0.0275
+  },
+  "corridor, sarsa": {
+   "mean": 0.8599,
+   "median": 0.9033,
+   "iqm": 0.9033,
+   "sd": 0.1518,
+   "below half": 0.0893,
+   "highest": 1.0,
+   "at the top": 0.0454
+  },
+  "yard, q-learning": {
+   "mean": 0.9241,
+   "median": 0.9924,
+   "iqm": 0.9896,
+   "sd": 0.1794,
+   "below half": 0.0469,
+   "highest": 1.0,
+   "at the top": 0.0001
+  },
+  "yard, sarsa": {
+   "mean": 0.9156,
+   "median": 0.9887,
+   "iqm": 0.9828,
+   "sd": 0.1718,
+   "below half": 0.0459,
+   "highest": 1.0,
+   "at the top": 0.0001
+  },
+  "landing, q-learning": {
+   "mean": 0.8959,
+   "median": 0.9855,
+   "iqm": 0.9809,
+   "sd": 0.2677,
+   "below half": 0.0943,
+   "highest": 1.0,
+   "at the top": 0.0308
+  },
+  "landing, sarsa": {
+   "mean": 0.7763,
+   "median": 0.9645,
+   "iqm": 0.9427,
+   "sd": 0.3677,
+   "below half": 0.2215,
+   "highest": 1.0,
+   "at the top": 0.0229
+  },
+  "maze, q-learning": {
+   "mean": 0.9462,
+   "median": 1.0,
+   "iqm": 1.0,
+   "sd": 0.184,
+   "below half": 0.0378,
+   "highest": 1.0,
+   "at the top": 0.898
+  },
+  "maze, sarsa": {
+   "mean": 0.3756,
+   "median": 0.3295,
+   "iqm": 0.3067,
+   "sd": 0.3701,
+   "below half": 0.6467,
+   "highest": 1.0,
+   "at the top": 0.1601
+  },
+  "cliff, q-learning": {
+   "mean": 0.9476,
+   "median": 0.9752,
+   "iqm": 0.9698,
+   "sd": 0.0818,
+   "below half": 0.0065,
+   "highest": 0.9895,
+   "at the top": 0.0001
+  },
+  "cliff, sarsa": {
+   "mean": 0.9018,
+   "median": 0.9274,
+   "iqm": 0.9262,
+   "sd": 0.1686,
+   "below half": 0.0201,
+   "highest": 0.9893,
+   "at the top": 0.0001
+  }
+ },
+ "coverage": {
+  "flat, q-learning": {
+   "t": {
+    "3": 0.7118,
+    "5": 0.7088,
+    "10": 0.8202,
+    "30": 0.9076
+   },
+   "bootstrap": {
+    "3": 0.5302,
+    "5": 0.6626,
+    "10": 0.8012,
+    "30": 0.9064
+   },
+   "no width": {
+    "3": 0.026,
+    "5": 0.0014,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "flat, sarsa": {
+   "t": {
+    "3": 0.7582,
+    "5": 0.7578,
+    "10": 0.853,
+    "30": 0.9082
+   },
+   "bootstrap": {
+    "3": 0.5838,
+    "5": 0.7316,
+    "10": 0.8272,
+    "30": 0.9042
+   },
+   "no width": {
+    "3": 0.0118,
+    "5": 0.0002,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "corridor, q-learning": {
+   "t": {
+    "3": 0.1916,
+    "5": 0.2904,
+    "10": 0.3478,
+    "30": 0.7118
+   },
+   "bootstrap": {
+    "3": 0.1176,
+    "5": 0.1974,
+    "10": 0.3402,
+    "30": 0.7032
+   },
+   "no width": {
+    "3": 0.8054,
+    "5": 0.69,
+    "10": 0.488,
+    "30": 0.1098
+   }
+  },
+  "corridor, sarsa": {
+   "t": {
+    "3": 0.395,
+    "5": 0.4454,
+    "10": 0.7008,
+    "30": 0.8746
+   },
+   "bootstrap": {
+    "3": 0.3078,
+    "5": 0.453,
+    "10": 0.702,
+    "30": 0.864
+   },
+   "no width": {
+    "3": 0.5992,
+    "5": 0.4126,
+    "10": 0.1822,
+    "30": 0.0048
+   }
+  },
+  "yard, q-learning": {
+   "t": {
+    "3": 0.5444,
+    "5": 0.6684,
+    "10": 0.7662,
+    "30": 0.8442
+   },
+   "bootstrap": {
+    "3": 0.486,
+    "5": 0.6458,
+    "10": 0.7366,
+    "30": 0.8578
+   },
+   "no width": {
+    "3": 0.0,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "yard, sarsa": {
+   "t": {
+    "3": 0.6134,
+    "5": 0.736,
+    "10": 0.8074,
+    "30": 0.8698
+   },
+   "bootstrap": {
+    "3": 0.5406,
+    "5": 0.7124,
+    "10": 0.7814,
+    "30": 0.871
+   },
+   "no width": {
+    "3": 0.0,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "landing, q-learning": {
+   "t": {
+    "3": 0.4678,
+    "5": 0.4762,
+    "10": 0.6566,
+    "30": 0.8478
+   },
+   "bootstrap": {
+    "3": 0.3304,
+    "5": 0.4348,
+    "10": 0.6408,
+    "30": 0.8468
+   },
+   "no width": {
+    "3": 0.0278,
+    "5": 0.0016,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "landing, sarsa": {
+   "t": {
+    "3": 0.638,
+    "5": 0.7412,
+    "10": 0.8586,
+    "30": 0.9158
+   },
+   "bootstrap": {
+    "3": 0.569,
+    "5": 0.7278,
+    "10": 0.8356,
+    "30": 0.9098
+   },
+   "no width": {
+    "3": 0.0048,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "maze, q-learning": {
+   "t": {
+    "3": 0.2788,
+    "5": 0.4208,
+    "10": 0.6558,
+    "30": 0.8008
+   },
+   "bootstrap": {
+    "3": 0.2706,
+    "5": 0.4088,
+    "10": 0.6508,
+    "30": 0.823
+   },
+   "no width": {
+    "3": 0.7152,
+    "5": 0.5872,
+    "10": 0.3388,
+    "30": 0.0402
+   }
+  },
+  "maze, sarsa": {
+   "t": {
+    "3": 0.888,
+    "5": 0.9166,
+    "10": 0.9384,
+    "30": 0.948
+   },
+   "bootstrap": {
+    "3": 0.7488,
+    "5": 0.8536,
+    "10": 0.9132,
+    "30": 0.9386
+   },
+   "no width": {
+    "3": 0.0066,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "cliff, q-learning": {
+   "t": {
+    "3": 0.6916,
+    "5": 0.81,
+    "10": 0.8018,
+    "30": 0.8226
+   },
+   "bootstrap": {
+    "3": 0.63,
+    "5": 0.7462,
+    "10": 0.7712,
+    "30": 0.8032
+   },
+   "no width": {
+    "3": 0.0,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  },
+  "cliff, sarsa": {
+   "t": {
+    "3": 0.79,
+    "5": 0.6426,
+    "10": 0.5374,
+    "30": 0.6758
+   },
+   "bootstrap": {
+    "3": 0.4608,
+    "5": 0.4552,
+    "10": 0.5046,
+    "30": 0.6936
+   },
+   "no width": {
+    "3": 0.0,
+    "5": 0.0,
+    "10": 0.0,
+    "30": 0.0
+   }
+  }
+ },
+ "stratified": {
+  "q-learning": {
+   "mean": {
+    "3": 0.735,
+    "5": 0.8255,
+    "10": 0.8805,
+    "30": 0.94
+   },
+   "median": {
+    "3": 0.849,
+    "5": 0.913,
+    "10": 0.9295,
+    "30": 0.941
+   },
+   "iqm": {
+    "3": 0.845,
+    "5": 0.919,
+    "10": 0.931,
+    "30": 0.95
+   },
+   "mean, wider": {
+    "3": 0.767,
+    "5": 0.8445,
+    "10": 0.8945
+   },
+   "truth": [
+    0.8997,
+    0.9785,
+    0.9638
+   ]
+  },
+  "sarsa": {
+   "mean": {
+    "3": 0.83,
+    "5": 0.9045,
+    "10": 0.9165,
+    "30": 0.943
+   },
+   "median": {
+    "3": 0.8615,
+    "5": 0.9335,
+    "10": 0.951,
+    "30": 0.978
+   },
+   "iqm": {
+    "3": 0.87,
+    "5": 0.916,
+    "10": 0.9285,
+    "30": 0.9455
+   },
+   "mean, wider": {
+    "3": 0.894,
+    "5": 0.9185,
+    "10": 0.933
+   },
+   "truth": [
+    0.7672,
+    0.9033,
+    0.907
+   ]
+  },
+  "normal": {
+   "mean": {
+    "3": 0.8545,
+    "5": 0.902,
+    "10": 0.929,
+    "30": 0.929
+   }
+  }
+ },
+ "spread of the average": {
+  "q-learning, 3": {
+   "sd": [
+    0.0505,
+    0.0163,
+    0.016
+   ],
+   "bias": [
+    -0.0,
+    -0.0073,
+    -0.0027
+   ]
+  },
+  "q-learning, 5": {
+   "sd": [
+    0.0393,
+    0.0118,
+    0.0113
+   ],
+   "bias": [
+    -0.0002,
+    -0.0051,
+    -0.0012
+   ]
+  },
+  "q-learning, 10": {
+   "sd": [
+    0.0278,
+    0.007,
+    0.0079
+   ],
+   "bias": [
+    0.0,
+    -0.0032,
+    0.0
+   ]
+  },
+  "q-learning, 30": {
+   "sd": [
+    0.0161,
+    0.0035,
+    0.0046
+   ],
+   "bias": [
+    -0.0001,
+    -0.0016,
+    0.0
+   ]
+  },
+  "sarsa, 3": {
+   "sd": [
+    0.0662,
+    0.0276,
+    0.053
+   ],
+   "bias": [
+    0.0001,
+    0.0088,
+    -0.0225
+   ]
+  },
+  "sarsa, 5": {
+   "sd": [
+    0.051,
+    0.016,
+    0.0388
+   ],
+   "bias": [
+    -0.0001,
+    0.0093,
+    -0.0145
+   ]
+  },
+  "sarsa, 10": {
+   "sd": [
+    0.0363,
+    0.0101,
+    0.0251
+   ],
+   "bias": [
+    -0.0,
+    0.008,
+    -0.0056
+   ]
+  },
+  "sarsa, 30": {
+   "sd": [
+    0.0208,
+    0.0075,
+    0.0137
+   ],
+   "bias": [
+    0.0001,
+    0.0055,
+    -0.0019
+   ]
+  }
+ },
+ "win": {
+  "truth": 0.6478,
+  "per task": {
+   "flat": 0.551,
+   "corridor": 0.526,
+   "yard": 0.547,
+   "landing": 0.635,
+   "maze": 0.888,
+   "cliff": 0.74
+  }
+ },
+ "turn": {
+  "q-learning": [
+   0.7977,
+   0.9604,
+   0.9391
+  ],
+  "sarsa": [
+   0.7738,
+   0.935,
+   0.9093
+  ],
+  "q-learning 0.2": [
+   0.9075,
+   0.8887,
+   0.9102
+  ]
+ },
+ "best": {
+  "sarsa": {
+   "1": 0.774,
+   "2": 0.928,
+   "3": 0.965,
+   "5": 0.985,
+   "10": 0.994
+  },
+  "q-learning": {
+   "1": 0.798,
+   "2": 0.945,
+   "3": 0.976,
+   "5": 0.99,
+   "10": 0.995
+  },
+  "best of 5 sarsa above mean of 5 q-learning": 0.9644,
+  "mean of 5 above mean of 5": 0.43705
+ },
+ "family": {
+  "1 copies": {
+   "plain": 0.032325,
+   "bonferroni": 0.033825
+  },
+  "5 copies": {
+   "plain": 0.12605,
+   "bonferroni": 0.011175
+  },
+  "10 copies": {
+   "plain": 0.201725,
+   "bonferroni": 0.0067
+  },
+  "20 copies": {
+   "plain": 0.29375,
+   "bonferroni": 0.00445
+  }
+ },
+ "family normal": {
+  "1 copies": {
+   "plain": 0.050625,
+   "bonferroni": 0.048975
+  },
+  "5 copies": {
+   "plain": 0.177225,
+   "bonferroni": 0.0413
+  },
+  "10 copies": {
+   "plain": 0.28785,
+   "bonferroni": 0.0394
+  },
+  "20 copies": {
+   "plain": 0.4159,
+   "bonferroni": 0.035625
+  }
+ },
+ "example": [
+  "multipliers {3: 4.303, 5: 2.776, 10: 2.262, 30: 2.045}",
+  "mean 0.8400000000000001 t interval [0.532 1.148]",
+  "bootstrap [0.62 0.97]",
+  "q-learning mean   0.832 from 0.747 to 0.907",
+  "q-learning median 0.979 from 0.957 to 0.984",
+  "q-learning iqm    0.961 from 0.936 to 0.976",
+  "sarsa      mean   0.793 from 0.706 to 0.865",
+  "sarsa      median 0.918 from 0.903 to 0.931",
+  "sarsa      iqm    0.923 from 0.883 to 0.942",
+  "chance that a run of Q-learning wins 0.598"
+ ]
+}

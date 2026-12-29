@@ -1,0 +1,299 @@
+---
+description: "One paper read together, its claims set against its evidence, its tables and one figure computed again, and how to keep what was read"
+---
+
+# Reading a paper {#sec-reading .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- read a paper in three passes and stop after the first one with a good conscience
+- say for each claim whether it is proved, shown, only said, or does not fit the rest
+- recompute the tables of a paper and find out what carries an average
+- keep a card of what you read, so that somebody else can check it
+- search for papers in a way that can be repeated, and recognise an open question
+:::
+
+You need [chapter 16](../16-double/index.qmd), because the paper we read is the one on Double DQN. The sections on tables need nothing but percentages.
+
+## How many games? {#sec-reading-game}
+
+A paper from 2015 compares a new method with DQN on 49 Atari games. Scores are given in percent, where 0 is a player who presses buttons at random and 100 is a human tester. The mean over all games is 241 % for DQN and 330 % for the new method [@hasselt2016deep, p. 5].
+
+How many of the 49 games carry this result? Make a guess, then take games out until the new method is no longer better on average.
+
+```{ojs}
+//| echo: false
+import {takeOut, claims, human} from "./reading.js"
+tables = FileAttachment("data/scores.json").json()
+takeOut(tables)
+```
+
+The paper evaluates twice. In the first evaluation each game starts with up to 30 moves of doing nothing, called no-ops [@hasselt2016deep, p. 5], and with this one 11 games are enough. One of them, Video Pinball, makes up 60 % of the whole gain. Without it the mean goes from 193 % to 230 %. With the second evaluation, where each game starts from a position that a human had reached, 18 games are needed.
+
+The authors hide nothing. All these numbers are in the tables at the end of their paper, and they print the median as well, which one game cannot move much. But the text of a paper never tells you to do such a calculation. Reading a paper means to find out what it shows, and that takes more than reading its sentences.
+
+## Three passes {#sec-reading-passes}
+
+Keshav describes a method with up to three passes over the same paper [@keshav2007how, pp. 83-84].
+
+::: {.cb-rows}
+| pass | time | what you do | what you should know afterwards |
+|---|---|---|---|
+| first | 5 to 10 minutes | title, abstract, introduction, headings, conclusions, a look at the references | what kind of paper it is, what it claims, whether you go on |
+| second | up to an hour | the whole text without the proofs, and above all the figures and tables | the main claims and what supports them, so that you can explain them to somebody |
+| third | 4 to 5 hours for a beginner | you do the work again, at least in your head, and compare | hidden assumptions, missing pieces, ideas of your own |
+:::
+
+The first pass ends with a decision, and "no" is a good answer. For papers outside your own field this pass is enough [@keshav2007how, p. 83].
+
+The first pass over *Deep Reinforcement Learning with Double Q-learning* by van Hasselt, Guez and Silver gives this. The paper proposes a change of one line in DQN. It asks three questions, whether DQN promises too much in practice, whether this harms the score, and whether it can be prevented. Its abstract answers all three with yes [@hasselt2016deep, p. 1]. It contains a small theory, an example with curves, and experiments on 49 games. It rests on the idea of two tables of values from 2010 [@hasselt2010double, p. 4]. We know the program that it changes, so we go on.
+
+## What stands behind a sentence {#sec-reading-claims}
+
+In the second pass, look for sentences that could be wrong. Copy each one, with its page, and ask what stands behind it. We use four words.
+
+- **Proved** means that there is a proof, and that the sentence says no more than the proof
+- **Shown** means that a figure or a table lets you see it yourself
+- **Only said** means that the authors may well know it, but you have nothing except the sentence
+- **Does not fit** means that another part of the same paper says something else, or that the numbers belong to a different comparison
+
+Try it on nine sentences of our paper. If you have the paper, open it at the page and decide before you press.
+
+```{ojs}
+//| echo: false
+claims(await FileAttachment("data/claims.json").json())
+```
+
+You may disagree with some of our labels. That is fine as long as you can point to a page.
+
+"Only said" is no accusation. A paper has a limited number of pages. But the next paper will cite the sentence, and the one after that will cite the citation, and nobody will notice that no number was ever printed.
+
+One claim deserves a closer look, because the paper was written for it. The abstract says carefully that reducing the wrong promises leads to much better scores "on several games". The introduction goes further. The higher scores "demonstrate" that the overestimations of DQN "were indeed leading to poorer policies" [@hasselt2016deep, p. 1]. What is the evidence? The authors changed one line, the promises became more accurate, and many scores rose. That is a real experiment, and much stronger than a mere coincidence. Yet the changed line may do other things as well. One would like to see that the games in which the promise was most wrong are also the ones that gained most. Values are shown for six games only, so a reader cannot check this. We will come back to it at the end.
+
+## A proof {#sec-reading-proof}
+
+Theorem 1 says the following. Suppose all $m$ actions in a state are equally good, the errors of their estimates add up to 0, and the mean of the squared errors is $C$. Then the highest estimate is too high by at least $\sqrt{C / (m-1)}$ [@hasselt2016deep, p. 2].
+
+Before you follow a proof, attack the claim. Let a program look for a counterexample.
+
+```{.python filename="chapters/55-reading/scratch.py"}
+def closest_call(actions, tries, rng):
+    """Random errors that add up to 0. Returns the smallest ratio of their maximum to the bound sqrt(C / (m - 1))."""
+    e = rng.standard_normal((tries, actions)) ** 3
+    e -= e.mean(1, keepdims=True)
+    return (e.max(1) / np.sqrt((e ** 2).mean(1) / (actions - 1))).min()
+```
+
+Among 200 000 random sets of errors for three actions the smallest ratio is 1.000, and never less. With 18 actions the smallest is 1.10. This proves nothing. But if the claim were wrong, or if we had misread it, four lines would probably have told us.
+
+Then read the conditions once more. The theorem speaks only about states in which all actions are equally good. It does not say that the estimates of DQN are too high in an Atari game, where one action is often clearly better than the others. That has to be measured, and the paper does it in its next part.
+
+## A figure {#sec-reading-figure}
+
+The third pass is to do it again. Figure 2 of the paper is made for this, since no chance is involved [@hasselt2016deep, p. 3]. Ten actions have the same true value, a curve over the state. For each action a polynomial is fitted to the true values at the whole numbers from −6 to 6, without two neighbours that differ from action to action. The figure prints the average error of the highest of the ten estimates, and the average error of a second opinion, in three versions [@hasselt2016deep, p. 4]. Can we get these six numbers from the text alone?
+
+```{.python filename="chapters/55-reading/scratch.py"}
+def estimates(truth, degree):
+    """One polynomial for each of the 10 actions. Action i has not seen the states -6 + i and -5 + i."""
+    curves = []
+    for i in range(1, 11):
+        seen = np.array([x for x in STATES if x not in (-6 + i, -5 + i)], float)
+        curves.append(np.polyval(np.polyfit(seen, truth(seen), degree), GRID))
+    return np.array(curves)
+```
+
+![Our version of the right column of the figure, computed from the description in the text.](figures/repeat.svg){#fig-reading-repeat}
+
+All six agree to the last printed digit. One thing had to be guessed. The text does not say over which states the average is taken. With the 13 whole numbers alone we get 0.52 instead of 0.61 in the first version. With a fine grid from −6 to 6 everything fits.
+
+A repetition is also the best way to find small errors. On the same page the average value estimate is defined as a mean of $\operatorname{argmax}_a Q(S_t, a)$, which would be a mean of the numbers of the actions. The maximum is meant. Nobody was misled by this, but you only notice it when you try to write the line of code.
+
+## A table {#sec-reading-table}
+
+The scores of single games are on pages 10 to 13. The percentages are defined by equation (5) of the paper:
+
+$$
+\text{normalised score} = 100 \cdot \frac{\text{agent} - \text{random}}{\text{human} - \text{random}} .
+$$
+
+So one can compute each percentage from the raw scores, and compare it with the printed one.
+
+```{.python filename="chapters/55-reading/scratch.py"}
+def wrong_rows(rows, formula, tolerance=0.011):
+    """The games whose printed percentages do not follow from the printed scores."""
+    wrong = []
+    for game, row in rows.items():
+        for score, printed in zip(row["scores"], row["printed"]):
+            if score is not None and abs(formula(score, row["random"], row["human"]) - printed) > tolerance:
+                wrong.append((game, score, printed, round(formula(score, row["random"], row["human"]), 2)))
+    return wrong
+```
+
+For the first evaluation all 98 percentages agree, and so do the medians and means of the summary. The table of the second lists 57 games, eight more than the first. One of them does not agree. In Video Pinball Double DQN gets 148\ 884 points, and the table says +2669.60 %. The formula gives −2669.60 %.
+
+The reason is in the first two columns. In this game the random player has 20\ 452 points and the human only 15\ 641. The denominator is negative, and the formula calls everything above the random player bad. The authors most likely used the distance between the two, without its sign. A paper that shares one of the authors says so openly, and adds that this only concerns Video Pinball [@schaul2016prioritized, p. 14].
+
+It is one sign in one game. With the formula as it is printed, the mean of Double DQN would be 164 % and not 273 %.
+
+There is one more difference, a tiny one. For DQN we get a mean of 122.05 %, and the paper prints 122.0 %. The average of the paper's own printed percentages is 122.05 % too, so this is a matter of rounding. Such things should be followed up until they are explained, and then forgotten.
+
+Now look at a denominator that is not negative but small. In Double Dunk the random player and the human are 3.1 points apart. DQN reaches 17 % and Double DQN 397 % [@hasselt2016deep, p. 11]. What if the paper had asked another human?
+
+```{ojs}
+//| echo: false
+human((await tables)["no-op starts"])
+```
+
+A human with half a point less, and the 397 % become 473 %. The learners have not changed. A percentage of a human is as good as the human, and an average of percentages is ruled by the games in which human and chance are close together.
+
+{{< video media/games.mp4 title="The means of both methods while games are taken out of the table, the largest gains first. Each step is one game. Both curves fall, since the games with large gains also have large percentages" >}}
+
+A count of games does not depend on any of this. With the first evaluation the new method is better in 30 games and worse in 18, with one tie. If the two methods were equally good and each game a coin, a split as uneven as this one or more would come up in 11 % of the cases. With the second evaluation it is 41 against 8, and a coin does that about twice in a million attempts. So the second table is the stronger evidence, although the first one comes first. Which average to trust is a subject of its own, see [chapter 57](../57-statistics/index.qmd).
+
+## What is not there {#sec-reading-missing}
+
+The hardest thing to see is what is missing. It helps to have a list, and to go through it with every paper that reports experiments.
+
+*How many training runs?* For the curves in Figure 3 there were 6 of each method. For the tables no number is given. A later paper has a column for this. It lists 1 run per game for DQN and for two of its successors, and 2 to 5 for the newer methods [@dabney2018implicit, p. 7].
+
+*Who trained the other method?* The scores of DQN come from two earlier papers, as the captions of the tables say [@hasselt2016deep, pp. 5-6]. The new method was trained later, probably with other code. How much can that matter? Here is the same baseline in three papers, with two kinds of evaluation.
+
+::: {.cb-rows}
+| paper | median of DQN | games | where it comes from |
+|---|--:|--:|---|
+| Double DQN [@hasselt2016deep, p. 5] | 93.5 % | 49 | first DQN paper |
+| Noisy networks [@fortunato2018noisy, p. 8] | 83 % | 57 | own runs, 3 of each |
+| Rainbow [@hessel2018rainbow, p. 5] | 79 % | 57 | the paper on dueling networks |
+| Double DQN, human starts [@hasselt2016deep, p. 6] | 47.5 % | 49 | a paper on parallel training |
+| Rainbow, human starts [@hessel2018rainbow, p. 5] | 68 % | 57 | the paper on dueling networks |
+
+: One method and its published median scores {#tbl-reading-baseline}
+:::
+
+Between the smallest and the largest value there are 14.5 points without and 20.5 with human starts. The number of games and the rules differ, so this is not pure noise. But the gain in the median that the paper reports in its first table, from 93.5 to 114.7 %, is 21 points.
+
+*Which network was tested?* The answer is in half a sentence of the appendix. During training the agent is tested after every million steps, "and the best policy across these evaluations is kept" [@hasselt2016deep, p. 9]. So the score belongs to the best of 50 networks. Does this matter? We can try it on a small scale. We trained DQN of chapter 15 on the pole 20 times, tested it after every 1000 moves, kept the best network of each run, and then tested it again with new poles.
+
+![Left, all tests of 20 runs. Right, the best network of each run when it was chosen and in a new test with 500 other poles, and the same for the last network. Black strokes are averages.](figures/kept.svg){#fig-reading-kept}
+
+The best networks keep the pole up for 372 moves in the new test, the last ones for 275. The difference of 97 moves has a standard error of 19. The score on the pole goes up and down while DQN learns, and whoever keeps the best moment reports a third more than whoever stops at the end. We had expected a second effect as well. The best of 24 tests is also a lucky test, so it should look better than the network is. That is true, but it is worth only 3 moves here, 375 when chosen and 372 in the new test, because each test already averages over 50 poles.
+
+None of this makes the paper wrong. The comparison is fair if the older scores of DQN were made in the same way, which the text does not say. Later papers kept the best network too [@hessel2018rainbow, p. 4]. But you cannot compare such numbers with a paper that reports the last network.
+
+## What happened next {#sec-reading-next}
+
+A paper is one voice in a conversation. Look for those that came later and tested the same claim under other conditions.
+
+- *Rainbow* added six ideas to DQN, this one among them, and then removed them one by one. Without the second opinion the median changed little, in some games for the better and in some for the worse. The authors looked at the promises too. Their values were cut off at 10, so the promises were too low rather than too high, and there was little left to correct [@hessel2018rainbow, p. 6]
+- For continuous actions the same change was found to be of no use. The two networks are too similar, because the policy changes slowly [@fujimoto2018addressing, p. 1]
+- A paper from 2026 trains two Q-functions, as the idea of 2010 demanded. They share all layers but the last. In 57 games it promises less than Double DQN in 42, and scores higher in 47 [@nagarajan2026deep, pp. 1, 6]
+
+So the promises of Double DQN are still too high, its effect depends on what else is in the program, and the idea is alive. None of this can be read in the paper of 2015.
+
+```{mermaid}
+%%| fig-cap: "The neighbours of the paper. Each arrow says what was carried over or changed"
+%%| label: fig-reading-map
+flowchart TB
+  A["1993 Thrun<br>and Schwartz<br>the highest<br>is too high"] -->|cure for tables| B["2010 Double Q-learning"]
+  C["2015 DQN<br>network,<br>memory, copy"] -->|one line changed| D["2015 Double DQN<br>the paper of this chapter"]
+  B -->|choose with one,<br>value with the other| D
+  D -->|combined<br>with five<br>others| E["2018<br>Rainbow<br>here it<br>matters<br>little"]
+  D -->|no help with<br>slowly changing<br>policies| F["2018 TD3<br>the smaller<br>of two"]
+  D -->|really two<br>networks| G["2026<br>Deep Double<br>Q-learning"]
+```
+
+A map with words on the arrows is more useful than a list of papers in order of their years. If you cannot say what an arrow means, you have not understood one of its ends.
+
+## Writing it down {#sec-reading-notes}
+
+In a month you will remember that you have read the paper, and little else. Write a card while you read. This is the beginning of ours.
+
+```{.yaml filename="chapters/55-reading/card.yaml"}
+id: double-dqn-2016
+title: Deep Reinforcement Learning with Double Q-learning
+authors: [Hado van Hasselt, Arthur Guez, David Silver]
+year: 2016
+version_read: arXiv 1509.06461v3, 13 pages
+read_on: 2026-12-29
+question: Does DQN promise too much, does this harm it, and does a second opinion help?
+change: The network that learns chooses the best next action, the target network says what it is worth (p. 4)
+data: 49 Atari games, 200 million frames each, settings of DQN (pp. 4, 9)
+```
+
+Below this stand the claims, each like this one.
+
+```{.yaml filename="chapters/55-reading/card.yaml"}
+  - page: 6
+    quote: Each of these changes improved performance
+    evidence: only said
+    note: The tuned version has three changes. The tables show only all three together
+```
+
+The page and the exact words matter most. While this book was written, some page numbers were first noted from memory. At least five of them were wrong. Since then every quotation is copied from the open page, and a small program looks for the words on the page that the note names. The program for this chapter does the same with the nine claims.
+
+A card pays off later, and in ways that you don't foresee. The remark about the denominator in Video Pinball stood in our notes on another paper, with its page. So the missing sign was explained by one look into the notes.
+
+When the cards become many, add a page that says which source is good for which question. The notes for this book have one with a line per chapter. It names the pages of the books, the papers and the programs worth reading, and also what is still missing.
+
+## Finding papers {#sec-reading-search}
+
+How do you find what came before and after? Three to five papers from a search are enough to start. Read their sections on related work, and look for references and names that they share [@keshav2007how, p. 84]. This leads backwards in time. To go forward, use a service that lists who cites a paper.
+
+A search is a measurement, and it can be tested like a program with known answers. On 29 December 2026 we asked arXiv for all papers whose abstract contains the words "overestimation" and "Q-learning". There were 98. Then we looked for seven papers that we knew to be about Double DQN, to use it, or to treat the same problem.
+
+| found | not found |
+|---|---|
+| Double DQN, TD3 | dueling networks, prioritised replay, Rainbow, REDQ, TQC |
+
+Five of seven are missing, because their abstracts use other words. The paper of 2010 is not on arXiv at all, so no wording would have found it there. Whoever writes "we found no other work" after such a search says something about the words, not about the world.
+
+So note for each search the day, the place, the exact words, the number of hits, and how many you opened. With "overestimation" and "Atari" there were 20 hits, few enough to read all abstracts. One of them was the paper of 2026 in the map.
+
+## A question that is still open {#sec-reading-gap}
+
+New questions come out of careful reading. Look in four places.
+
+- a claim that was only said, and that others repeat
+- two papers that disagree
+- a condition that nobody has changed
+- the paragraph in which authors list what they did not do
+
+Ours turned up in three of them. In 2015 the higher scores "demonstrate" that wrong promises were harmful. In 2018 the correction made little difference. In 2026 the authors write that smaller overestimation "does not necessarily translate to performance improvements", and that a general study of the relation between the two "is outside the scope of this paper" [@nagarajan2026deep, p. 10]. So people who have just worked on it say that it is open, and this is worth more than our own search.
+
+Is it a question for you? The experiments of that last paper took between 8 and 13 years of computing on a graphics card [@nagarajan2026deep, p. 6]. On the pole one run takes less than a minute. Whether the pole can answer the question at all has to be computed before you begin, and [chapter 56](../56-design/index.qmd) is about that.
+
+## Exercises
+
+1. Take a paper that you wanted to read anyway. Give it ten minutes and write five sentences, on its kind, its neighbours, its assumptions, its contributions and how well it is written. Then decide whether to go on, and write down why
+2. `exercise.py` asks for `wrong_rows`, which finds percentages that do not follow from their scores, and `fewest`, which counts the games that have to be taken out of a mean
+3. A friend says, "It is better in 30 of 49 games, so for a new game the chance of an improvement is 61 %." What has to be true for this?
+4. On page 6 the tuned version is said to copy the network every 30 000 instead of every 10 000 *frames*. Page 9 gives the number for the normal version as 10\ 000 *steps*, and page 8 says that a step has four frames. How far apart are the two readings, and where would you look for the truth?
+5. In the third interactive part, move the human to −18. What happens to the mean over all 49 games? Which summary would not have moved?
+6. A new paper reports that its method beats a baseline by 12 points in the median. The scores of the baseline are copied from an older paper. Write three questions that you would ask, and say for each which answer would change your mind
+7. Test a search. Choose five papers that you know on one subject, think of a query that should find them, and count how many it finds. Change the query once and write down both results
+8. Research question. Does a learner that promises less score better? Choose a small task on which you can compute the true values, vary the size of the wrong promises without changing anything else, and measure both. Write the plan first, and find out how many runs it needs
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. There is no solution here
+2. `fewest` is below, and `wrong_rows` is in the same file. In `fewest` it is enough to remove the largest gain each time. Any other choice of the same number of games takes away less
+
+```{.python filename="chapters/55-reading/solutions.py"}
+def fewest(old, new):
+    gains = sorted(b - a for a, b in zip(old, new))      # the largest gain is last
+    removed = 0
+    while sum(gains) > 0:
+        gains.pop()
+        removed += 1
+    return removed
+```
+
+3. The new game must be like the 49, as if drawn from the same pile. The results per game must be reliable, but we do not know how many runs stand behind them. With equal methods and many close games, luck alone would also give about half
+4. By a factor of 4. 10\ 000 steps are 40\ 000 frames, and then a copy every 30\ 000 frames would come more often than before, and not less often. The sentence on page 6 says that the number was increased, so frames and steps were most likely mixed up in one of the two places. The code would settle it. Another paper with one of the same authors is a second source
+5. The human is then only 0.6 points better than chance, Double DQN gets 2050 % in this one game, and the mean over all games goes up from 330 to 364 %. The median and the number of games won do not move
+6. For example, who trained the baseline and when, how many runs were made of each, and whether the best or the last network was tested. If a new training of the baseline with the authors' own code gives 12 points more than the old paper, nothing is left of the gain
+7. There is no solution here. It is normal to find fewer than half at first
+8. There is no solution here. A way to vary the promise is to take the smallest, the mean or the largest of several estimates in the target. A change of this kind also changes the noise of the target, so think of a control for that
+:::

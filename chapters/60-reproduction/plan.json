@@ -1,0 +1,28 @@
+{
+ "written": "before the first run of any program for this chapter",
+ "source": "Sutton 1988, corrected figure 3 (printed on p. 377 of the volume), and figures 4 and 5 as a second test of the same program",
+ "published": {
+  "figure 3": "seven dots, lambda 0, 0.1, 0.3, 0.5, 0.7, 0.9, 1, read from the scan. Reading error at most 3 pixels, 0.0003",
+  "figure 4": "four curves over alpha, reading error at most 0.003",
+  "figure 5": "eleven dots, reading error at most 0.0005"
+ },
+ "known answer for the reading": "in figure 4 all curves start at alpha 0, where every prediction is 0.5. The error there must be sqrt((1/9 + 1/36 + 0 + 1/36 + 1/9) / 5) = 0.2357",
+ "our version": "the published study is repeated 1000 times with new random walks: 100 training sets of 10 walks each time",
+ "agreement for figure 3": "two numbers are compared, the error at lambda 0 and the error at lambda 1 minus the error at lambda 0. Each has to lie in the middle 97.5 % of our 1000 studies, widened by the reading error. Both together give a risk of at most 5 % of rejecting a right reproduction",
+ "agreement for figure 5": "the same with the error at lambda 0.3 and the error at lambda 1 minus the error at lambda 0.3",
+ "claims of the text": "with repeated presentation the error is lowest at lambda 0 and highest at lambda 1. With one presentation it is lowest near lambda 0.3 and highest at lambda 1. The standard error of each dot is about 0.01",
+ "first choices for what the paper leaves open": {
+  "repeated until no significant change": "the point where nothing changes at all, computed exactly from the linear equations",
+  "average over training sets": "the root of the mean square is taken over the five states of one training set, and these 100 numbers are averaged",
+  "length of walks": "no limit",
+  "start of the weights in figure 3": "0.5, as in the second experiment. It matters only for a state that no walk of a set has visited",
+  "best alpha in figure 5": "the lowest mean over the 100 sets among 0, 0.05, ..., 0.6"
+ },
+ "guess on paper": "at lambda 1 the prediction of a state is the mean of the outcomes after its visits. State D is in all ten walks, which gives 0.5 / sqrt(10) = 0.16 if every walk counted once. States at the side are visited by fewer walks but have less spread. So about 0.17, or somewhat more because long walks count more often. The published dot is at 0.247",
+ "predictions": {
+  "P1": "figure 5 agrees",
+  "P2": "figure 3 does not agree in its level, because of the guess on paper",
+  "P3": "the order of the lambdas in figure 3 agrees"
+ },
+ "if it does not agree": "the open choices are changed one at a time, and then the program. A cause counts as found when it brings both numbers of figure 3 into the interval and is compatible with the text of the paper. If nothing does, the chapter says so"
+}

@@ -1,0 +1,43 @@
+{
+ "written": "after the pilots with seeds 61, 610 and 611, before the averaged and the cooled learner were programmed",
+ "question": "Q-learning with a constant step size ends some runs with a bad policy. The pilot says that these are bad moments, not bad runs. Does it help to hand over the mean of the tables of the last quarter of the run instead of the last table?",
+ "closest work read": "Kingma and Ba 2015, p. 9: the last iterate is noisy, averaging iterates (Polyak and Ruppert) often helps. Patterson and others 2024, p. 14: rare bad runs of DQN. We found in the library of this book no measurement of how much of the bad runs of a table learner averaging removes, compared with a step size that goes down",
+ "known before": {
+  "splitting": "one run beats two halves at the best step size, even when a perfect judge chooses the better half",
+  "moments": "at step size 0.5 a run that is bad at 75 % of its moves is not much more often bad at the end than any other run",
+  "spread": "standard deviation of the final scores at step size 0.5: flat 0.352, corridor 0.079, yard 0.183, landing 0.292, maze 0.165, cliff 0.094",
+  "headroom": "at step size 0.5 the last table scores 0.897 on average, the best of eleven moments of the second half 0.968"
+ },
+ "learners": {
+  "last": "constant step size, last table",
+  "averaged": "constant step size, mean of the tables after each move of the last quarter",
+  "cooled": "constant step size, in the last quarter it goes to 0 on a straight line, last table",
+  "falling": "step size min(1, c / sqrt(N)) for the N-th visit of a pair, last table"
+ },
+ "tasks": "the six tasks of chapter 57 with their numbers of moves, exploration 0.1, gamma 0.95",
+ "measure": "exact score of the greedy policy of the table that is handed over, mean over the six tasks",
+ "settings": {
+  "last": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0],
+  "averaged": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0],
+  "cooled": [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0],
+  "falling": [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0]
+ },
+ "tuning": {"seed": 1, "runs": 200, "rule": "one setting for all six tasks, the one with the highest measure. A setting at the edge is reported as such"},
+ "main": {"seed": 2, "runs": 1000, "rule": "exactly this number of runs for each task and learner, no look before the end, none added afterwards"},
+ "smallest effect that matters": 0.02,
+ "smallest detectable effect": "3.08 * 0.089 * sqrt(2 / 1000) = 0.012 (power 80 %, two comparisons), 0.018 if the true spread is 1.5 times that of the pilot",
+ "comparisons": [
+  "averaged minus last",
+  "averaged minus the better one of cooled and falling, chosen by the tuning runs"
+ ],
+ "interval": "difference plus and minus 2.24 standard errors, which is 97.5 % for each of the two comparisons",
+ "verdict": "table of chapter 56 with the limit 0.02",
+ "also reported": "share of runs with a score below 0.5, for each learner and task, without a test",
+ "predictions": {
+  "P1": "averaged is better than last, by 0.02 or more",
+  "P2": "averaged and the better rival: no difference that matters",
+  "P3": "averaging removes at least two thirds of the scores below 0.5",
+  "P4": "the best step size of averaged is larger than that of last"
+ },
+ "stop": "if a check of the programs fails, no main run before the cause is found. If the main run gives no difference, that is the result"
+}

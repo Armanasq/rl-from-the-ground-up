@@ -1,0 +1,286 @@
+---
+description: "Decide what a run may show before it starts: the smallest difference that matters, the number of runs, equal tuning, and a written plan"
+---
+
+# Planning an experiment {#sec-design .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a wish such as "is it better?" into a question with a measure and a budget
+- compute how many runs a question needs, or how small a difference your runs can show
+- use a pilot run for what it can tell you, and not for more
+- give a baseline the same chance as your own method
+- write a plan that decides the verdict before the runs do
+:::
+
+You need the standard error from [chapter 01](../01-probability/index.qmd#sec-spread) and the car with tiles from [chapter 13](../13-features/index.qmd).
+
+## A price for each run {#sec-design-game}
+
+Somebody hands you a new learner. In half of the cases it is better than the old one by 10 points, in the other half it is exactly as good. The scores of both learners vary from run to run with a spread of 15 points. You may run both as often as you like, but each pair of runs costs one point. Then you say "better" or "equal", and a right answer pays 100 points.
+
+You have to choose the number of runs before you see any of them. Play ten rounds and try to find the number that pays.
+
+```{ojs}
+//| echo: false
+import {betGame, studies} from "./design.js"
+plan = FileAttachment("data/plan.json").json()
+betGame(plan)
+```
+
+With one run of each you are right in 59 % of the rounds, hardly more than with a coin. With 60 runs you are almost always right and have paid 60 points for it. A player who says "better" when the two averages differ by more than 5 does best with 11 runs, with 78 % right answers and 67 points per round. We could compute this before the game started, because three things were known: the spread of the runs, the size of the difference, and what a mistake costs.
+
+In research the same three things decide how many runs are needed. Most of this chapter is about finding them out before the runs start.
+
+## From a wish to a question {#sec-design-question}
+
+"Is my method better?" cannot be answered. Better at what, after how much training, by how much, and than what? A question that can be answered fixes
+
+- the **measure**, one number per run that is computed the same way for every method
+- the **budget**, how much experience each run gets
+- the **baseline**, the method we compare with, and what was done to make it good
+- the **smallest difference that matters**. A smaller one would not change what anybody does
+
+The question should allow an answer that we do not like. "We show that X helps" is not a question.
+
+A word on the budget. Give each run the same number of moves, not of episodes. If learners get the same number of episodes, a learner that wanders about has long episodes and gets more experience than one that goes straight to the goal [@patterson2024empirical, p. 6]. So we count what is achieved in a fixed number of moves.
+
+Here is the question we will carry through the chapter. In [chapter 13](../13-features/index.qmd) the car learned with eight grids of tiles, and each grid was shifted against the one before, by 1/8 of a tile in position and by 3/8 in speed. The simplest choice would be 1/8 in both. Sutton and Barto prefer the uneven shift (1, 3), because the plain shift (1, 1) spreads what is learned along a diagonal [@sutton2018reinforcement, p. 219]. We copied it without a test. Does it bring this car to the goal more often?
+
+The measure is the number of goals in the first 20 000 moves of a run. We say that a difference matters when it is at least 2 goals, which is about 2 %. This is a judgement, not a result. We would not add a line to the program for less.
+
+## How many runs? {#sec-design-runs}
+
+A study with $n$ runs of each method ends with the difference of two means. Let $\sigma$ be the spread, the standard deviation of single runs. The standard error of the difference is
+
+$$
+\text{SE} = \sigma \sqrt{2 / n} .
+$$
+
+We say that a difference was **found** when the measured one is larger than 1.96 standard errors. If the methods are equal, this happens by accident in 5 % of all studies. That is the first kind of mistake.
+
+The second kind is to miss a difference that exists. Suppose the true difference $\delta$ is exactly 1.96 standard errors. Then half of all studies measure less than that and find nothing. To find it in 80 % of the studies, the true difference has to lie further out, by another 0.84 standard errors, because 80 % of a bell curve lies above its middle minus 0.84 standard deviations. So
+
+$$
+\delta = (1.96 + 0.84) \, \sigma \sqrt{2 / n} .
+$$
+
+Solved for $n$ this is
+
+$$
+n = 2 \, (1.96 + 0.84)^2 \, \Big(\frac{\sigma}{\delta}\Big)^2 \approx 15.7 \, \Big(\frac{\sigma}{\delta}\Big)^2 .
+$$
+
+The $\delta$ of the first form is the **minimum detectable effect**, the smallest difference that a study with $n$ runs can be expected to find. The 80 % are called the **power** of the study.
+
+With the numbers of the game, $\sigma = 15$ and $\delta = 10$, we get $n = 15.7 \times 2.25$, about 35 runs of each learner. For a difference of 5 points it would be about 141. Half the difference needs four times the runs.
+
+```{.python filename="chapters/56-design/scratch.py"}
+def runs_needed(spread, effect, power=0.8):
+    """Runs per group, so that a true difference of this size is found with this probability."""
+    reach = {0.5: 0.0, 0.8: 0.84, 0.9: 1.28}[power]
+    return 2 * (1.96 + reach) ** 2 * (spread / effect) ** 2
+
+
+def smallest_effect(spread, runs, power=0.8):
+    """The same formula, solved for the difference."""
+    reach = {0.5: 0.0, 0.8: 0.84, 0.9: 1.28}[power]
+    return (1.96 + reach) * spread * np.sqrt(2 / runs)
+```
+
+Read the second function before you start a study with five runs, a common number in papers. It gives 1.77 spreads. Unless the new method is better by almost twice the distance that separates one run from the next, five runs are not expected to show it.
+
+The formula has one weak place. It takes $\sigma$ as known, but a study estimates it from its own runs, and with few runs the estimate is often too low. Then 1.96 standard errors are passed too easily. The right limit can be found without any theory, by simulating many studies of two equal learners and looking how far they get by chance.
+
+```{.python filename="chapters/56-design/scratch.py"}
+def ratio(x, y):
+    """The difference of the means in standard errors. The runs are the last axis."""
+    error = np.sqrt((x.var(-1, ddof=1) + y.var(-1, ddof=1)) / x.shape[-1])
+    return (x.mean(-1) - y.mean(-1)) / error
+
+
+def limit(runs, rng, studies=200_000):
+    """How far the ratio goes by chance: 95 % of all studies of two equal learners stay below."""
+    x, y = rng.normal(size=(2, studies, runs))
+    return np.quantile(np.abs(ratio(x, y)), 0.95)
+```
+
+For 5 runs per learner the limit is 2.31, for 10 runs 2.10 and for 62 runs 1.98. From 20 runs on the formula is good enough. Below, add a run or two. [Chapter 57](../57-statistics/index.qmd#sec-statistics-t) looks at these limits, and at what happens when runs do not follow a bell curve.
+
+Now run a thousand studies at once. Start with 5 runs, a spread of 15 and a true difference of 15, one spread, and guess how many of them find it. Then look at the sizes that the successful studies report.
+
+```{ojs}
+//| echo: false
+studies(plan)
+```
+
+Three things can be seen here.
+
+With five runs fewer than a third of the studies find a difference that is there. The rest would report "no significant difference", and a reader may take this for "no difference".
+
+The studies that do find something exaggerate. With a true difference of one spread, five runs find it in 29 % of the studies, and those report a difference of 1.65 spreads on average. A small study can pass the limit only when luck adds to the truth. With 17 runs the power is 81 % and the exaggeration shrinks to 1.11. If small studies are published only when they succeed, the literature is too optimistic, although nobody cheated.
+
+When the true difference is 0, about 50 of 1000 studies find one, no matter how many runs they have. More runs do not protect against this mistake.
+
+## What a pilot run is for {#sec-design-pilot}
+
+The formula needs $\sigma$ before the study starts. So we run a small **pilot**, a few runs whose results do not count. Our pilot has ten runs of the old method alone, with the uneven shift and a step size of 0.8. The goals were 99, 100, 102, 102, 103, 103, 104, 104, 106 and 106, with a spread of 2.28.
+
+A spread from few runs is itself uncertain. With five runs the estimate lies between 0.42 and 1.54 times the true spread in nine cases out of ten. The needed number of runs goes with the square, so it can come out more than five times too small or more than twice too large. To be careful, we multiply the pilot spread by 1.5 and plan with 3.42. For a power of 90 % and $\delta = 2$ the formula gives 62 runs of each method.
+
+What else may a pilot tell you? How long a run takes, whether the program works, whether the measure moves at all, and a rough range for the settings. All these decide how the study is done, not how it ends.
+
+A pilot must not tell you whether the study is worth doing because the new method "looks good so far", if the pilot runs are then counted with the rest. We simulated two equal learners. A pilot of 5 runs, the study goes on only when the new learner is ahead, 10 more runs are added, and all 15 count. The new learner is then declared better in 4.8 % of the finished studies. The honest rate is 2.5 %, half of the 5 %, because only one of the two directions is called "better". With fresh runs only, the simulation gives 2.5 %. So counting the pilot almost doubles this mistake. (We had predicted more than a doubling.) The reported difference is wrong as well. It is 0.17 spreads on average, and the truth is 0.
+
+The same happens when you look after every run and stop as soon as something is found. The film shows twenty studies of two equal learners, looked at after every run. In the grey band nothing is found. A line turns orange when it first leaves the band.
+
+{{< video media/peeking.mp4 title="Twenty studies of two equal learners, looked at after every run" >}}
+
+Each single look has a risk of 5 %. But there are many looks, and the study stops at the worst moment. For two groups of runs of the same car, looked at after each run from 5 to 30, 22 % of the studies found a difference at some point. Stopping early can be planned, with stricter limits for each look. Doing it because the numbers look good is another matter.
+
+## An equal chance for the baseline {#sec-design-baseline}
+
+Every method has settings, and a method looks as good as the care that went into them. We know our own method well and have tried many values. The baseline comes from a paper or a library, with settings made for another task. Patterson and others call this the designer's curse [@patterson2024empirical, p. 26]. They advise us to risk a small advantage for the baseline, because it keeps us from claiming too much.
+
+How much can it do? The car with the step size 0.1 reaches the goal 23 times in 20 000 moves. After tuning it is 108 times. This is the same algorithm. Call the tuned one by a new name, and the paper has a method that is 4.7 times better than its baseline.
+
+The least that is fair is the same number of settings for each method [@patterson2024empirical, p. 23], each tested with the same number of runs. If one method has a setting more than the other, it does not get more trials for it. The settings are chosen on one set of seeds and the methods are then compared on new ones. The reason is that the winner among many settings owes part of its place to luck. [Chapter 58](../58-ablations/index.qmd) measures this.
+
+```{.python filename="chapters/56-design/scratch.py"}
+def tune(shift, plan):
+    """The same step sizes and the same number of runs for every method. Returns the best step size."""
+    rng = np.random.default_rng([plan["tuning seed"], shift])
+    means = [cars(plan["tuning runs"], plan["moves"], alpha, shift, rng).mean() for alpha in plan["step sizes"]]
+    return plan["step sizes"][int(np.argmax(means))], means
+```
+
+It also helps to know two marks on the scale, how a method without any learning does and how good one can be at all. A car that pushes at random reaches it 0.5 times in 20 000 moves, and 56 % of the runs never get there. So even the untuned learner has learned a lot. Without this mark nobody would know that from the number 23.
+
+## The plan {#sec-design-plan}
+
+This is the plan. It was written into the program before the first counted run, and the program reads its numbers from here. Nothing can be changed quietly later.
+
+```{.python filename="chapters/56-design/scratch.py"}
+PLAN = {
+    "question": "Does the uneven shift (1, 3) of chapter 13 bring the car "
+                "to the goal more often than the plain shift (1, 1)?",
+    "measure": "goals in the first 20 000 moves of a run, exploration 0",
+    "moves": 20_000,
+    "smallest effect that matters": 2,
+    "step sizes": [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6],
+    "tuning runs": 10,
+    "tuning seed": 1,
+    "runs": 62,
+    "report seed": 2,
+}
+```
+
+The plan also says what each result will mean. This is the part that is most often missing. We compute the 95 % interval of the difference, that is the measured difference plus and minus the limit times the standard error. There are four possible verdicts.
+
+::: {.cb-rows}
+| the interval | verdict |
+|---|---|
+| does not contain 0 | a difference |
+| does not contain 0, but lies between −2 and 2 | a difference, too small to matter |
+| contains 0 and lies between −2 and 2 | no difference that matters |
+| contains 0 and reaches beyond −2 or 2 | undecided |
+
+: What the plan will say, whatever comes out. {#tbl-verdict}
+:::
+
+The third row and the last are both "not significant", and they mean different things. The third says that we looked closely enough and there is nothing worth having. The last says that we did not look closely enough. Without a smallest difference that matters, nobody can tell them apart.
+
+```{mermaid}
+flowchart TB
+  Q["question, measure, smallest difference"] --> P["pilot: spread, time, bugs"]
+  P --> W["written plan with the number of runs"]
+  W --> T["tuning seeds: the settings of each method"]
+  T --> R["fresh seeds: all planned runs"]
+  R --> V["verdict from the table"]
+```
+
+One more thing belongs into an honest plan, and that is what we already knew. While the program was being tested, we had seen 200 runs of both shifts at several step sizes, and their means differed by less than one goal. So we expected the verdict "no difference that matters", and we say so. A prediction written down before the run is worth something even when it fails. The opposite is to run first, to look for the measure on which the new method wins, and to present it as what we had wanted to know all along [@patterson2024empirical, p. 43].
+
+## Carried out {#sec-design-result}
+
+First the tuning, 10 runs for each step size and each method.
+
+| step size | uneven shift | plain shift |
+|---|---|---|
+| 0.2 | 48 | 46 |
+| 0.4 | 70 | 78 |
+| 0.6 | 95 | 94 |
+| 0.8 | 103 | 103 |
+| 1.0 | 105 | 106 |
+| 1.2 | 108 | 107 |
+| 1.4 | 108 | 107 |
+| 1.6 | 105 | 104 |
+
+: Mean number of goals in the tuning runs. {#tbl-tuning}
+
+Both methods get the step size 1.4. The best value lies inside the tested range and not at its edge, which is worth checking, because at an edge the search has stopped too early. The step size matters far more than the shift. Between the best and the worst row there is a factor of more than two.
+
+Then 62 fresh runs of each method.
+
+![The goals of all 62 runs of both methods, one dot per run, and the 95 % interval of the difference. The grey zone contains the differences that we decided not to care about. The diamond is the difference in 3000 later runs.](figures/result.svg){#fig-result}
+
+The uneven shift reached it 107.95 times on average, the plain shift 106.34 times. The difference is 1.61 goals, and its 95 % interval goes from 0.70 to 2.53. The interval does not contain 0. The verdict of the plan is a difference.
+
+Our prediction was wrong. We had expected "no difference that matters", and we report what the plan says, not what we expected. Whether the difference matters stays open, because the interval reaches from 0.70 to 2.53, on both sides of our limit of 2 goals.
+
+Because the car is cheap we could afford something that usually is impossible. After the verdict we ran each method 3000 more times. With 3000 runs the difference is 0.53 goals, with a standard error of 0.06.
+
+So there is a difference, as the verdict says. But the measured 1.61 is 3 times too large, and the true value lies outside our 95 % interval. We checked whether something was wrong with the program and cut the 3000 runs into 48 studies of the same size as ours. Of these, 38 say no difference that matters, 5 find a difference and 5 say a difference, too small to matter. The largest difference among them is 1.55. So nothing points to a mistake in the program. Our study was an unlucky draw.
+
+This is what the plan can do and what it cannot do. It kept us from choosing the measure, the settings or the number of runs after seeing the result. It promised that an interval of this kind misses the truth in one study out of twenty. It did not promise that ours would not be that one. The study was planned to find a difference of 2 goals. The real one is a quarter of that, and a study that finds such a small difference has to exaggerate it, as the machine with the thousand studies showed. Therefore an important result is repeated with new seeds before anybody builds on it.
+
+What do we now know about tile coding? On this car, with 8 grids of 8 × 8 tiles, 20 000 moves and tuned step sizes, the uneven shift helps by about half a goal in a hundred. The advice of Sutton and Barto points in the right direction, and here it is worth less than what we had said would matter. On another task it may decide more.
+
+## What a plan does not cover {#sec-design-limits}
+
+The number of runs answers one question only, whether the difference between two means is more than chance on this task. It says nothing about other tasks. A hundred runs on one task are still one task.
+
+The formula assumes that both methods have about the same spread and that the runs do not contain rare disasters. In the next chapter we meet learners that fail in one run out of seven, and there the formula is too optimistic.
+
+If the needed number of runs is more than you can pay, no trick will repair it. You can ask for a larger difference, find a measure with less spread, or take a cheaper task on which the same idea can be tested. Patterson and others compare this with an animal study. A laboratory that can only afford one rat may not do the experiment with one rat, it has to do another experiment [@patterson2024empirical, p. 44].
+
+## Exercises
+
+1. The spread of a learner is 30 points, and a gain of 10 points would matter. How many runs of each method are needed for a power of 80 %? How many for 90 %?
+2. You have time for 20 runs of each method, and the spread is 30. What is the smallest difference you can expect to find? Is the study worth doing if you hope for 10?
+3. Fill in the three functions in `exercise.py`: the number of runs, a fair choice of the step size and the verdict of an interval. The function for the verdict leaves out the second row of @tbl-verdict and says "difference" there
+4. In the machine with the thousand studies, set the true difference to 0. Compare the share of finds with 3 runs and with 100 runs
+5. A colleague reports: "5 runs each, no significant difference between the methods, so we use the simpler one." What is missing, and what would you ask?
+6. Two methods are compared with the same starting positions of the car in run 1, in run 2 and so on. When does this help, and how do you compute the standard error then?
+7. Research question, without a solution. Write a plan for the comparison of Sarsa and Q-learning with tiles on the car: measure, smallest difference that matters, pilot, number of runs, tuning, and the verdict for each outcome. Have somebody else read it before you run it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. For 80 % it is $15.7 \times (30/10)^2$, about 141 runs of each method. For 90 % the factor is $2 \times (1.96 + 1.28)^2 = 21$, which gives about 189 runs
+2. The smallest difference is $2.8 \times 30 \times \sqrt{2/20} = 26.6$ points. If you hope for 10, the study will most likely find nothing, and you will not learn whether there was something. Look for a measure with less spread or do not run it
+3. The functions are in `solutions.py`
+
+```{.python filename="chapters/56-design/solutions.py"}
+def plan_runs(spread, effect, reach=0.84):
+    return math.ceil(2 * (1.96 + reach) ** 2 * (spread / effect) ** 2)
+
+
+def fair_choice(scores):
+    return max(sorted(scores), key=lambda size: sum(scores[size]) / len(scores[size]))
+
+
+def says(low, high, matters):
+    if low > 0 or high < 0:
+        return "difference"
+    return "no difference that matters" if -matters < low and high < matters else "undecided"
+```
+
+4. Both find a difference in about 5 % of the studies. The limit is made so that this rate does not depend on the number of runs
+5. The interval of the difference is missing, and the smallest difference that matters. With 5 runs each only a difference of about two spreads can be expected to show. Ask for the spread. If the interval reaches from "much worse" to "much better", the study is undecided
+6. It helps when the starting position explains a part of the result, so that both methods have an easy run or a hard run together. Compute the difference in each pair and take the standard error of these $n$ differences. If the pairs have nothing in common, nothing is gained. In our measure each run contains about a hundred starts, so a single one explains little
+7. There is no solution here. A good test of the plan is to give the table of verdicts to somebody together with an invented interval. If two people reach different verdicts, the plan is not finished
+:::
+
+## References {.unnumbered}

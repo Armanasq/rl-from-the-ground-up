@@ -1,0 +1,362 @@
+---
+description: "Intervals from a few runs, how often they are wrong when we can check, and the averages and comparisons that go with them"
+---
+
+# How sure are we {#sec-statistics .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- put an interval around the result of a few runs, by formula and by resampling
+- measure how often such an interval contains the truth, and say when it does not
+- choose between mean, median and interquartile mean, and read a performance profile
+- compute what the best of k runs and a pile of comparisons do to a result
+- write down everything a reader needs to judge a table of scores
+:::
+
+You need the standard error from [chapter 01](../01-probability/index.qmd#sec-spread), Sarsa from [chapter 10](../10-sarsa/index.qmd) and Q-learning from [chapter 11](../11-q-learning/index.qmd). How to plan the runs was the subject of [chapter 56](../56-design/index.qmd). Here they are done, and we ask what they show.
+
+## The same program ten thousand times {#sec-statistics-seeds}
+
+Q-learning explores the flat of [chapter 05](../05-decisions/index.qmd) for 1500 moves. Then we stop it and measure how good the policy in its table is. We do this ten times. Nothing differs between the runs except the **seed**, the number that starts the generator of random numbers.
+
+The ten scores are spread widely. Papers on deep RL usually have even less to go on, 3 to 10 runs per task are common [@agarwal2021precipice, p. 2]. Henderson and others ran one algorithm with one setting ten times, split the ten runs into two groups of five and got two learning curves that look like two different algorithms [@henderson2018matters, p. 5].
+
+Our learner is cheap, so we can do what those papers cannot. We ran it 10 000 times.
+
+![The scores of 10 000 runs of each learner in the flat, with the same settings for all. The dashed lines are the means. Most runs end near the top, and a few end worse than a robot that moves at random.](figures/seeds.svg){#fig-seeds}
+
+This is what a learning algorithm gives you. It is a distribution of scores, and one run is one draw from it. From now on "the truth" about a learner means the average over this whole distribution. With 10 000 runs we know it well enough. With five runs we have to guess, and the honest form of a guess is a range.
+
+Try it. In each round you see five scores from one of our learners on one of our tasks. They were drawn from its 10 000 runs. Choose how far from their mean the true mean may be. A wide range is safe and says little, so try to catch the truth in nine rounds out of ten with the narrowest ranges you can.
+
+```{ojs}
+//| echo: false
+import {coverageMachine, guessGame} from "./statistics.js"
+runs = FileAttachment("data/runs.json").json()
+guessGame(runs)
+```
+
+You may have been caught by five high and almost equal scores. They look safe. But the learner may fail badly in one run out of ten, and five runs miss such a failure more often than not, because $0.9^5 = 0.59$.
+
+## Six tasks and one scale {#sec-statistics-tasks}
+
+One task is little evidence, so we use six. All are small worlds with a table that we know, and in all of them the robot slips to a side in one move out of five.
+
+::: {.cb-rows}
+| task | world | moves |
+|---|---|---|
+| flat | the flat of chapter 05 | 1500 |
+| corridor | twelve cells in a row, the socket at one end and the charger at the other | 1500 |
+| yard | five rows of ten with a block of stairs before the charger | 1500 |
+| landing | a corridor of seven with stairs along one side | 1000 |
+| maze | five rows of eight with walls, long way to the charger | 4000 |
+| cliff | the cliff of chapter 10 with slippery ground | 2000 |
+
+: The six tasks. The learners always have step size 0.5, exploration 0.1 and discount 0.95. {#tbl-tasks}
+:::
+
+A return of 2 in the flat and of −15 on the cliff cannot be averaged. We rescale each task with two known policies. A robot that moves at random gets 0, the best policy gets 1:
+
+$$
+\text{score} = \frac{\text{value of the learned policy} - \text{value of the random policy}}{\text{value of the best policy} - \text{value of the random policy}} .
+$$ {#eq-score}
+
+Papers on Atari games do the same with a random player and a human [@agarwal2021precipice, p. 3]. The world tables are known here, so all three values are computed exactly, as in [chapter 07](../07-solving/index.qmd). A score has no measurement noise. All the spread comes from learning. A score below 0 is possible, for a policy that is worse than chance.
+
+Thousands of runs are affordable because they go side by side. The Q-tables of all runs are one array, and each line of the learner acts on all of them at once:
+
+```{.python filename="chapters/57-statistics/scratch.py"}
+    for _ in range(moves):
+        k = (rng.random(runs)[:, None] >= upto[s, a, :2]).sum(1)
+        s2 = new[s, a, k]
+        a2 = choose(s2)
+        value = q[every, s2, a2] if target == "sarsa" else q[every, s2].max(1)
+        q[every, s, a] += alpha * (reward[s, a, k] + gamma * value - q[every, s, a])
+        over = s2 == end
+        s = np.where(over, start, s2)
+        a = np.where(over, choose(s), a2) if target == "sarsa" else choose(s)
+```
+
+Here `s`, `a`, `k` and `s2` are lists with one entry per run, and `every` is the list of the run numbers. The third index `k` says which of the possible outcomes of the move happened. All 130 000 runs of this chapter are 245 million moves and took about five minutes on one processor core.
+
+## From five runs to an interval {#sec-statistics-t}
+
+Take five scores by hand: 0.90, 0.96, 0.40, 0.99 and 0.95. Their mean is 0.84. The distances from the mean are 0.06, 0.12, −0.44, 0.15 and 0.11, and their squares add up to 0.2462. The spread of single runs is estimated by
+
+$$
+\hat\sigma = \sqrt{\tfrac{1}{n-1}\textstyle\sum_i (x_i - \bar x)^2} = \sqrt{0.2462 / 4} = 0.248 ,
+$$
+
+and the standard error of the mean is $\hat\sigma / \sqrt 5 = 0.111$.
+
+How many standard errors must we go to each side to be right in 95 % of all cases? With many runs the answer is 1.96. With few runs $\hat\sigma$ is itself a guess, often a guess that is too low, and the number has to be larger. Student computed it for the case that the runs follow a normal distribution, the bell curve. The multiplier is 4.303 for 3 runs and 2.262 for 10 runs [@patterson2024empirical, p. 11]. For 5 runs it is 2.776 and for 30 runs 2.045. The **t interval** is
+
+$$
+\bar x \pm t_n \, \frac{\hat\sigma}{\sqrt n} .
+$$ {#eq-t}
+
+Our five scores give 0.84 ± 0.31, from 0.53 to 1.15. The upper end lies above 1, which no policy can reach. The formula does not know that. It was made for bell curves.
+
+```{.python filename="chapters/57-statistics/scratch.py"}
+def multiplier(n, level=0.95):
+    """How many standard errors to go to each side when there are n runs."""
+    angle = np.linspace(0, np.pi / 2, 200_001)           # t = sqrt(n - 1) tan(angle)
+    density = np.cos(angle) ** (n - 2)
+    area = np.concatenate([[0], np.cumsum((density[1:] + density[:-1]) / 2)])
+    return np.sqrt(n - 1) * np.tan(np.interp(level, area / area[-1], angle))
+
+
+def t_interval(x):
+    """Lower and upper end. The runs are the last axis of x."""
+    n = x.shape[-1]
+    half = multiplier(n) * x.std(-1, ddof=1) / np.sqrt(n)
+    return x.mean(-1) - half, x.mean(-1) + half
+```
+
+The first function adds up the area under Student's curve until 95 % of it is reached. Most programs look the number up in a table.
+
+What do the 95 % refer to? The truth is a fixed number, 0.80 for Q-learning in the flat, where scores like these five occur. It does not jump about. The interval does, because it is computed from the runs. Imagine the whole experiment repeated many times, each time with five new runs and a new interval. The promise is that 95 of 100 such intervals contain the truth. The share that really does is called the **coverage**.
+
+## The promise, checked {#sec-statistics-coverage}
+
+Usually nobody can check this promise, because nobody knows the truth. We do. Draw five of the 10 000 runs, compute the interval, see whether the true mean is inside, and repeat. The film does this one hundred times. The intervals that miss the true mean are orange.
+
+{{< video media/hundred.mp4 title="One hundred experiments with five runs each" >}}
+
+Before you use the machine below, note a guess. Of 100 intervals from five runs of Q-learning in the flat, how many contain the truth? Then change the number of runs, the learner and the kind of interval. The bootstrap is explained in the next section.
+
+```{ojs}
+//| echo: false
+coverageMachine(runs)
+```
+
+For normal numbers the promise holds with every number of runs. For our learners it does not. The table gives the share in 5000 repeated experiments. Its standard errors are below 0.8 points.
+
+| runs from | 3 runs | 5 runs | 10 runs | 30 runs |
+|---|---|---|---|---|
+| normal numbers | 95 | 96 | 95 | 95 |
+| flat, Q-learning | 71 | 71 | 82 | 91 |
+| flat, Sarsa | 76 | 76 | 85 | 91 |
+| corridor, Q-learning | 19 | 29 | 35 | 71 |
+| corridor, Sarsa | 40 | 45 | 70 | 87 |
+| yard, Q-learning | 54 | 67 | 77 | 84 |
+| yard, Sarsa | 61 | 74 | 81 | 87 |
+| landing, Q-learning | 47 | 48 | 66 | 85 |
+| landing, Sarsa | 64 | 74 | 86 | 92 |
+| maze, Q-learning | 28 | 42 | 66 | 80 |
+| maze, Sarsa | 89 | 92 | 94 | 95 |
+| cliff, Q-learning | 69 | 81 | 80 | 82 |
+| cliff, Sarsa | 79 | 64 | 54 | 68 |
+
+: Coverage of the 95 % t interval in per cent. {#tbl-t}
+
+We had predicted between 80 and 92 % for five runs of Q-learning in the flat, because we expected the skewed distribution to cost a few points. It was 71 %.
+
+The reason can be read from @fig-seeds. One run in seven fails, and the failures are far away. When none of the five runs is a failure, the mean is too high and the spread is far too small, and the interval is short and in the wrong place. The mean and the spread are wrong together. In the maze it is even plainer. There 90 % of the Q-learning runs find exactly the best policy, so in 59 % of the experiments all five scores are 1. Then $\hat\sigma = 0$, and the interval has no width at all. It says that the mean is 1 and that this is certain.
+
+Patterson and others describe the same trap for DQN on a small navigation task, where about one run in twenty is very bad [@patterson2024empirical, p. 14]. Ten runs show none of these with probability $0.95^{10} = 0.60$. So an interval speaks only about the kinds of runs that have been seen. If you see five good runs, you know that failures are not the rule. You do not know that they are absent. With $n$ runs and no failure, a failure rate up to about $3/n$ is still possible, because $(1 - 3/n)^n$ is about 5 %.
+
+The last row of the table shows that more runs do not always help at once. For Sarsa on the cliff the coverage falls from 79 % with 3 runs to 54 % with 10 runs. The reason is the same. Rare falls pull the true mean below four of five runs. The interval from three runs is wide because of its large multiplier and often reaches the truth by its width. The interval from ten runs is narrow and sits beside it.
+
+What helps in the end is many more runs, and showing every run as a dot. No formula replaces them.
+
+## An interval without a formula {#sec-statistics-bootstrap}
+
+The t interval is for means. For a median, or for anything else you compute from runs, another way is needed. We would like to repeat the experiment many times and watch how the number moves. We cannot, but we can imitate it with the runs we have. Draw $n$ runs from the $n$ runs, **with replacement**, so that a run can come up twice or not at all. Compute the number. Do this 2000 times, sort the results and cut off 2.5 % at each end. The rest is the **bootstrap** interval [@patterson2024empirical, p. 12]. It has nothing to do with the bootstrapping of TD, which builds one guess on another.
+
+```{.python filename="chapters/57-statistics/scratch.py"}
+def bootstrap(x, average, rng, resamples=2000):
+    """Draw the runs of each task again, with replacement, and see how the average moves."""
+    pick = rng.integers(x.shape[-1], size=(resamples, *x.shape))
+    again = average(np.take_along_axis(x[None], pick, -1))
+    return np.percentile(again, [2.5, 97.5], axis=0)
+```
+
+For the five scores above it gives 0.62 to 0.97. The interval cannot leave the range of the scores, which looks like an advantage. But it means that the interval cannot know of anything outside.
+
+How good can it be with three runs? This case can be solved by counting. There are 27 ways to draw three from three. In one of them all three draws are the lowest run, so the lowest run alone has 1/27 = 3.7 % of the results. That is more than the 2.5 % we cut off, and the lower end of the interval is simply the lowest of the three runs. The upper end is the highest. The interval misses the truth when all three runs lie on the same side of it. For a symmetric distribution this has probability 2 × (1/2)³ = 1/4. The "95 %" interval has a coverage of 75 %, and no number of resamples changes it.
+
+![Coverage of the two intervals for different numbers of runs. The dashed line is the promise. Both need a distribution without rare failures, and the bootstrap also needs more than a few runs.](figures/coverage.svg){#fig-coverage}
+
+With normal numbers the bootstrap covers 75, 83, 90 and 93 % for 3, 5, 10 and 30 runs. The rough rule behind this is that the resampled means vary with the spread of the runs around their own mean, without the correction $n - 1$ and without Student's larger multiplier. So its intervals are too short when $n$ is small.
+
+With the learners it is worse again. For 3, 5 and 10 runs we had predicted that the bootstrap covers less than the t interval in all twelve cases. It does in eleven of them. For Sarsa in the corridor with 5 and 10 runs the two are equal within the error of the measurement. With 30 runs the methods hardly differ, and both suffer from the failures that were not seen.
+
+## Many tasks, few runs {#sec-statistics-tables}
+
+With six tasks and ten runs the result of a learner is a table with 60 scores. Ten runs are few for each task, but 60 scores together are not. Agarwal and others therefore advise an interval for the average over the whole table. The runs are resampled within each task, so that each task keeps its ten runs. This is the **stratified bootstrap** [@agarwal2021precipice, p. 6]. Our function `bootstrap` does it already, because it draws along the rows of the table.
+
+Here is the comparison of the two learners from 10 fresh runs per task, as `scratch.py` prints it.
+
+::: {.cb-rows}
+| learner and average | result | 95 % interval | truth |
+|---|---|---|---|
+| Q-learning, mean | 0.832 | 0.747 to 0.907 | 0.900 |
+| Q-learning, median | 0.979 | 0.957 to 0.984 | 0.979 |
+| Q-learning, IQM | 0.961 | 0.936 to 0.976 | 0.964 |
+| Sarsa, mean | 0.793 | 0.706 to 0.865 | 0.767 |
+| Sarsa, median | 0.918 | 0.903 to 0.931 | 0.903 |
+| Sarsa, IQM | 0.923 | 0.883 to 0.942 | 0.907 |
+
+: One study with 10 runs per task. The last column comes from the 10 000 runs and would normally be unknown. {#tbl-example}
+:::
+
+The IQM is explained in the next section. This time all six intervals contain the truth, one of them only just. In 2000 repeated studies it was like this:
+
+| learner and average | 3 runs | 5 runs | 10 runs | 30 runs |
+|---|---|---|---|---|
+| Q-learning, mean | 74 | 83 | 88 | 94 |
+| Q-learning, median | 85 | 91 | 93 | 94 |
+| Q-learning, IQM | 84 | 92 | 93 | 95 |
+| Sarsa, mean | 83 | 90 | 92 | 94 |
+| Sarsa, median | 86 | 93 | 95 | 98 |
+| Sarsa, IQM | 87 | 92 | 93 | 95 |
+
+: Coverage of the stratified bootstrap over six tasks, in per cent. The standard errors are at most 1 point. {#tbl-strata}
+
+Compare this with @tbl-t. The table of tasks repairs most of the damage, since failures that are missing in one task are likely to show up in another. With 10 runs per task the intervals for median and IQM come close to their promise. Agarwal and others found the same on Atari games, good coverage from 10 runs on and too little with 3 runs [@agarwal2021precipice, p. 6]. Their median is the median of the task means. Ours is the middle of all single scores.
+
+Part of the loss with 3 runs comes from the bootstrap itself. A table with normal numbers instead of scores covers 85, 90, 93 % for 3, 5 and 10 runs. The rest is due to the rare failures, and it is largest for the mean, because the mean depends on them most.
+
+## Which average {#sec-statistics-average}
+
+The mean of a table is moved by each single failure. The median, the score in the middle, ignores all failures up to the half. Between the two is the **interquartile mean**, short IQM. Sort all scores of the table, leave out the lowest and the highest quarter and take the mean of the rest [@agarwal2021precipice, p. 7].
+
+```{.python filename="chapters/57-statistics/scratch.py"}
+def iqm(x):
+    """The mean of the middle half of all runs of all tasks."""
+    x = np.sort(x.reshape(*x.shape[:-2], -1), -1)
+    cut = x.shape[-1] // 4
+    return x[..., cut:x.shape[-1] - cut].mean(-1)
+```
+
+By hand: the scores 1 to 7 and 80 have the mean 13.5. The middle four are 3, 4, 5 and 6, and their mean is 4.5.
+
+The IQM moves less from study to study. For Q-learning with 10 runs per task the spread of the result falls from 0.028 for the mean to 0.008 for the IQM. Agarwal and others recommend it when runs are few. It ignores outliers, unlike the mean, and it uses half of the scores, while the median uses one or two [@agarwal2021precipice, p. 8].
+
+One might conclude that the IQM also tells two learners apart more easily. Here it does not. The two learners differ by 2.9 standard errors for the mean and 2.2 for the IQM. The IQM is steadier, but Sarsa's additional failures are a large part of the difference, and the IQM does not count most of them.
+
+But the three averages answer different questions, and they can disagree about the winner. In the flat we also ran Q-learning with step size 0.2.
+
+| Q-learning, flat | mean | median | IQM | runs below 0.5, % |
+|---|---|---|---|---|
+| step size 0.2 | 0.91 | 0.89 | 0.91 | 0.4 |
+| step size 0.5 | 0.80 | 0.96 | 0.94 | 14.3 |
+
+: The same learner with two step sizes, 10 000 runs each. {#tbl-turn}
+
+By the mean the small step wins clearly. By the IQM and the median the large step wins. Both are right. The runs with the large step mostly end up better, and 14 % of them fail with a score below 0.5. With the small step almost none does. The IQM throws the lowest quarter away, and all the failures were in it. If your robot has to work every time, that quarter was the result. Patterson and others give the same warning about the IQM [@patterson2024empirical, p. 14].
+
+![The performance profile of Q-learning in the flat. For each score τ on the axis, the curve gives the share of runs above it. The curves cross, so no single number can rank the two settings.](figures/profile.svg){#fig-profile}
+
+A picture avoids the choice. The **performance profile** shows, for each score $\tau$, which share of all runs lies above it [@agarwal2021precipice, p. 7]. A curve that is higher everywhere belongs to the better learner under any average. When curves cross, as here, the ranking depends on what you need, and the text should say so. The area under the curve between 0 and 1 is the mean, if all scores are between 0 and 1.
+
+One more number is useful, because it is easy to say in words. The **probability of improvement** is the chance that a run of the new learner beats a run of the old one on the same task, averaged over the tasks [@agarwal2021precipice, p. 8]. A draw counts half.
+
+```{.python filename="chapters/57-statistics/scratch.py"}
+def improvement(x, y):
+    """The chance that a run of x beats a run of y on the same task. A draw counts half."""
+    wins = [(a[:, None] > b).mean() + (a[:, None] == b).mean() / 2 for a, b in zip(x, y)]
+    return np.mean(wins)
+```
+
+By hand: the runs 1 and 3 against the runs 2 and 3 make four pairs. 1 loses twice, 3 beats 2, and 3 against 3 is a draw. The chance is 1.5 / 4 = 0.375. For Q-learning against Sarsa on our six tasks it is 0.65. If you switch from Sarsa to Q-learning and run once, you do worse in about one case out of three, if draws are shared out evenly. The number says nothing about how much better or worse.
+
+## Three ways to fool yourself {#sec-statistics-fool}
+
+### The best of k {#sec-statistics-best}
+
+You ran five seeds and show the best one, "to demonstrate what the method can do". The expected maximum of $k$ runs grows with $k$ for any learner whose runs differ. If $F(x)$ is the share of runs with a score of at most $x$, all $k$ runs are at most $x$ with probability $F(x)^k$. From this the expected maximum can be computed:
+
+| flat | 1 run | best of 2 | best of 3 | best of 5 | best of 10 |
+|---|---|---|---|---|---|
+| Q-learning | 0.80 | 0.94 | 0.98 | 0.99 | 0.99 |
+| Sarsa | 0.77 | 0.93 | 0.96 | 0.98 | 0.99 |
+
+: Expected score of the best of k runs. {#tbl-best}
+
+Two seeds are enough to turn 0.77 into 0.93. If we show the best of five Sarsa runs next to the honest mean of five Q-learning runs, Sarsa wins in 96 % of the comparisons. With means on both sides it wins in 44 %. The seed is not a setting of the algorithm that can be tuned [@patterson2024empirical, p. 33]. Whoever uses your method will draw a new one.
+
+### Many comparisons {#sec-statistics-many}
+
+A 95 % interval for a difference misses the truth in one case out of twenty. If two learners are equal and the interval does not contain 0, you announce a difference that does not exist. One comparison has a risk of 5 %. With $k$ independent comparisons the risk of at least one such false find is
+
+$$
+1 - 0.95^k ,
+$$
+
+which is 23 % for 5 comparisons, 40 % for 10 and 64 % for 20. This happens when ten variants of a method are tested against it and the one that came out "significant" is written up. We simulated it with variants that are exact copies of the baseline and ten normal numbers per variant. All variants share one baseline, so the comparisons are not independent, and the risk is lower than the formula says.
+
+| comparisons | formula | measured | with Bonferroni |
+|---|---|---|---|
+| 1 | 5 | 5 | 5 |
+| 5 | 23 | 18 | 4 |
+| 10 | 40 | 29 | 4 |
+| 20 | 64 | 42 | 4 |
+
+: How many studies in 100 announce at least one difference that does not exist. The formula is for independent comparisons, the measured studies share one baseline. {#tbl-family}
+
+With runs of Q-learning in the flat instead of normal numbers the rate is lower, 20 % for ten copies. The difference of two runs of the same learner is as often above 0 as below, so the skew that spoiled the intervals for one mean does less harm here.
+
+The **Bonferroni correction** divides the allowed risk by the number of comparisons. With ten comparisons each interval gets a level of 99.5 % instead of 95 %, and the total risk is at most 5 % again [@patterson2024empirical, p. 32]. The price is wider intervals. The better cure is to make fewer comparisons, chosen before the runs, and to report how many there were.
+
+### Intervals that overlap {#sec-statistics-overlap}
+
+Two 95 % intervals overlap, so "there is no difference". This does not follow. The interval for the difference is narrower than the two intervals laid side by side, because the errors of two groups of runs partly cancel. With equal spread its half width is $\sqrt 2$ times that of one interval, not 2 times. If the difference is the question, compute the interval of the difference [@patterson2024empirical, p. 30].
+
+## What to write down {#sec-statistics-report}
+
+A reader can judge a table of scores only if the text says
+
+- how many runs there were, and that all of them are in the table
+- what one score is, and at which step it was measured
+- which average was used and what the interval shows. A standard deviation, a standard error and a 95 % interval look the same in a plot
+- how the settings were chosen, with how many tries, on which seeds
+- how many comparisons were made, also those that led to nothing
+- what it cost: moves, hours, and the machine
+
+For this chapter the last line reads: 13 groups of 10 000 runs, 245 million moves, about five minutes on one core for the runs and another ten for the intervals. Costs belong in the report because they decide who can repeat it and whether two methods had the same chance.
+
+The next chapter takes a method apart and asks which of its parts earns the result.
+
+## Exercises
+
+1. Three runs give the scores 0.8, 0.9 and 1.0. Compute the t interval by hand with the multiplier 4.303. Which end is impossible?
+2. A learner fails in one run out of eight. How many runs do you need to see at least one failure with a probability of 95 %?
+3. Fill in the three functions in `exercise.py`: the IQM, the chance of a win and the chance of a false find. The file checks them against answers worked out by hand
+4. In the machine, compare the t interval and the bootstrap for Sarsa in the maze, with 3 and with 30 runs. Which one do you prefer, and why is Sarsa easier than Q-learning here?
+5. The bootstrap interval of a mean is too short by about the factor $\sqrt{(n-1)/n}$. Stretch it and measure the coverage over the six tasks again. Is the problem solved?
+6. A plot shows two curves with bands of one standard error from 10 runs, and the bands do not touch. What is the coverage of such a band for normal numbers? What does the plot show about the difference?
+7. Research question, without a solution. All our failures with few runs come from failures that were not in the sample. Can an interval be built that widens itself by a cautious guess about unseen failures, and how much width does it cost when there are none? Use the 13 populations in `data/runs.json` and decide in advance what counts as good
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The mean is 0.9, the spread 0.1 and the standard error 0.0577. Times 4.303 this is 0.25, so the interval goes from 0.65 to 1.15. No policy can score above 1
+2. All $n$ runs are good with probability $(7/8)^n$. This falls below 0.05 when $n > \ln 0.05 / \ln 0.875 = 22.4$, so 23 runs
+3. The functions are in `solutions.py`
+
+```{.python filename="chapters/57-statistics/solutions.py"}
+def middle_half(x):
+    x, cut = sorted(x), len(x) // 4
+    middle = x[cut:len(x) - cut]
+    return sum(middle) / len(middle)
+
+
+def chance_to_beat(x, y):
+    points = [1 if a > b else 0.5 if a == b else 0 for a in x for b in y]
+    return sum(points) / len(points)
+
+
+def chance_of_a_find(k, level=0.05):
+    return 1 - (1 - level) ** k
+```
+
+4. The t interval covers 89 % with 3 runs and 95 % with 30, the bootstrap 75 % and 94 %. With few runs the t interval is the better choice. Sarsa fails in the maze in about two runs out of three, so nearly every sample contains both kinds of runs. Rare failures are the hard case
+5. No. For the mean of the six tasks with 3, 5 and 10 runs the coverage rises from 74, 83, 88 to 77, 84, 89 % for Q-learning. The factor repairs the arithmetic of the bootstrap. It cannot add failures that were not seen
+6. For 10 runs the interval of 95 % needs 2.262 standard errors. One standard error covers about 66 %. If two such bands just touch, the means differ by 2 standard errors of one mean, which is $2/\sqrt 2 = 1.4$ standard errors of the difference. This is not enough for a claim at 95 %
+7. There is no solution here. Define the score of an interval before you start, for instance the average width among the methods that cover at least 93 % in all populations
+:::
+
+## References {.unnumbered}

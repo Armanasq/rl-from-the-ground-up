@@ -1,0 +1,308 @@
+---
+description: "Take a method apart and find out which part does the work: interactions, sensitivity to settings, and the tuning budget"
+---
+
+# Which part does the work {#sec-ablations .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- plan an ablation, and say what taking away one part shows and what it does not
+- compute main effects and interactions from a table of all combinations
+- read a sensitivity curve, and see when it ends too early or hides the peak
+- compare two methods at several tuning budgets
+- keep the score of the tuning apart from the score of the report
+:::
+
+You need Q-learning from [chapter 11](../11-q-learning/index.qmd), Expected Sarsa from [chapter 10](../10-sarsa/index.qmd#sec-expected) and the score of [chapter 57](../57-statistics/index.qmd#sec-statistics-tasks), where a robot that moves at random gets 0 and the best policy gets 1.
+
+## Four parts and six tests {#sec-ablations-game}
+
+Many new methods are an old method with several changes. The whole works better than the old one. The authors then want to know which of the changes was needed. They switch parts off and measure again. This is called an **ablation**, a word from medicine for the removal of tissue.
+
+Here is a small case. The robot crosses the landing, a corridor of seven cells with stairs along one side, and in one move out of five it slips sideways. It learns with Q-learning for 1000 moves. We start from a careful learner with the constant step size 0.1 and no exploration, and offer four changes.
+
+::: {.cb-rows}
+| part | switched off | switched on |
+|---|---|---|
+| big step | the step size is 0.1 | the step size starts at 1 |
+| falling step | the step size stays as it is | it is divided by $\sqrt{N}$, where $N$ counts the visits of this state and action |
+| exploration | always the best known action | one move in ten is random |
+| expected target | the target of Q-learning | the target of Expected Sarsa |
+
+: Four parts of a learner. {#tbl-parts}
+:::
+
+You may test six learners. Then decide which parts you would keep. Each score below is the mean of 1000 runs, so luck is not the problem here.
+
+```{ojs}
+//| echo: false
+import {partsGame, tuningRace} from "./ablations.js"
+study = FileAttachment("data/parts.json").json()
+partsGame(study)
+```
+
+If you tested the parts one at a time, you saw nothing worth keeping. The big step brings a little, the falling step does great harm, and the other two do next to nothing. And yet the learner with all four scores 0.95.
+
+## Three ways to ask the same question {#sec-ablations-ways}
+
+In the program a part is not a piece of code that is there or not. It is a number that the learner of chapter 57 now accepts. These are the lines of the update:
+
+```{.python filename="chapters/58-ablations/scratch.py"}
+        mix = expected * epsilon                         # chance of a random move, if the target counts it
+        value = (1 - mix) * q[every, s2].max(1) + mix * q[every, s2].mean(1)
+        visits[every, s, a] += 1
+        step = alpha / visits[every, s, a] ** fall
+        q[every, s, a] += step * (reward[s, a, k] + gamma * value - q[every, s, a])
+```
+
+With `fall = 0` the step size is always `alpha`, and with `fall = 0.5` it is divided by the root of the number of visits. With `expected = 0` the target is the maximum of Q-learning.
+
+There are three common ways to give each part a number.
+
+One can add each part to the bare learner. One can remove each part from the full learner, which is what the word ablation usually means. Or one can run all combinations. With four parts that are $2^4 = 16$ learners. The **main effect** of a part is then the mean of the eight learners that have it minus the mean of the eight that do not. A plan with all combinations is called a **factorial design**.
+
+```{.python filename="chapters/58-ablations/scratch.py"}
+def factorial(task, runs, rng):
+    """The scores of every combination of the parts."""
+    env, start, moves = TASKS[task]
+    world = arrays(env, start)
+    return {on: scores(world, train(world, moves, runs, rng, **settings(on)))
+            for on in itertools.product((0, 1), repeat=len(PARTS))}
+
+
+def effect(means, part):
+    """The mean of all combinations with the part, minus the mean of all without it."""
+    return np.mean([m for on, m in means.items() if on[part]]) - np.mean([m for on, m in means.items() if not on[part]])
+```
+
+The three ways do not agree at all.
+
+| part | added to the bare learner | taken from the full learner | main effect |
+|---|---|---|---|
+| big step | +0.06 | 1.37 | +0.67 |
+| falling step | −0.66 | 0.68 | +0.01 |
+| exploration | −0.01 | 0.05 | −0.04 |
+| expected target | +0.01 | 0.01 | +0.02 |
+
+: What each part is worth in the landing. "Taken from the full learner" is the loss when the part is removed. Without random moves the expected target is the target of Q-learning, so the +0.01 in the last row is luck {#tbl-ways}
+
+Look at the falling step. Added to the bare learner it costs 0.66 points. When it is taken from the full learner, the score falls by 0.68 points. On average over all combinations it does nothing. Three papers could report that this part is harmful, essential and useless, and none of them would have made a mistake in the arithmetic.
+
+## Parts that need each other {#sec-ablations-interaction}
+
+The reason becomes clear when we look at the two step parts together. We leave the exploration on and the expected target off.
+
+| | step size stays | step size falls |
+|---|---|---|
+| small first step | 0.247 | −0.412 |
+| big first step | 0.114 | 0.936 |
+
+: Scores in the landing for the four combinations of the two step parts. {#tbl-two}
+
+From the first row to the second, the big step costs 0.13 when the step size stays, and it brings 1.35 when the step size falls. There is no single answer to the question of what the big step is worth. It depends on the other part. The difference between the two answers is the **interaction**,
+
+$$
+\begin{aligned}
+\text{interaction} = {} & (\text{both} - \text{falling only}) \\
+& - (\text{big only} - \text{neither}) .
+\end{aligned}
+$$
+
+Here it is $(0.936 + 0.412) - (0.114 - 0.247) = 1.48$. Averaged over the other two parts it is 1.31. An interaction of 0 would mean that the two parts simply add up. If that were so for all parts, the three columns of @tbl-ways would be equal.
+
+```{.python filename="chapters/58-ablations/scratch.py"}
+def interaction(means, one, two):
+    """How much more the first part brings when the second is there."""
+    with_two = {on: m for on, m in means.items() if on[two]}
+    without = {on: m for on, m in means.items() if not on[two]}
+    return effect(with_two, one) - effect(without, one)
+```
+
+![The two step parts in three tasks, with exploration and without the expected target. Parallel lines would mean that the parts add up. The bars are 95 % intervals from 1000 runs, mostly smaller than the dots.](figures/parts.svg){#fig-parts}
+
+It is not a peculiarity of the landing. In the flat the interaction is 0.44 and in the yard 0.55. In these two tasks the big step alone does the harm, in the landing the falling step alone does more.
+
+### Why these two? {#sec-ablations-why}
+
+A step size of 1 copies the last target into the table and forgets everything before. In a world where the robot slips, the last target is partly an accident. If the step size then falls, the later targets are averaged and the accidents cancel. If it stays at 1, the table jumps for ever.
+
+A step size that starts at 0.1 and falls is soon tiny. After 100 visits it is 0.01. The table hardly moves away from its first values, and 1000 moves are not enough.
+
+An explanation should predict something. If the noise is what makes the big step need the falling one, then without slipping the big step alone must work. And if the small falling step only lacks time, then with more moves it must do better. We ran both.
+
+| | neither | big only | falling only | both |
+|---|---|---|---|---|
+| as before | 0.25 | 0.13 | −0.43 | 0.94 |
+| no slipping | 1.00 | 0.99 | −0.34 | 0.99 |
+| ten times the moves | 0.98 | 0.17 | 0.69 | 0.99 |
+
+: The landing again with 500 new runs per cell, without slipping, and with 10 000 moves. {#tbl-why}
+
+Both predictions hold. The table shows something else as well. With ten times the moves the learner with neither part reaches 0.98. An ablation made with this budget would say that both parts are superfluous. So the result of an ablation belongs to a task and to a budget, and both have to be stated next to it.
+
+### What removing one part can show {#sec-ablations-removing}
+
+[Chapter 13](../13-features/index.qmd#sec-triad) had an example of the opposite kind. Function approximation, bootstrapping and off-policy updates together let the values explode, and taking away any one of the three stops it. Each removal repairs the whole damage. If we gave each part the share of the blame that its removal cures, the shares would add up to 300 %.
+
+Taking parts away one at a time answers one question well: can this part be left out of the finished method, as it is? It does not say how much a part contributes, because that has no answer when parts interact. And if two parts can stand in for each other, removing either changes nothing, although removing both would ruin the method.
+
+## A published case {#sec-ablations-ppo}
+
+PPO and TRPO are two methods that train a neural network to choose actions. Each has one central idea, and the usual programs for PPO contain a number of further details, for example how rewards are scaled and how the step size falls. Engstrom and others asked whether PPO is better than TRPO because of its idea or because of the details. They ran all four combinations with at least 80 agents each [@engstrom2020implementation, p. 7].
+
+| | TRPO | TRPO, details | PPO, no details | PPO |
+|---|---|---|---|---|
+| Walker2d | 2791 | 3050 | 2735 | 3292 |
+| Hopper | 2043 | 2466 | 2142 | 2513 |
+| Humanoid | 586 | 1030 | 674 | 806 |
+
+: Mean returns in three simulated walking tasks, from table 2 of Engstrom and others. {#tbl-ppo}
+
+They conclude that the details matter significantly more than the choice of the idea. For Humanoid this is easy to see. The details bring 444 points to TRPO and 132 to PPO, and the better idea changes sides when the details are added.
+
+The table contains an interaction, which we can compute with their intervals. This part is ours, not theirs. For Humanoid it is $(806 - 674) - (1030 - 586) = -312$, with a 95 % interval of about ±61. For Walker2d it is +298 ± 219, and for Hopper −52 ± 222, which is undecided. The same two parts help each other in one task and get in each other's way in another. (The details are not exactly the same on both sides, because TRPO got one extra detail that does not exist for PPO.)
+
+The same paper also ran the 16 combinations of four of the details, each with its own search for the best learning rate [@engstrom2020implementation, p. 4]. We will soon see why this search is needed.
+
+## What does it cost? {#sec-ablations-cost}
+
+Sixteen learners sound expensive next to five, the full one and four with a part removed. But every run of a factorial design is used for every part. Suppose we can pay for 80 runs in all, with a spread $\sigma$.
+
+- One at a time there are 16 runs for each of the five learners. The standard error of one difference is $\sigma \sqrt{2/16} = 0.35 \, \sigma$
+- With all 16 combinations there are 5 runs for each. A main effect compares 40 runs with 40 runs, so its standard error is $\sigma \sqrt{2/40} = 0.22 \, \sigma$
+
+So for the same money the factorial design knows the main effects more precisely, and it can show interactions. What it answers is a different question, the effect of a part averaged over the others.
+
+The price is paid elsewhere. An interaction is a difference of two differences. From the same runs its standard error is twice that of a main effect, and by the formula of [chapter 56](../56-design/index.qmd#sec-design-runs) an interaction of the same size needs four times the runs. And with ten parts there are 1024 combinations. A way out is to group the parts, as Engstrom and others did with idea and details, and to run all combinations of the groups.
+
+## The setting that was right for another method {#sec-ablations-curve}
+
+In the flat, take the learner with the big step, the falling step and exploration. It scores 0.91. Take away the falling step and 0.44 is left. The falling step seems to be worth half the score.
+
+But the step size 1 was chosen for a step that falls. Nobody would choose it for one that stays, in a world where the robot slips. To be fair we have to look at the score for many step sizes. Such a picture is called a **sensitivity curve**.
+
+![The score in the flat against the step size, for a step size that stays and one that falls. Each dot is the mean of 1000 runs, the bars are 95 % intervals. The step size is on a logarithmic scale, and each value is √2 times the one before.](figures/curve.svg){#fig-curve}
+
+The constant step has its best score of 0.92 at a step size of 0.28. The falling step has its best score of 0.91 at 1.13. So a constant step with its own step size loses nothing. What the ablation measured was a step size in the wrong place.
+
+The picture shows how easily a comparison can be made to say anything.
+
+| step size of both | constant step | falling step |
+|---|---|---|
+| 0.1 | 0.85 | 0.83 |
+| 0.8 | 0.59 | 0.91 |
+| the best for each | 0.92 | 0.91 |
+
+: The same two methods, compared in three ways. {#tbl-shared}
+
+If parts are removed, the settings of what is left should be tuned again. Patterson and others list ablations with untuned agents among the common mistakes [@patterson2024empirical, p. 42].
+
+A sensitivity curve also shows how carefully a method has to be tuned. For that the range must be right.
+
+- If the best value lies at the end of the range, the real peak may be outside. Then the range has to be extended [@patterson2024empirical, p. 18]
+- If the curve has a sharp peak between two tested values, the grid is too coarse and the method looks more sensitive than it is [@patterson2024empirical, p. 19]
+- Step sizes are tested in equal factors, for example powers of 2 [@patterson2024empirical, p. 18]. In equal distances the small values would hardly be tested at all
+
+## The budget decides who wins {#sec-ablations-budget}
+
+So each method should be tuned. How long? Methods with more settings have more to gain from tuning, and more to lose without it.
+
+We compare two versions of Q-learning in the flat. One has a constant step size and nothing else to set. The other has three settings: the first step size, how fast it falls, and the exploration. The first is a special case of the second, so the second can never be worse if its settings are perfect. Each method gets the same number of trials. A trial draws random settings from a fixed range and gives them ten runs of 1500 moves, the **tuning runs**. Step size and exploration are drawn between 0.01 and 1, evenly on a logarithmic scale, and the fall between 0 and 1. The first method explores with a share of 0.1. The trial with the best mean wins. The winner is then run again with new seeds, the **fresh runs**.
+
+```{.python filename="chapters/58-ablations/scratch.py"}
+def tuning_session(tuned, fresh, budget, rng, sessions=1):
+    """Try some settings, keep the one with the best tuning score.
+
+    tuned[i] is the mean score of setting i in the tuning runs, fresh[i] in many new runs.
+    Returns the score of the winner as seen while tuning, and as it is.
+    """
+    tried = rng.integers(len(tuned), size=(sessions, budget))
+    winner = tried[np.arange(sessions), tuned[tried].argmax(1)]
+    return tuned[winner].mean(), fresh[winner].mean()
+```
+
+One tuning session depends on luck, so we need many of them. We trained 4000 random settings of each method once and let the sessions draw from this store. Guess first who wins with 3 trials, and who with 100. Then press the button for one session a few times before you run a thousand.
+
+```{ojs}
+//| echo: false
+tuningRace(study)
+```
+
+![The winner of the tuning for different budgets, average of 20 000 sessions. The solid lines show how good the winners are in fresh runs, the dashed lines how good they looked while they were tuned.](figures/budget.svg){#fig-budget}
+
+| trials per method | 1 | 3 | 10 | 20 | 100 |
+|---|---|---|---|---|---|
+| one setting | 0.81 | 0.87 | 0.90 | 0.90 | 0.90 |
+| three settings | 0.63 | 0.85 | 0.90 | 0.92 | 0.94 |
+
+: Scores of the winners in fresh runs. {#tbl-budget}
+
+With one trial the method with three settings is far behind, because 42 % of its random settings score below 0.8, against 22 % for the other. With 3 trials it is still 0.03 behind. At 10 trials the two are equal within the error. With 100 trials it is 0.04 ahead, and the 95 % interval of this difference goes from 0.02 to 0.05. A paper whose authors tried 3 settings per method and a paper whose authors tried 100 would name different winners, and both would be right. So "A is better than B" is unfinished without the tuning budget.
+
+This result needed several attempts, and you should know them. In a first design the second method had only two settings, and nothing could be decided from 10 trials on. In the second design, with 1000 random settings per method, the difference at 100 trials was 0.02 with an interval from −0.01 to 0.04. We had predicted a clear win, so this prediction failed. We then treated that study as a pilot, computed that 4000 settings would show a difference of 0.02 with a power of 80 %, and ran it once with new seeds and without counting the old settings. These are the numbers above.
+
+### The score you must not report {#sec-ablations-luck}
+
+Look at the dashed lines. With 100 trials the winner with one setting had 0.97 in the tuning runs. In fresh runs it has 0.90. Nothing about the learner has changed. The best of 100 noisy means was chosen partly because its noise was good. It is the maximum of [chapter 11](../11-q-learning/index.qmd#sec-maximum) again, which is too high when the numbers are uncertain, and it has the same name, maximisation bias [@patterson2024empirical, p. 21].
+
+The film shows one session of the method with three settings. Each grey dot is a trial, and the ring marks the best one so far. On the right you see what its tuning runs promise and what fresh runs show. At trial 43 a lucky setting pushes out a better one.
+
+{{< video media/session.mp4 title="One tuning session of the method with three settings." >}}
+
+Two things follow. The tuning scores of the two winners are 0.97 and 0.98, almost the same, so whoever reports them does not see the difference of 0.04 that is there. And for the method with one setting the fresh score stops rising after 20 trials, while the tuning score goes on to climb. Those later trials find luck and no better step size.
+
+The cure is simple. Choose the settings on tuning seeds and run the winner again on seeds that were never used before. Then the reported score of this setting is honest [@patterson2024empirical, p. 22]. It is still not the best score the method could reach, because the tuning may have picked the wrong setting. In our example a constant step reaches 0.92 at the best step size of @fig-curve, and a tuned one 0.90.
+
+## What to write about an ablation {#sec-ablations-report}
+
+A reader can use an ablation if the text says
+
+- which parts there are, and what "off" means for each of them
+- whether the settings were tuned again after a part was removed, and with how many trials
+- which combinations were run. If it was one at a time, the text should not speak of the contribution of a part
+- the task and the number of moves
+- the number of fresh runs, and the interval of each difference, as in [chapter 57](../57-statistics/index.qmd#sec-statistics-report)
+
+If a learner does not learn at all, an ablation will not help, since there is nothing to take away. [Chapter 59](../59-debugging/index.qmd) starts there.
+
+## Exercises
+
+1. Three learners score 0.2 with no part, 0.5 with part A and 0.4 with part B. What does the learner with both score if there is no interaction? It scores 0.5. What is the interaction, and what could be the reason?
+2. Fill in the three functions in `exercise.py`: the losses when one part is removed, the interaction of two parts, and the two scores of a tuning winner
+3. In the first game, find the learner with the best score that has no exploration. Compare it with the full learner. In the flat the same change costs 0.07 and in the yard 0.01. Would you drop the exploration?
+4. A paper removes each of five parts from its method. Every removal costs less than the error of the measurement. The authors conclude that none of the parts is needed. What else could be true, and which run would you ask for?
+5. Two methods have been tuned with 20 trials each. One trial of the first takes an hour, one of the second four hours. Is this a fair comparison?
+6. Change `PARTS` in `scratch.py` so that the big step starts at 0.3 and not at 1. Predict the table of the two step parts in the landing before you run it
+7. Research question, without a solution. Papers report the score after tuning, and rarely how many trials that took. Take two methods of this book and find the budget at which the ranking turns, if there is one. What would a table of results have to contain so that a reader with a small budget can choose the right method?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Without an interaction the parts add up, $0.2 + 0.3 + 0.2 = 0.7$. With 0.5 the interaction is −0.2. Part B adds nothing when A is there. Both may repair the same fault
+2. The functions are in `solutions.py`
+
+```{.python filename="chapters/58-ablations/solutions.py"}
+def remove_one(means):
+    parts = len(next(iter(means)))
+    full = (1,) * parts
+    return [means[full] - means[full[:i] + (0,) + full[i + 1:]] for i in range(parts)]
+
+
+def interaction_of_two(none, first, second, both):
+    return (both - second) - (first - none)
+
+
+def tuned_and_fresh(tuning, fresh):
+    winner = max(range(len(tuning)), key=lambda i: tuning[i])
+    return tuning[winner], fresh[winner]
+```
+
+3. Without exploration the two step parts reach 0.90, against 0.95. The loss is about 0.05 in the landing. It is small in each of the three tasks and always in the same direction, so the exploration stays
+4. Some parts may stand in for each other, so that any one can go but not all. Ask for the learner without all five, and for the pairs that do a similar job. The errors may also be too large to see the losses that matter
+5. It is fair in trials and not in time. Which one counts depends on the reader. Report both, or give each method the same number of hours and compare again
+6. A step size of 0.3 that stays averages over several targets, and one that starts at 0.3 and falls still becomes small too soon. With 1000 runs per cell a first step size of 0.3 scores 0.91 when it stays and 0.23 when it falls. So now the falling step is harmful in both rows. An ablation is about the values that were chosen for "on" and "off", and another value can turn the verdict
+7. There is no solution here. A curve of the fresh score against the number of trials, as in @fig-budget, is one possible answer. It costs no extra runs, because all trials of the largest budget can be used again for the smaller ones
+:::
+
+## References {.unnumbered}

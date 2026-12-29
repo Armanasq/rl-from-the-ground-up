@@ -1,0 +1,356 @@
+---
+description: "A small research project from the first question to the report. Two questions are given up before they cost anything, and the third is planned, run and answered"
+---
+
+# A question of your own {#sec-project .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- decide with a few old runs whether a question can be answered with your budget
+- compute how much an idea could bring at best, before you build it
+- turn what a pilot shows into a new question, and fix a plan for it
+- keep apart what you predicted, what you found and what you looked at afterwards
+- write a report of one page that states its limits
+:::
+
+You need the plan and the verdicts of [chapter 56](../56-design/index.qmd#sec-design-plan), the six tasks of [chapter 57](../57-statistics/index.qmd#sec-statistics-tasks) and Q-learning.
+
+## Which run would you stop? {#sec-project-game}
+
+In [chapter 57](../57-statistics/index.qmd#sec-statistics-seeds) we let Q-learning loose in the flat with the same settings many times. About one run in seven ended with a bad policy. Such runs cost as much as the good ones. If we could see early that a run will end badly, we could stop it and use its time for another one.
+
+Here are four runs in the flat, each up to its 1000th of 1500 moves. The line is the score of the policy, where 0 is a robot that moves at random and 1 is the best policy. Orange dots are scores below 0.5. Exactly one of the four will end below 0.5. Which one do you stop?
+
+```{ojs}
+//| echo: false
+import {stopGame, sixTasks} from "./project.js"
+page = FileAttachment("data/page.json").json()
+stopGame(page)
+```
+
+The obvious rule is to stop the run with the lowest score at 1000 moves. We tried it on 20 000 such rounds, and it finds the bad run in 23 % of them. Blind guessing finds it in 25 %.
+
+This is odd, and it will become the subject of our project. But we did not know it when we began. The project started with another question on another task, and that question died. We tell the story in the order in which it happened. A finished paper would not show you this part.
+
+## The first question {#sec-project-first}
+
+It comes from the last exercise of [chapter 59](../59-debugging/index.qmd). DQN on the pole gives good and bad runs. Suppose we stop a run halfway when it looks bad and start another. Does this give better networks for the same number of moves?
+
+Our budget is small on purpose, 15 minutes with two processes. Before we write any program, we ask what the answer could look like in numbers. Chapter 55 has left us 20 finished runs of 24 000 moves, with a test after every 1000 moves. They cost nothing now.
+
+- After 24 000 moves the last network keeps the pole up for 275 moves on average, with a spread of 43 between runs
+- After 12 000 moves it is 255
+- Take two different runs at 12 000 moves and keep the better one, by its own test. The mean over all pairs of runs is 278
+
+The third number is the best that the idea can do. Somebody who always takes the half run with the better test gains 2.3 moves over one whole run. Even that is a little too high, because the better run was partly chosen for a lucky test.
+
+Can we see 2 moves? One run of 24 000 moves takes about 26 seconds of processor time here. In 30 minutes of processor time we can afford 34 whole runs and 34 pairs of halves. By the formula of [chapter 56](../56-design/index.qmd#sec-design-runs), such a study is expected to find a difference of 29 moves or more.
+
+So the study would most likely have ended with "undecided". We drop the question. It has cost us a look at old numbers and one formula.
+
+The two numbers that we compared deserve names. The **headroom** of an idea is what it would bring if everything in it worked perfectly. The minimum detectable effect is what the study can see. If the headroom is smaller, there is no reason to start.
+
+## Cheaper data {#sec-project-second}
+
+Of the three ways out that chapter 56 named, we take a cheaper task. In the six table tasks of [chapter 57](../57-statistics/index.qmd#sec-statistics-tasks) a run takes milliseconds, and the score of a policy is computed exactly, so there is no noise from testing.
+
+The second question is the first one on these tasks: one run with all moves, or two runs with half the moves and a choice? Again we first look at the headroom. A **pilot** with 300 runs per task and step size compares one whole run, one half run, and the better of two half runs, chosen by a judge who knows the exact scores.
+
+![Mean score over six tasks, 300 pilot runs for each dot.](figures/split.svg){#fig-project-split}
+
+At its best step size, 0.5, one whole run scores 0.903. The better of two halves, at its best step size, scores 0.785. Half the moves are too few in some of the tasks, and no choice makes up for that. Only for step sizes that nobody would choose, 0.8 and 1, does the perfect judge win.
+
+The second question is dead too, and this time the reason is not the size of the study. The idea is worse than doing nothing, even with a perfect judge.
+
+## What happened to the bad runs? {#sec-project-moments}
+
+Two dead questions, but the pilot has shown us something. If bad runs were a kind of run, a judge who removes them should help more. So we followed single runs. We took the step size 0.5 and 300 runs, and noted for each run whether its policy was bad, that is below 0.5, at eleven moments between the middle and the end.
+
+::: {.cb-rows}
+| task | bad at 75 % of the moves | of these, bad at the end | of all runs, bad at the end |
+|---|---|---|---|
+| flat | 39 of 300 | 13 % | 15 % |
+| corridor | 13 of 300 | 8 % | 3 % |
+| yard | 15 of 300 | 0 % | 5 % |
+| landing | 38 of 300 | 18 % | 11 % |
+| maze | 289 of 300 | 4 % | 4 % |
+| cliff | 1 of 300 | 0 % | 0 % |
+
+: A run that is bad at 75 % of its moves, and what becomes of it. All pilot numbers on this page come from a repetition with the final program and differ a little from those in the plan. {#tbl-project-moments}
+:::
+
+In the flat a run that is bad now ends badly in 13 % of the cases, and any run does so in 15 %. No run in the flat was bad at all eleven moments. The maze is a different case, since most runs have not found the way out at 75 % of their moves, and then learn it.
+
+So in the flat there are no bad runs. There are bad moments, and any run can have them. Whether a run counts as bad depends on whether we stopped it in one of them. This is why the obvious rule fails in the game above.
+
+![Sixty runs in the flat with step size 0.5, one row for each run. Orange marks a policy with a score below 0.5. On the left is the policy of the table at that moment. The right side belongs to the answer and is explained below.](figures/moments.svg){#fig-project-moments}
+
+Where do the moments come from? We suspect the step size. With a constant step size of 0.5, half of each value is replaced by the newest experience. One slip at the wrong place, and an action that is good looks bad for a while. Take the simplest case, a value that estimates the outcome of a coin with pay 0 or 1. With $\sigma^2$ for the variance of one flip, the variance $V$ of the estimate has to satisfy
+
+$$
+V = (1 - \alpha)^2 V + \alpha^2 \sigma^2 , \qquad \text{so} \quad V = \frac{\alpha}{2 - \alpha} \, \sigma^2 .
+$$ {#eq-project-noise}
+
+For α = 0.5 and a fair coin the spread is 0.29, although the true value of 0.5 never changes. The value does not settle. Sutton and Barto say it of every constant step size, that the estimates never converge completely and go on to vary with the latest rewards [@sutton2018reinforcement, p. 33].
+
+## What is known {#sec-project-literature}
+
+Before we make a question of this, we search the library of this book for rare bad runs, unstable policies within a run, early stopping and averages of weights. These pages come closest.
+
+- Patterson and others saw rare, very bad runs of DQN in nearly every environment that they tried [@patterson2024empirical, p. 14]. They also recommend a kind of interval that shows how unstable an agent is within a run [@patterson2024empirical, p. 50]
+- Van Hasselt and others keep the best network of a run, by its tests [@hasselt2016deep, p. 9]. Agarwal and others warn that the maximum over tests makes a score look too good [@agarwal2021precipice, p. 20]. [Chapter 55](../55-reading/index.qmd#sec-reading-missing) compared the best network with the last one and found 97 moves between them
+- Kingma and Ba write that the last weights of a network are noisy, and that the mean of the weights over time, a method of Polyak and Ruppert, often does better [@kingma2015adam, p. 9]
+
+The third is an idea for a remedy. If a bad moment is noise around a good table, then the mean of many tables in a row should be good.
+
+One sentence has to say how our question differs from the closest work that we have read. Ours is this. *Kingma and Ba average the weights of a network to lower a loss, and we ask how many of the bad final policies of Q-learning with a table disappear when the last tables are averaged, and whether a step size that goes down at the end does the same.*
+
+We do not claim that nobody has done this. Averaging is an old method, and we have read nothing outside our library. For a paper this search would not be enough.
+
+## The third question {#sec-project-plan}
+
+> Does it help to hand over the mean of the tables of the last quarter of a run, instead of the last table?
+
+Is it answerable? The headroom comes from the pilot. The last table scores 0.900 on average over the six tasks, and the best of the eleven moments of a run 0.969. An average cannot be promised to reach that, but there are 0.068 to gain. We say that 0.02 matters. That is what we gain when one run in fifty no longer ends with a score of 0. The six spreads of the pilot lie between 0.08 and 0.35. The spread of a mean over the six tasks is the root of the sum of their squares, divided by 6, which is 0.089. We make two comparisons, so the limit is 2.24 standard errors, and with the 0.84 of chapter 56 it is 3.08. With 1000 runs for each task the study finds a difference of $3.08 \cdot 0.089 \cdot \sqrt{2/1000} = 0.012$. So the question can be answered.
+
+Why the last quarter? The pilot showed that a bad moment in the flat is mostly over after a twentieth of the run. A quarter is long enough to contain several of them. This is a guess, and we fixed it before trying another value.
+
+The hard part is the comparison. Averaging uses the knowledge of when the run ends. A rival may use it as well, and the simplest rival lets the step size go down to 0 in the same last quarter. If it does as well, the average is not what helps. A fourth learner lets the step size fall with the number of visits, as in [chapter 58](../58-ablations/index.qmd).
+
+```{.python filename="chapters/61-project/scratch.py"}
+        step = alpha
+        if learner == "falling":
+            visits[every, s, a] += 1
+            step = np.minimum(1, alpha / np.sqrt(visits[every, s, a]))
+        if learner == "cooled" and t >= late:
+            step = alpha * (moves - t) / (moves - late)
+        q[every, s, a] += step * (r + gamma * q[every, s2].max(1) - q[every, s, a])
+        if learner == "averaged" and t >= late:
+            total += q
+```
+
+These lines sit in the loop of Q-learning. `late` is the move at which the last quarter begins. At the end the averaged learner hands over `total / (moves - late)`, and the others hand over `q`. The average does not change what the robot does during the run. It only changes what we keep.
+
+### What theory expects {#sec-project-theory}
+
+For the coin we can compute the noise of all four before any run. Each update moves the value by α times the distance to the newest flip. Add up the last $K$ updates, and the sum of the moves is the total distance travelled, $q_{\text{end}} - q_{\text{start}}$, which is small. So
+
+$$
+\text{mean of } q = \text{mean of the last } K \text{ flips} - \frac{q_{\text{end}} - q_{\text{start}}}{\alpha K} .
+$$ {#eq-project-mean}
+
+Here $q$ is the value before each update, which is one move earlier than the one we store and hardly differs. The mean table is nearly the plain mean of the last $K$ flips, whatever the step size. After 200 flips with α = 0.5 the last quarter has $K = 50$, and the spread should be about $0.5 / \sqrt{50} = 0.071$. The exact value is 0.070. The last value has a spread of 0.289, and with the cooled step it is 0.107. By this, both remedies should help much, and the mean table a little more.
+
+Q-learning is not a coin. Its targets contain other values that move as well, and a policy only cares which value is the largest. This is why we need the experiment.
+
+### The plan {#sec-project-fixed}
+
+We wrote the plan into `plan.json` before the averaged and the cooled learner existed. It fixes
+
+::: {.cb-rows}
+| | |
+|---|---|
+| measure | the exact score of the final policy, mean over the six tasks |
+| tuning | 8 settings for each of the four learners, 200 runs for each task, one setting for all six tasks |
+| main run | 1000 new runs for each task and learner, with a new seed. No look before the end, no runs added |
+| first comparison | mean table minus last table |
+| second comparison | mean table minus the better rival, which is chosen by the tuning runs |
+| intervals | 2.24 standard errors to each side, 97.5 % for each of the two |
+| verdicts | the table of [chapter 56](../56-design/index.qmd#sec-design-plan), with 0.02 as the smallest difference that matters |
+| stopping | if a check of the program fails, no main run. If there is no difference, that is the result |
+
+: The plan. {#tbl-project-plan}
+:::
+
+The two comparisons and their verdicts are one function. The rows of `a` and `b` are the tasks.
+
+```{.python filename="chapters/61-project/scratch.py"}
+def compare(a, b, limit, reach=2.24):
+    """Difference of the means over the tasks, its interval, and the verdict of chapter 56."""
+    error = np.sqrt(((a.var(1, ddof=1) + b.var(1, ddof=1)) / a.shape[1]).sum()) / len(a)
+    difference = a.mean() - b.mean()
+    low, high = difference - reach * error, difference + reach * error
+    small = -limit < low and high < limit
+    if low > 0 or high < 0:
+        return difference, low, high, "a difference, too small to matter" if small else "a difference"
+    return difference, low, high, "no difference that matters" if small else "undecided"
+```
+
+The plan also contains four predictions. The mean table beats the last one by 0.02 or more. Between the mean table and the better rival there is no difference that matters. Averaging removes at least two thirds of the scores below 0.5. And the best step size is larger with averaging, because the noise of a large step no longer hurts.
+
+The seeds are new for each stage. The pilot runs suggested the question, so they may not also answer it.
+
+## The programs first {#sec-project-checks}
+
+A mistake in `cooled` would look like a result. So the four learners were tested before the main run, as [chapter 59](../59-debugging/index.qmd#sec-debugging-ladder) recommends.
+
+- We wrote each of them a second time as a plain loop with dictionaries and gave both programs the same random numbers. After 800 or 1200 moves the tables differ by less than $10^{-13}$
+- We let them learn the coin, 20 000 times. The four spreads agree with the exact ones, 0.290 against 0.289 for the last value and 0.070 against 0.070 for the mean
+- We played three of the learned policies for 20 000 episodes. The mean rewards agree with the exact scores
+- With the old settings, 14.7 % of 5000 runs in the flat end below 0.5. In the 10\ 000 stored runs of chapter 57 it is 14.3 %, and the standard error of the difference is 0.6 points
+
+Two small trials came before the main run, 100 runs in the flat and then the whole program with 40 runs for each task and other seeds. They already pointed the way the result went. The plan was finished by then and was not touched.
+
+## The result {#sec-project-result}
+
+First the tuning. Which setting would you choose, if it has to serve all six tasks? Move the slider for each of the four learners, and watch the maze and the flat.
+
+```{ojs}
+//| echo: false
+sixTasks(page)
+```
+
+The maze needs a large step size, since its long way has to be learned from few successes. The flat and the yard suffer from large steps. This conflict decides the score of the last table.
+
+::: {.cb-rows}
+| learner | setting | mean score | runs below 0.5 |
+|---|---|---|---|
+| last table | 0.5 | 0.903 | 5.97 % |
+| mean table | 0.5 | 0.962 | 0.28 % |
+| cooled step | 0.6 | 0.959 | 0.35 % |
+| falling step | 2.5 | 0.934 | 2.50 % |
+
+: The main run, 1000 new runs for each task and learner. {#tbl-project-main}
+:::
+
+![On the left the share of runs with a score below 0.5 in each task. On the right the two planned comparisons with their intervals. The grey zone contains the differences that we decided not to care about.](figures/result.svg){#fig-project-result}
+
+- Mean table minus last table: 0.059, with an interval from 0.053 to 0.065. The verdict of the plan is a difference
+- Mean table minus cooled step: 0.004, from 0.001 to 0.006. The verdict is a difference, too small to matter
+
+The average removes the bad scores almost completely, from 6 % of all runs to 0.3 %. In the flat it is from 14 % to none in 1000. And a step size that goes down at the end does practically the same.
+
+So the average is not special. What helps is that the noise of the last moves is taken out before the table is handed over, and there are at least two ways to do it. If we had compared the mean table with the last table only, we would have written a paper on averaging, and its main claim would have been misleading.
+
+What became of the predictions? The first and the third came true. The second came true in substance, although we had expected the verdict "no difference that matters" and the study was precise enough to see a tiny one. The fourth was wrong. The best step size is 0.5 with and without averaging. What changes is the price of a step that is too large. For step sizes of 0.5, 0.6, 0.7 and 0.8 the last table scores 0.898, 0.859, 0.793 and 0.706 in the tuning runs, the mean table 0.962, 0.961, 0.954 and 0.940.
+
+The right side of @fig-project-moments and of the film shows the same sixty runs as the left side, but at each moment the policy comes from the mean of the tables over the quarter before that moment.
+
+{{< video media/moments.mp4 title="Sixty runs in the flat. On the left the policy of the last table, on the right that of the mean table over the last quarter of the moves so far. Orange is a score below 0.5" >}}
+
+## Afterwards {#sec-project-afterwards}
+
+After the verdict we looked at two more things. They were not planned, so they are suggestions and need a test of their own.
+
+Is the slip really the cause? In the flat one move in five goes to a side. We trained 5000 runs with fewer slips, with the last table and a step size of 0.5.
+
+| slips | runs below 0.5 |
+|---|---|
+| none | 0.0 % |
+| one in ten | 9.2 % |
+| one in five | 13.9 % |
+
+: The same flat with less chance in it. {#tbl-project-slip}
+
+Without chance in the world there are no bad moments. This fits the explanation by noise.
+
+Was a quarter a good choice? Here is the mean table for other parts of the run, with 500 runs for each task.
+
+::: {.cb-rows}
+| part of the run | mean score | runs below 0.5 |
+|---|---|---|
+| 2 % | 0.929 | 3.00 % |
+| 5 % | 0.945 | 1.27 % |
+| 10 % | 0.955 | 0.70 % |
+| 25 % | 0.963 | 0.23 % |
+| 50 % | 0.960 | 0.53 % |
+| 75 % | 0.951 | 1.07 % |
+
+: How much of the run goes into the mean. {#tbl-project-share}
+:::
+
+A quarter was the best of the six, by luck and not by merit, since we guessed it. With a short part the noise is not gone. With a long part the mean contains tables from the time before the maze was learned. At 75 %, 6 % of the maze runs are bad, and in the flat none.
+
+There is also a gain that we had not thought of. The final scores vary less from run to run. The spread of the mean over the six tasks is 3.8 times smaller for the mean table than for the last one, so a later comparison of two learners that both hand over a mean table would need about 14 times fewer runs to see the same difference.
+
+## What this does not show {#sec-project-limits}
+
+- Six small tasks with tables, one kind of exploration and fixed numbers of moves. We chose the tasks because they were cheap and at hand
+- One setting had to serve six tasks. If each task had its own best setting in the tuning runs, the last table would score 0.937, the mean table 0.970 and the cooled step 0.969. So about half of the gain comes from the conflict between the tasks
+- The bad moments belong to a constant step size in a world with chance. The falling step had fewer of them than the last table but more than the other two, most of them in the landing. We have not looked into why
+- Both remedies need to know when the run ends
+- A run whose table is wrong for good is not helped. In the maze and the landing a few runs still end badly, 0.8 % each, probably because they learned the way too late. We have not checked that
+- The limit of 0.5 for "bad" is arbitrary. The mean score does not depend on it
+- Nothing here is about networks. The mean of two tables is a sensible table, but the mean of the weights of two networks need not be a sensible network
+
+This takes us back to the pole. There, the best network of a run keeps the pole up for 372 moves and the last one for 275. The headroom is 97 moves, and with our budget we can see 29. The first question was not answerable on the pole, and this one is. It is exercise 7.
+
+## The report {#sec-project-report}
+
+The whole project fits on a page. This is ours, without the figure.
+
+> Q-learning with a constant step size ends some runs with a bad policy. We asked whether it helps to hand over the mean of the tables of the last quarter.
+>
+> We used six table tasks with exact scores from 0 (random) to 1 (best). Four learners were tuned with 8 settings each on 200 runs for each task and compared on 1000 new runs. The two comparisons and the difference that matters, 0.02, were fixed in a file before the main run.
+>
+> The mean table scores 0.059 more than the last table (0.053 to 0.065), and bad final policies go from 6.0 % to 0.3 %. A step size that goes to 0 in the last quarter does the same up to 0.004 (0.001 to 0.006).
+>
+> Not planned: without slips the flat has no bad runs, and averaging over 10 % to 50 % of the run gives nearly the same score as a quarter.
+>
+> The result holds for these small tables. Averaging is an old idea, and our search of the literature was small.
+>
+> Before this we gave up two studies of stopping bad runs early. On the pole the budget could show 29 moves, and 2 were to be gained. In the tables even a perfect choice between two half runs lost to one whole run.
+
+The last paragraph is the one that papers rarely have. Somebody else will get the same idea about stopping runs, and could save the time.
+
+```{mermaid}
+%%| fig-cap: "The way of this project. Two questions ended at a number that cost next to nothing"
+%%| label: fig-project-way
+flowchart TB
+  A["stop bad runs early<br>on the pole?"] --> B{"headroom 2,<br>visible 29"}
+  B -->|give up| C["the same in six<br>cheap tasks?"]
+  C --> D{"a perfect judge<br>loses to one run"}
+  D -->|give up| E["follow the bad runs:<br>they are moments"]
+  E --> F["does the mean<br>of the last tables help?"]
+  F --> G{"headroom 0.068,<br>visible 0.012"}
+  G -->|go on| H["plan, tuning,<br>main run, verdict"]
+```
+
+## Your turn {#sec-project-yours}
+
+You can start from any failure in this book, for example from a prediction that did not come true. Then
+
+- write the question so that it can be answered with "no"
+- compute the headroom, and compute what your budget can see. If the headroom is smaller, change the question or the data, not the formula
+- read the closest work and write the one sentence
+- name the simplest rival that could do the same, and give it the same tuning
+- fix the plan in a file, and only then write what is new in the program
+- test the program, use new seeds, run once, and report what came out and what you gave up
+
+## Exercises
+
+1. An idea could improve a learner by at most 12 points. Single runs have a spread of 40 points, and you can afford 60 runs of each method. Is the study worth doing? How many runs would be needed for a power of 80 %?
+2. Fill in the three functions in `exercise.py`: whether a study can see what matters, what becomes of bad runs, and the mean table
+3. A value follows a coin with α = 0.1. How large is its spread by @eq-project-noise? How many of the last values would you have to average for a spread of 0.05?
+4. In the second play part, find the learner that keeps the highest mean when you choose a setting that is two places too high. What does this say about the choice between two learners that are equally good when tuned?
+5. A paper reports: "Averaging the last tables reduces failed runs from 6 % to 0.3 %." The numbers are right. Which experiment is missing, and what would a reader wrongly conclude?
+6. A colleague runs the plan of this chapter, sees that the interval of the second comparison goes from −0.001 to 0.021, and adds 1000 runs to decide it. What is wrong with that, and what could they do?
+7. Research question, without a solution. On the pole, keep the mean of the weights of DQN over the last quarter of the run and compare it with the last network and with a learning rate that goes to 0. Write the plan first. What would you do if the mean of the weights turned out to be a useless network?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The smallest effect is $2.8 \times 40 \times \sqrt{2/60} = 20$ points, more than the 12 that are possible at best. It is not worth doing like this. For 12 points you need $15.7 \times (40/12)^2$, about 174 runs of each method, and more if you expect less than the best case
+2. The functions are in `solutions.py`
+
+```{.python filename="chapters/61-project/solutions.py"}
+def bad_later(bad, moment):
+    then = [run[-1] for run in bad if run[moment]]
+    otherwise = [run[-1] for run in bad if not run[moment]]
+    return sum(then) / len(then), sum(otherwise) / len(otherwise)
+
+
+def hand_over(tables, share):
+    tail = tables[len(tables) - int(share * len(tables)):]
+    return {pair: sum(table[pair] for table in tail) / len(tail) for pair in tail[0]}
+```
+
+3. The spread is $0.5 \sqrt{0.1 / 1.9} = 0.115$. By @eq-project-mean the mean of $K$ values has a spread of about $0.5 / \sqrt{K}$, so $K = 100$
+4. It is the mean table. Two places above its best setting it loses 0.008, the cooled step 0.018, the falling step 0.061 and the last table 0.105. The learner that loses least forgives a wrong setting. When two learners are equally good after tuning, this is a reason to prefer one of them, because on a new task you will not know the best setting
+5. The comparison with a rival that uses the same knowledge, for example a step size that goes to 0 at the end. A reader would conclude that averaging is needed, although any method that removes the noise of the last moves may do
+6. The plan said that no runs are added. If runs are added only when the result is unclear, the promised 97.5 % no longer hold, as the film in [chapter 56](../56-design/index.qmd#sec-design-pilot) shows. The honest report is "undecided". Then they can plan a second study with more runs and new seeds, and report both
+7. There is no solution here. If the mean of the weights is useless, ask first whether the program is right. Then you could average what the networks say instead of their weights, which costs more memory and needs a plan of its own
+:::
+
+## References {.unnumbered}

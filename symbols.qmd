@@ -113,6 +113,9 @@ A2C
 A3C
 :   the same without waiting. Each worker changes the shared networks when it is ready. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-a3c)
 
+ablation
+:   removing one part of a method to see what is lost. Chapter [58](chapters/58-ablations/index.qmd#sec-ablations-ways)
+
 absorbing state
 :   a state that is never left. The ends of a run are treated this way. Chapter [04](chapters/04-markov/index.qmd#sec-matrix)
 
@@ -176,6 +179,9 @@ bias
 bias of a unit
 :   the number a unit adds to its weighted sum. It has nothing to do with the bias of an estimate. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
 
+bootstrap
+:   drawing from the runs one has, with replacement, to see how much an average scatters. Chapter [57](chapters/57-statistics/index.qmd#sec-statistics-bootstrap)
+
 bootstrapped DQN
 :   several Q-functions, of which one is followed for a whole run. Chapter [17](chapters/17-replay/index.qmd#sec-replay-deep)
 
@@ -229,6 +235,9 @@ contraction
 
 covariance
 :   a measure of whether two random variables tend to be large together. Chapter [01](chapters/01-probability/index.qmd#sec-luck)
+
+coverage
+:   how often an interval really holds the true value. Chapter [57](chapters/57-statistics/index.qmd#sec-statistics-coverage)
 
 credit
 :   what a move is praised or blamed with, the estimate of its advantage. Chapter [24](chapters/24-gae/index.qmd#sec-gae-sum)
@@ -395,6 +404,9 @@ GRPO
 GSPO
 :   GRPO with one ratio for the whole answer. Chapter [52](chapters/52-variants/index.qmd#sec-variants-ratio)
 
+headroom
+:   what an idea would bring if everything in it worked perfectly. Chapter [61](chapters/61-project/index.qmd#sec-project-first)
+
 imagination
 :   practice of a policy in a learned model. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-practice)
 
@@ -407,6 +419,12 @@ implicit quantile network
 importance sampling
 :   reweighting data from one policy so that it speaks about another. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
 
+interaction
+:   the effect of one part depends on whether another part is there. Chapter [58](chapters/58-ablations/index.qmd#sec-ablations-interaction)
+
+interquartile mean
+:   the mean of the middle half of all results. Short IQM. Chapter [57](chapters/57-statistics/index.qmd#sec-statistics-average)
+
 inverse reinforcement learning
 :   the search for rewards that explain a behaviour. Chapter [40](chapters/40-motives/index.qmd#sec-motives)
 
@@ -418,6 +436,9 @@ layer
 
 layer normalisation
 :   bringing the numbers of one layer to mean 0 and spread 1 for each input. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-remedies)
+
+ledger of failures
+:   a list with symptom, cause, proof of the cause and the first moment at which the error could have been seen. Chapter [59](chapters/59-debugging/index.qmd#sec-debugging-ledger)
 
 line search
 :   trying a step and cutting it in half until it keeps what was asked of it. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
@@ -449,6 +470,9 @@ minibatch
 minimax
 :   the value of a position if both sides play as well as possible. Chapter [33](chapters/33-search/index.qmd#sec-search-exact)
 
+minimum detectable effect
+:   the smallest true difference that an experiment of a given size finds often enough. Chapter [56](chapters/56-design/index.qmd#sec-design-runs)
+
 model
 :   anything that answers what a move leads to, a table of counts or a network. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-model)
 
@@ -466,6 +490,12 @@ Monte Carlo tree search
 
 MPPI
 :   model predictive path integral control, planning with an average of plans weighed by their promise. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-weigh)
+
+mutant
+:   a program with one small change made by another program, used to test the tests. Chapter [59](chapters/59-debugging/index.qmd#sec-debugging-mutants)
+
+mutation score
+:   the share of the mutants that a set of tests finds. Chapter [59](chapters/59-debugging/index.qmd#sec-debugging-mutants)
 
 n-step method
 :   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
@@ -488,6 +518,9 @@ normal distribution
 normalised advantages
 :   the advantages of a minibatch, shifted to the average 0 and scaled to the standard deviation 1. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-loss)
 
+normalised score
+:   the score of a learner in percent, where 0 is a random player and 100 a human tester. Chapter [55](chapters/55-reading/index.qmd#sec-reading-table)
+
 odds
 :   the probability of an event divided by the probability of its opposite. Chapter [47](chapters/47-preferences/index.qmd#sec-preferences-scores)
 
@@ -509,6 +542,9 @@ performance difference lemma
 pessimism
 :   a lower value for pairs with few records. Chapter [41](chapters/41-offline/index.qmd#sec-offline-cover)
 
+pilot
+:   a few runs before the plan is fixed. They tell the spread and are not counted afterwards. Chapter [56](chapters/56-design/index.qmd#sec-design-pilot)
+
 planning
 :   learning from moves that a model answers and not the world. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-q)
 
@@ -529,6 +565,9 @@ policy iteration
 
 potential-based shaping
 :   an extra reward from the difference of two potentials, which leaves the best policy as it was. Chapter [05](chapters/05-decisions/index.qmd#sec-shaping)
+
+power
+:   the chance that an experiment finds a difference that is there. Chapter [56](chapters/56-design/index.qmd#sec-design-runs)
 
 PPO
 :   proximal policy optimisation. Several passes over the same rollout with a forecast that stops paying when a probability has moved too far. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-cases)
@@ -601,6 +640,9 @@ Sarsa
 
 score of a log
 :   0 for the average return of a random driver and 100 for that of the expert. Chapter [41](chapters/41-offline/index.qmd#sec-offline-logs)
+
+seed
+:   the number that starts the random numbers of a run. Another seed gives another run. Chapter [57](chapters/57-statistics/index.qmd#sec-statistics-seeds)
 
 self-play
 :   learning from games of a program against itself. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-loop)
@@ -688,6 +730,9 @@ TRPO
 
 trust region
 :   the set of policies near the present one for which a forecast is believed. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
+
+tuning budget
+:   how many settings are tried before a method is judged. Chapter [58](chapters/58-ablations/index.qmd#sec-ablations-budget)
 
 turn
 :   one piece of a run of a language model between two replies of the world. Chapter [53](chapters/53-agents/index.qmd#sec-agents-play)
