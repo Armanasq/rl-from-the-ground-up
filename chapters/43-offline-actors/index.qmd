@@ -1,0 +1,361 @@
+---
+description: "Offline learning with a number as the action: tie the actor to the log, or learn values without ever asking about an action that is not in it"
+---
+
+# Offline actors {#sec-offline-actors .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say why an actor finds the errors of its critic, and how TD3+BC holds it back
+- compute an expectile by hand and explain how it replaces the maximum in implicit Q-learning
+- show with one example why the expectile must not be taken over the luck of the world
+- derive the weights with which a copy prefers the good actions of a log
+- read a table of offline results, and know what choosing settings and choosing the moment to stop do to it
+:::
+
+You need [chapter 41](../41-offline/index.qmd) and [chapter 42](../42-caution/index.qmd). Actors and critics for continuous actions are the subject of chapters [28](../28-ddpg/index.qmd) and [29](../29-td3/index.qmd). What we need from them is explained here in short.
+
+## Follow the critic or the log? {#sec-offline-actors-game}
+
+A real motor takes any torque between −2 and 2. There is no list of actions any more, so nobody can go through it to find the largest value. The usual answer has two networks. The **critic** takes a state and a torque and gives a value, $q(s,a)$. The **actor** takes a state and gives one torque, $\mu(s)$. The critic learns from the rewards. The actor learns to give the torque that the critic likes best.
+
+In a fixed log this is dangerous. An expert pushes with nearly the same torque each time it is in a similar state. The critic has seen what this torque leads to, and for all others it makes something up. An actor that climbs to the highest point of the critic goes to where the critic has made up the most.
+
+In the game you decide how far to trust. The robot takes the torque that is best for "trust times the critic, minus the squared distance to the driver's torque". At 0 it repeats the driver. The critic comes from 20,000 steps of an expert.
+
+```{ojs}
+//| echo: false
+import {follow, balance} from "./actors.js"
+page = FileAttachment("data/actors.json").json()
+follow(page)
+```
+
+Play all twelve states, once with a trust of 0, once with 3 and once with 20. We picked states of the log in which the torque makes a difference. Always repeating the driver loses 0.19 points per push, because the driver is a little noisy. With any trust between 0.5 and 10 the push is as good as the best one, to two decimals. At 20 it is 1.40 points worse, and the critic's favourite 2.51.
+
+So this critic is not useless. Near the logged torques it tells better from worse, and far away it is wrong. The loss of one push looks small, but the robot pushes 200 times per run, and after a bad push it comes to states that the expert never saw.
+
+## What we borrow from two later chapters {#sec-offline-actors-borrow}
+
+An actor of this kind learns by the chain rule. The critic is a network, so we know how its output changes when the torque changes a little. The actor is a network as well, and its weights are moved so that its torque goes in the direction in which the critic rises. [Chapter 28](../28-ddpg/index.qmd) derives this and shows how it breaks.
+
+[Chapter 29](../29-td3/index.qmd) repairs a part of it. The learner is called TD3 [@fujimoto2018addressing], and we take over three of its habits.
+
+- There are two critics with different first weights, and the target uses the lower of their two values
+- The next action in the target gets a little noise, so that a narrow false peak of the critic counts less [@fujimoto2018addressing, p. 6]
+- The target uses old copies of the actor and the critics, which follow the new ones slowly, by 0.5 % per step
+
+TD3 also trains the actor only at every second step. We leave this out to keep the code short.
+
+## Tie the actor to the log {#sec-offline-actors-tie}
+
+The simplest repair adds the loss of a copy to the loss of the actor. For a batch from the log the actor minimises the average of
+
+$$
+\big( \mu(s) - a \big)^2 - \lambda\, q(s, \mu(s)), \qquad \lambda = \frac{\alpha}{\text{average of } |q(s, \mu(s))|} .
+$$ {#eq-offline-actors-tie}
+
+The first part pulls to the action of the log, the second one follows the critic. Dividing by the size of the values makes the two comparable, so that one $\alpha$ may do for tasks with small and with large rewards. This learner is **TD3+BC**, where BC stands for behavioural cloning [@fujimoto2021minimalist, pp. 2, 6]. Its authors changed only a few lines of TD3 and used $\alpha = 2.5$ in all tasks [@fujimoto2021minimalist, p. 7]. They also scale the inputs of the networks [@fujimoto2021minimalist, p. 6], which we leave out because our three inputs are small already.
+
+Do one state by hand. The critic is $q(a) = -(a-2)^2$, the logged action is 0 and $\lambda$ is given. The slope of the loss, $2a + 2\lambda(a - 2)$, is zero at $a = 2\lambda / (1 + \lambda)$. With $\lambda = 1$ the actor stops half-way at 1, with $\lambda = 4$ at 1.6. For small $\lambda$ it stays near the log whatever the critic says, and for a large one it goes where the critic points.
+
+Unlike the rules of chapter 42 this one does not know how sure the driver was. The squared distance is the same in a state in which the driver always did the same and in one in which it tried everything.
+
+## Values without asking {#sec-offline-actors-implicit}
+
+All methods so far let the target ask the critic about an action that may not be in the log, and then limit the damage. Can one do without this question?
+
+The learner `next` of [chapter 41](../41-offline/index.qmd#sec-offline-network) did. Its target used the action that the driver took next, as Sarsa does. The values were right, but they were the values of the driver and not of anything better. We want something between the average over the driver's actions, which is safe, and their maximum, which is what we need for the best policy.
+
+### Where the pulls balance {#sec-offline-actors-expectile}
+
+The average of some numbers is the point $m$ at which the pulls balance, if each number pulls with a force equal to its distance. Now let the numbers above $m$ pull harder than those below, with weights $\tau$ and $1 - \tau$,
+
+$$
+\tau \sum_{x_i > m} (x_i - m) = (1 - \tau) \sum_{x_i < m} (m - x_i) .
+$$ {#eq-offline-actors-balance}
+
+The solution is called the **expectile** for $\tau$ [@kostrikov2022offline, p. 4]. For $\tau = 0.5$ it is the average.
+
+```{ojs}
+//| echo: false
+balance()
+```
+
+Take the two numbers 0 and 1. The balance is $\tau(1 - m) = (1-\tau)m$, so $m = \tau$. As $\tau$ goes to 1, the point goes to the largest number, and it never goes beyond it. That is the use of it. A maximum over the log's actions comes from a kind of average, and nobody had to list the actions or ask about others.
+
+```{.python filename="chapters/43-offline-actors/scratch.py"}
+def expectile(x, share, tau):
+    """The point at which the pulls balance. A value above pulls with
+    weight tau, one below with 1 - tau. One result for every row."""
+    m = (share * x).sum(axis=-1, keepdims=True)
+    for _ in range(20):              # 4 are enough for four actions
+        pull = share * np.where(x > m, tau, 1 - tau)
+        m = (pull * x).sum(-1, keepdims=True) / pull.sum(-1, keepdims=True)
+    return m[..., 0]
+```
+
+For a network we need a loss. @eq-offline-actors-balance says that the slope of $\sum_i w_i (x_i - m)^2$ is zero, where $w_i$ is $\tau$ for the numbers above $m$ and $1 - \tau$ for those below. So one trains a second network $v(s)$ with this lopsided squared error, on the values $q(s,a)$ of the logged actions.
+
+### Luck must not count {#sec-offline-actors-luck}
+
+It would be shorter to train one network with the lopsided error directly on the targets $r + \gamma v(s')$. This is wrong. An action in the log leads to −1 in nine of ten cases and to 10 in one. It is worth 0.1. The expectile of its targets for $\tau = 0.9$ is
+
+$$
+\frac{0.9 \times 0.1 \times 10 - 0.1 \times 0.9 \times 1}{0.9 \times 0.1 + 0.1 \times 0.9} = 4.5 .
+$$ {#eq-offline-actors-luck}
+
+The learner would take the luck of the world for the skill of an action. **Implicit Q-learning**, IQL, separates the two [@kostrikov2022offline, p. 5]. The critic $q(s,a)$ learns the plain average of $r + \gamma v(s')$, so luck is averaged out. Only $v(s)$ uses the lopsided error, and it sees nothing but the differences between actions.
+
+```{.python filename="chapters/43-offline-actors/scratch.py"}
+def implicit(log, tau, rounds=150):
+    """Q-learning on a log with an expectile in place of the maximum."""
+    count, pay, lead = describe(log)
+    total = count.sum(axis=1)
+    share = count / np.maximum(total, 1)[:, None]
+    share[total == 0] = 1 / share.shape[1]
+    value = np.zeros(len(count))
+    for _ in range(rounds):
+        q = pay + GAMMA * lead @ value
+        value = np.where(total > 0, expectile(q, share, tau), -20)
+    return q, value, share
+```
+
+In the table of the flat we can check what this learns. With $\tau = 0.5$ the values are those of the driver, and with $\tau$ close to 1 they are those of batch-constrained Q-learning from [chapter 42](../42-caution/index.qmd#sec-caution-share). In between they rise with $\tau$ in every room. We tested this on 60 random logs, and the paper proves it [@kostrikov2022offline, p. 6]. So $\tau$ is a dial between Sarsa and Q-learning on the log [@kostrikov2022offline, p. 7].
+
+What this dial is good for in the flat follows in @sec-offline-actors-flat, once we also have a policy.
+
+## Copy the good part {#sec-offline-actors-weights}
+
+The values say how good the logged actions are, and we still need a policy. With numbers as actions we cannot take the best one from a list. We could follow the critic, but then the actor asks about actions outside the log again.
+
+Here is another way. Copy the driver, but let good actions count more. How much more? Look for the policy $\pi$ with a high value that is not far from the driver $\beta$ in a state,
+
+$$
+\max_\pi \; \sum_a \pi(a)\, q(a) - \frac{1}{b} \sum_a \pi(a) \ln \frac{\pi(a)}{\beta(a)} .
+$$ {#eq-offline-actors-aim}
+
+The last sum is the KL divergence of [chapter 25](../25-trust/index.qmd). It is zero if both policies are the same, and $b$ says how little we care about it. Call $\pi^*(a) = \beta(a) e^{b\,q(a)} / Z$, where $Z$ is the sum that makes it a policy. Taking the logarithm gives $q(a) = \frac1b \ln \frac{\pi^*(a)}{\beta(a)} + \frac1b \ln Z$. Put this into the aim,
+
+$$
+\sum_a \pi(a)\, q(a) - \frac1b \sum_a \pi(a) \ln \frac{\pi(a)}{\beta(a)} = \frac1b \ln Z - \frac1b \sum_a \pi(a) \ln \frac{\pi(a)}{\pi^*(a)} .
+$$ {#eq-offline-actors-best}
+
+The last sum is again a KL divergence. It is never negative, and zero only for $\pi = \pi^*$. So $\pi^*$ is the best policy. It is the driver, with each action multiplied by $e^{b\,q(a)}$. One may subtract the same number from all $q(a)$ of a state without changing it, and so the weight is usually written with the advantage, $e^{b\,(q(s,a) - v(s))}$ [@nair2020awac, p. 4].
+
+To get such an actor from a log, one does not have to know $\beta$. The log already contains the actions as often as the driver took them. So we train a copy and multiply the loss of each step by its weight [@nair2020awac, p. 5]. With a squared error the result in a state is the weighted average of the logged torques, which is close to the good ones if $b$ is large.
+
+Two learners use these weights, and they differ in the values. **AWAC** takes the critic of an actor-critic learner, whose target asks for the value of the actor's next action [@nair2020awac, p. 5]. IQL takes the values of the last section [@kostrikov2022offline, p. 5]. In neither of them does the actor climb the critic. AWAC still asks the critic about the actor's own action, in the target and for the $v(s)$ of the weight. IQL never asks such a question.
+
+### Both dials in the flat {#sec-offline-actors-flat}
+
+In a table the weighted copy can be written down directly. We take the logs of chapter 42 and count the points that a policy loses against the best one.
+
+![Points lost per run, for the values of implicit Q-learning and three ways to choose from them. Mean over 100 logs, the areas show the standard error.](figures/flat.svg){#fig-offline-actors-flat}
+
+The right half shows what $\tau$ does. The driver chooses at random, and its own way loses 8.83 points. With $\tau = 0.5$ the best logged action loses 1.01. The values are those of the random driver, and choosing the best action improves this driver once, which is one round of policy iteration from [chapter 07](../07-solving/index.qmd). With $\tau = 0.99$ the values themselves become those of a good policy, and the loss is 0.05.
+
+In the left half $\tau$ changes nothing, and here $b$ matters. The log has 30 runs of the careless expert. The best logged action loses 2.33 points for $\tau = 0.99$, because of the lucky records that we know from chapter 42. The expectile is no help against them. The average in $q$ removes the luck, but only if a pair has many records. A copy with $b = 1$ loses 0.20. The lucky action has a small share, and $e^{b\,(q - v)}$ is not large enough to make up for it.
+
+But $b = 1$ is a bad choice in the right half, where it loses 2.85, and $b = 10$ is a bad one in the left half with 1.39. For the driver with habits, all combinations that we tried lose at least 0.66 points. We are back at the dials of the last chapter.
+
+## The five learners in one function {#sec-offline-actors-code}
+
+```{.python filename="chapters/43-offline-actors/scratch.py"}
+def act(actor, x):
+    """An action between -1 and 1. The torque is twice as large."""
+    return torch.tanh(actor(x))
+
+
+def judge(critic, x, action):
+    return critic(torch.cat([x, action], dim=-1))
+
+
+def expectile_loss(gap, tau):
+    return torch.where(gap > 0, tau, 1 - tau) * gap ** 2
+
+
+def learn(data, way, strength=1.0, tau=0.7, seed=0, steps=6000,
+          rate=0.001):
+    """way is "copy", "td3", "td3+bc", "awac" or "iql". Returns the
+    actor, two critics and the values of states (only for iql)."""
+    torch.manual_seed(seed)
+    nets = actor, one, two, value = [network(n) for n in (3, 4, 4, 3)]
+    old_actor, old_one, old_two, _ = copy.deepcopy(nets)
+    slow = torch.optim.Adam(actor.parameters(), lr=rate)
+    judges = [*one.parameters(), *two.parameters(), *value.parameters()]
+    fast = torch.optim.Adam(judges, lr=rate)
+    x = torch.tensor(see(data["angle"], data["speed"]))
+    new = torch.tensor(see(data["new_angle"], data["new_speed"]))
+    action = torch.tensor(data["torque"]).float()[:, None] / 2
+    reward = torch.tensor(data["reward"]).float()[:, None] / 10
+    lower = lambda x, a: torch.minimum(judge(old_one, x, a),
+                                       judge(old_two, x, a))
+    for step in range(steps):
+        rows = torch.randint(len(x), (256,))
+        noise = (0.2 * torch.randn(256, 1)).clamp(-0.5, 0.5)
+        s, a, after = x[rows], action[rows], new[rows]
+        # the critics
+        with torch.no_grad():
+            if way == "iql":
+                worth_after = value(after)
+            else:
+                b = (act(old_actor, after) + noise).clamp(-1, 1)
+                worth_after = lower(after, b)
+            target = reward[rows] + FAR * worth_after
+            logged = lower(s, a)
+        loss = ((judge(one, s, a) - target) ** 2).mean()
+        loss = loss + ((judge(two, s, a) - target) ** 2).mean()
+        if way == "iql":
+            loss = loss + expectile_loss(logged - value(s), tau).mean()
+        fast.zero_grad()
+        loss.backward()
+        fast.step()
+        # the actor
+        own = act(actor, s)
+        if way in ("awac", "iql"):
+            with torch.no_grad():
+                usual = value(s) if way == "iql" else lower(s, own)
+                better = logged - usual
+                weight = (strength * better).exp().clamp(max=100)
+            loss = (weight * (own - a) ** 2).mean()
+        else:
+            q = judge(one, s, own)
+            trust = strength / q.abs().mean().detach()
+            loss = 0 if way == "copy" else -(trust * q).mean()
+            if way != "td3":
+                loss = loss + ((own - a) ** 2).mean()
+        slow.zero_grad()
+        loss.backward()
+        slow.step()
+        with torch.no_grad():
+            for old, net in zip((old_actor, old_one, old_two), nets):
+                for p, new_p in zip(old.parameters(), net.parameters()):
+                    p.lerp_(new_p, 0.005)
+    return actor, one, two, value
+```
+
+`act` squeezes the output of a network between −1 and 1, half the torque. `judge` puts a state and an action together and asks a critic. A weight is never more than 100, as in the experiments with IQL [@kostrikov2022offline, p. 12]. Without a limit the exponential would let a few steps decide everything.
+
+```{mermaid}
+flowchart TB
+  L["log"] --> V["v(s): expectile<br/>over logged actions"]
+  L --> Q["critics q(s,a)"]
+  V -->|"only IQL"| Q
+  Q --> V
+  L -->|copy| A["actor"]
+  Q -->|"weights<br/>or slope"| A
+  A -.->|"not in IQL"| Q
+```
+
+The dotted arrow is the question about the actor's own action. IQL does without it, and uses $v(s')$ in the target.
+
+## Five logs again {#sec-offline-actors-logs}
+
+The logs are made as in chapter 42, with two changes. The torque is any number between −2 and 2, and the careful pushes get noise with a standard deviation of 0.2, since otherwise the log of the expert would show one torque in each state and hardly any other. The scores have the same scale, 0 for the random driver and 100 for the expert of chapter 41, as in D4RL, a well-known collection of logs for offline learning [@fu2020d4rl, p. 7]. The logs differ from those of the last chapter, so compare the numbers of this table with each other and not with that one.
+
+Each learner has again one number to set and five values to try. TD3 and the copy have the step size, TD3+BC its $\alpha$, AWAC its $b$, and IQL five pairs of $\tau$ and $b$. The choice was made on three extra logs of each kind with the true score, so we peeked again, and there is one setting for all five kinds.
+
+::: {.cb-rows}
+| log | driver | TD3 | copy | TD3+BC | AWAC | IQL |
+|:---|---:|---:|---:|---:|---:|---:|
+| random | −1 | 90 ± 10 | 0 ± 1 | 8 ± 1 | 85 ± 1 | 93 ± 1 |
+| medium | 43 | 0 ± 8 | 44 ± 1 | 86 ± 0 | 84 ± 2 | 91 ± 4 |
+| expert | 99 | 7 ± 6 | 99 ± 0 | 98 ± 2 | 100 ± 0 | 100 ± 0 |
+| mixed | 70 | 46 ± 10 | 70 ± 4 | 93 ± 0 | 95 ± 0 | 99 ± 0 |
+| expert + random | 89 | 85 ± 6 | 88 ± 1 | 98 ± 0 | 98 ± 0 | 97 ± 2 |
+
+: Scores on 200 new runs after 6000 updates, mean and standard error over 10 trainings with 10 logs. The settings are a step size of 0.01 for TD3 and 0.0003 for the copy, $\alpha = 2.5$ for TD3+BC, $b = 3$ for AWAC, and $\tau = 0.5$ with $b = 10$ for IQL {#tbl-offline-actors-scores}
+:::
+
+![Every training of the table. The dotted lines are the drivers of the logs.](figures/scores.svg){#fig-offline-actors-scores}
+
+TD3 needs a log that covers everything, as Q-learning did. In the random log nine of its ten trainings reach 100, and one stays at −1. The copy scores what its driver scores.
+
+TD3+BC is good where the driver is worth staying near. In the random log it gets only 8 points. The pull to the log is as strong there as anywhere else, although the log's torques mean nothing. With $\alpha = 25$ it scores 94 on this log and −32 on the expert's. No single $\alpha$ serves both.
+
+The two weighted copies are good everywhere. A bad torque in the log has a small weight and does not pull. IQL has the highest average over the five logs, 96.0 against 92.4 for AWAC and 76.6 for TD3+BC. On the medium log IQL is 7 points ahead of AWAC, which is not safe with standard errors of 4 and 2.
+
+Look at the setting of IQL, though. The best pair had $\tau = 0.5$, the end of the dial at which the expectile is the plain average. With $\tau = 0.9$ the average is 95.1, which we cannot tell from 96.0. The idea that gives the method its name is not needed for this pendulum. It is enough to know how well the driver does after each torque, and to improve on this once. In the flat with the random driver this was not enough. So what we see here is the advantage of the weighted copy and of a target that asks for nothing unknown. The expectile had no part in it.
+
+The critics are also different. On the expert's log TD3 promises 89 points more than its actor gets. For IQL the promise is off by at most 7 points on all five logs.
+
+{{< video media/actors.mp4 title="The torque that three actors choose in each state, while they learn from the expert's log. The black dots are states of the log" >}}
+
+### How much hangs on the setting {#sec-offline-actors-settings}
+
+Choose the setting again, for each kind of log without looking at this kind. TD3+BC then gets $\alpha = 10$ for the expert's log, and scores −11 in place of 98. AWAC gets $b = 10$ for the medium log and falls from 84 to 54. IQL loses at most 3 points. For somebody with one log and no world to try things in, this matters more than the order in @tbl-offline-actors-scores.
+
+For TD3 the best step size was the largest one in the list. A later trial with a step three times as large, 0.03, was worse.
+
+With logs of only ten runs, IQL scores 42, 76, 98, 96 and 98 in the order of the table. On the mixed one the copy gets 76, so the weights help with little data too.
+
+## When you stop decides {#sec-offline-actors-stopping}
+
+All numbers of the last section are scores after 6000 updates. That number was fixed before. We also looked at each training four times before the end.
+
+![The scores of ten trainings on the medium log near the end of the training.](figures/stopping.svg){#fig-offline-actors-stopping}
+
+With $b = 10$ AWAC is better than with $b = 3$ until update 5000. At update 4500 the averages are 93 and 70, and at 5000 they are 89 and 81. Then one training after the other falls, and at the end the averages are 54 and 84. We do not know the reason, and we do not know which of the other learners would fall after update 6000.
+
+A log gives no warning of this. Somebody who can run the policy sees it, and may report the best of the five looks. Over the five logs, AWAC with $b = 10$ has an average of 89.6 at the last look and 98.1 at the best one. For IQL the numbers are 96.0 and 97.7. So the best look turns the order around. It also hides that one of the two is much less reliable. The authors of TD3+BC saw such swings in the learners they compared, and warn that a score may depend on the point at which one stops [@fujimoto2021minimalist, p. 6].
+
+We had predicted that the best look would add at least 2 points to the average of IQL. It added 1.8, so this prediction failed. For TD3 it added 10.0.
+
+## What larger experiments say {#sec-offline-actors-papers}
+
+On nine logs of walking robots, the sums of the scores in the IQL paper are 466.7 for a copy, 677.4 for TD3+BC, 698.5 for CQL and 692.4 for IQL. The three careful ones are close together. On six logs of a robot in a maze the sums are 100.2, 163.8, 303.6 and 378.0 [@kostrikov2022offline, p. 8]. The logs of the larger mazes contain very few good runs, or none. A learner has to join pieces of different runs, and for this the values have to travel back over many steps [@kostrikov2022offline, p. 8]. It is the difference between $\tau = 0.5$ and $\tau = 0.99$ in our flat, and the authors of IQL also used a larger $\tau$ for the mazes, 0.9 in place of 0.7 [@kostrikov2022offline, p. 12].
+
+The same table shows how much a number depends on who produced it. AWAC has a sum of 450.7 there. A later project wrote all the methods again. In the tables that it publishes with its programs, AWAC reaches 79.4 per log on the same nine logs, which is a sum of 715 [@tarasov2023corl]. This project also reports the best score of each run next to the last one. By the last score IQL is ahead of AWAC, 81.6 to 79.4 per log. By the best score AWAC is ahead, 87.8 to 86.3.
+
+Two methods came after these and go in opposite directions. **ReBRAC** keeps TD3+BC and adds what others had found useful in the meantime. The networks are deeper, the critics are normalised, the batches are larger in some tasks, and the squared distance to the log is also subtracted in the target of the critic, with a strength of its own [@tarasov2023revisiting, pp. 3--4]. It was the best method without a large number of critics in its comparison [@tarasov2023revisiting, p. 1]. **EDAC** has no term that pulls to the log. It takes the lowest of many critics in place of two. Critics that never saw an action disagree about it, so the lowest one is low, and the penalty is large where data are missing [@an2021uncertainty, pp. 3--4]. This is the counting of [chapter 42](../42-caution/index.qmd#sec-caution-habit) in another form. Without further measures up to 500 critics are needed in one task [@an2021uncertainty, p. 4]. EDAC trains them to differ from each other and needs about a tenth of that [@an2021uncertainty, p. 1]. In the later project the two have the highest last scores, 89.7 and 92.9 per log [@tarasov2023corl]. We did not implement either of them.
+
+## Where this leads {#sec-offline-actors-next}
+
+The two chapters on careful learners have five ways to stay near a log. One can forbid rare actions, lower their values, pull the actor to the log, never ask about actions outside it, or trust several critics only as far as they agree. All of them still learn values and pass them back from step to step. [Chapter 44](../44-sequences/index.qmd) asks whether this is needed at all, and learns from a log as a language model learns from a text.
+
+In both chapters we let policies run to choose the settings, and we saw how much the moment to stop can matter. [Chapter 45](../45-judging/index.qmd) looks for ways to judge a policy from the log alone. It also treats what happens when a policy that learned from a log goes on to learn in the world. AWAC was made for this step [@nair2020awac, p. 1].
+
+## Exercises
+
+1. The critic in a state is $q(a) = -(a - 1)^2$, the logged torque is −1. Where does the actor of TD3+BC stop for $\lambda = 1$ and for $\lambda = 3$? Is there a $\lambda$ with which it reaches the peak of the critic?
+2. Fill in the three functions in `exercise.py` and run it
+3. Compute the expectile of 1, 2 and 6 for $\tau = 0.8$ by hand. First guess which of the numbers lie above it
+4. Two actions have the same average target, but one of them is a gamble. Which one pulls $v$ up more if it is trained on $q(s,a)$, and which one if it is trained on $r + \gamma v(s')$? What would happen for $\tau$ below 0.5?
+5. A driver takes two actions equally often. Their values are 0 and 2. With which probability does the best policy of @eq-offline-actors-aim take the better one for $b = 0.5$? How large must $b$ be for 99 %?
+6. A driver swings either left or right around a post, both equally often and equally well. What does the copy with a squared error do? Does a weight $e^{b(q - v)}$ help? What does the critic of TD3+BC do in this case?
+7. In a paper every method is shown with the best score of its training. Which kind of method gains from this? What would you ask the authors for?
+8. Research question. Is there a sign in the log, or in the values during training, that tells when a learner of this chapter should stop? Write down one candidate, what it should do before the score falls, and how you would find out that it does not work
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The slope is $2(a + 1) + 2\lambda(a - 1)$, so $a = (\lambda - 1)/(\lambda + 1)$. For $\lambda = 1$ it is 0 and for 3 it is 0.5. No $\lambda$ is large enough to reach 1. At the peak the critic is flat and does not pull, but the log still does. Only a critic with a sharp corner at its peak could hold the actor there
+2. One way to write them is
+
+```{.python filename="chapters/43-offline-actors/solutions.py"}
+def best_mixture(peak, logged, trust):
+    return (trust * peak + logged) / (trust + 1)
+
+
+def expectile(values, tau):
+    low, high = min(values), max(values)
+    for _ in range(100):
+        m = (low + high) / 2
+        up = tau * sum(v - m for v in values if v > m)
+        down = (1 - tau) * sum(m - v for v in values if v < m)
+        low, high = (m, high) if up > down else (low, m)
+    return m
+
+
+def weights(advantages, beta, largest=100.0):
+    return [min(math.exp(beta * a), largest) for a in advantages]
+```
+
+3. If only 6 lies above, then $0.8\,(6 - m) = 0.2\,(2m - 3)$ and $m = 5.4/1.2 = 4.5$. This is above 1 and 2 and below 6, so the guess was right
+4. Trained on $q(s,a)$ it prefers neither, since the averages are equal. Trained on the targets it prefers the gamble, because its good results pull harder. With $\tau$ below 0.5 it would avoid the gamble. This is one way to make a careful learner, but it is a different aim from the highest average
+5. The odds are $e^{0.5 \times 2} = e$, so the probability is $e/(1+e) = 0.73$. For 99 % the odds are 99, so $b = \ln(99)/2 = 2.3$
+6. The squared error gives the average of both and drives into the post. The weights are equal, so they do not help. The critic knows, if it has learned that the middle is bad. But nobody in the log has driven there, so it can only guess. A policy that can represent two peaks is the way out, for example a network that gives a distribution
+7. Methods whose score goes up and down gain the most, because the best of many looks picks a lucky moment. Ask for the score at a step that was fixed in advance, for every training
+8. There is no solution here. A candidate has to be computed without running the policy. Test it on logs that were not used to find it, and compare it with always stopping at the same step
+:::

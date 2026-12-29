@@ -1,0 +1,26 @@
+fujimoto2021minimalist	td3-bc-2021	2	is to simply add a behavior cloning term to regularize the policy	the actor loss of TD3+BC
+fujimoto2021minimalist	td3-bc-2021	6	simply a normalization term based on the average absolute value	the size of the values in lambda
+fujimoto2021minimalist	td3-bc-2021	6	the performance of the agent may be dependent on the specific stopping point chosen for evaluation	the score goes up and down near the end of the training
+fujimoto2021minimalist	td3-bc-2021	6	we normalize the features of every state in the provided dataset	state normalisation, which we leave out
+fujimoto2021minimalist	td3-bc-2021	7	We use α = 2.5 in our experiments	one alpha for all tasks
+kostrikov2022offline	iql-2022	4	is defined as a solution to the asymmetric least squares problem	definition of the expectile
+kostrikov2022offline	iql-2022	5	sample that happened to have transitioned into a good state	luck of the world in the targets
+kostrikov2022offline	iql-2022	5	approximates an expectile only with respect to the action distribution	a separate network for the values of states
+kostrikov2022offline	iql-2022	7	the entire spectrum of methods between SARSA	tau between Sarsa and Q-learning
+kostrikov2022offline	iql-2022	8	contain very few or no near-optimal trajectories	large mazes
+kostrikov2022offline	iql-2022	12	we clip exponentiated advantages to	weights are capped at 100
+nair2020awac	awac-2020	5	actor update amounts to weighted maximum likelihood	the actor is a weighted copy
+nair2020awac	awac-2020	4	can be obtained by enforcing the KKT	closed form of the best policy
+fujimoto2018addressing	td3-2018	6	to narrow peaks in the value estimate	noise on the next action against narrow false peaks
+kostrikov2022offline	iql-2022	12	for Ant Maze tasks and	tau 0.9 for the mazes and 0.7 for the robots
+kostrikov2022offline	iql-2022	6	IQL can recover the optimal value function under the dataset support constraints.	tau close to 1 gives batch-constrained Q-learning
+kostrikov2022offline	iql-2022	6	Lemma 2. For all s, τ1 and τ2 such that τ1 < τ2 we get	The values rise with tau
+fu2020d4rl	d4rl-2020	7	A score of 100 corresponds to the average returns of a domain-specific expert.	0 for the random driver and 100 for the expert
+tarasov2023revisiting	rebrac-2023	3	we follow this trend and use three hidden layers for the actor and critic networks.	Deeper networks
+tarasov2023revisiting	rebrac-2023	4	Our method allows simultaneous penalization of actor and critic with decoupled parameters.	Distance to the log also in the critic target, own strength
+tarasov2023revisiting	rebrac-2023	1	demonstrating its state-of-the-art performance among ensemble-free methods in both offline and offline-to-online settings.	Best method without many critics
+an2021uncertainty	edac-2021	3	we modify SAC [12] by increasing the number of Q-ensembles from 2 to N	The lowest of many critics in place of two
+an2021uncertainty	edac-2021	3	penalizing state-action pairs with high-variance Q-value estimates, which encourages the policy to favor actions that appeared	The penalty is large where data are missing
+an2021uncertainty	edac-2021	4	an excessively large number of ensembles to learn stably (e.g., N = 500 for hopper-medium).	Up to 500 critics in one task
+an2021uncertainty	edac-2021	1	reduces the number of required ensemble networks down to a tenth compared to	EDAC needs about a tenth
+nair2020awac	awac-2020	1	leverage large amounts of offline data and then quickly perform online fine-tuning	AWAC was made for this step

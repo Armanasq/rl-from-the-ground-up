@@ -85,6 +85,13 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [36](chapters/36-muzero/index.qmd) | After 3000 games against itself a program with the rules is wrong in 2.3 % of 895 positions of tic-tac-toe with 100 simulations, one that has to imagine the rules in 25.5 %, and the second one in 4.0 % if it gets the rules back | 13&nbsp;of&nbsp;13 | 7&nbsp;of&nbsp;8 | 40 min |
 | [37](chapters/37-dreams/index.qmd) | A robot learns a model of pictures in which balls disappear behind a board, and its actor practises in that model. After 650 runs it catches 2.40 ± 0.21 of 3 balls, the same actor and critic on new runs only 0.84 ± 0.08. With the same number of updates on remembered runs it is 2.23 ± 0.27 | 9&nbsp;of&nbsp;9 | 5&nbsp;of&nbsp;7 | 25 min |
 | [38](chapters/38-latent-planning/index.qmd) | Plans of 5 moves swing the pendulum up if the right value is added at their end, and never without it. With a learned state and value a planner passes −500 after 1600 real moves, SAC after 4800 and a planner with learned physics after 400. At the end SAC is at −370 ± 1 and the latent planner at −511 ± 116, because one of its ten robots fails | 10&nbsp;of&nbsp;10 | 6&nbsp;of&nbsp;9 | 24 min |
+| [39](chapters/39-imitation/index.qmd) | A plain copy falls 2.6 times per 1000 steps with 300 and with 3000 demonstrations, a copy that asks about its own steps 0.2 times | 11&nbsp;of&nbsp;11 | 3&nbsp;of&nbsp;4 | 8 min |
+| [40](chapters/40-motives/index.qmd) | Rewards found from the runs of an expert carry over to a changed flat (loss 0.2 points from 30 runs, copied moves 7.9), and lose to copied moves in the old one | 12&nbsp;of&nbsp;12 | 2&nbsp;of&nbsp;4 | 6 min |
+| [41](chapters/41-offline/index.qmd) | Q-learning from 20 000 steps of a random driver scores 100, from as many steps of an expert −31, below blind pushing. A copy is the other way round, −20 and 100 | 11&nbsp;of&nbsp;11 | 3&nbsp;of&nbsp;6 | 38 min on a busy machine |
+| [42](chapters/42-caution/index.qmd) | On medium and mixed logs, Q-learning that stays near the log scores 80 to 94, a copy 64 and 74, plain Q-learning −12 and 52. In all 25 settings of CQL its promise is above what its policy gets | 9&nbsp;of&nbsp;9 | 3&nbsp;of&nbsp;4 | 31 min on a busy machine with a graphics card |
+| [43](chapters/43-offline-actors/index.qmd) | Implicit Q-learning averages 96 over five logs, AWAC 92, TD3+BC 77, a copy 60 and TD3 45. Its best setting is the one in which the expectile is a plain average | 9&nbsp;of&nbsp;9 | 4&nbsp;of&nbsp;5 | 37 min on a busy machine with a graphics card |
+| [44](chapters/44-sequences/index.qmd) | Asked for the best run of its log, a small transformer gets 16.9 of 17 points when good drivers made the log, 14.2 from random drivers and 9.2 when luck decides. Planning on the same logs gets 17 each time | 12&nbsp;of&nbsp;12 | 5&nbsp;of&nbsp;7 | 23 min on a busy machine with a graphics card |
+| [45](chapters/45-judging/index.qmd) | From 100 runs of another driver, fitted values miss the true value by 0.2 points, weights by 1.8 and 3.4, both together by 1.1. For the pendulum, the method with the highest fitted value is 87 points below the best of four, and 5.5 below the best of five careful methods | 11&nbsp;of&nbsp;11 | 4&nbsp;of&nbsp;5 | 18 min with a graphics card |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -92,7 +99,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Of 177 predictions 44 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 212 predictions 55 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -141,6 +148,17 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [38](chapters/38-latent-planning/index.qmd#sec-latent-swing) | With a value that is wrong by up to 30, plans of every length stay within 20 of the best value | plans of 3 moves lose 28 and plans of 5 moves 21 |
 | [38](chapters/38-latent-planning/index.qmd#sec-latent-result) | With the learned networks plans of 5 moves are better than plans of 1 by more than two standard errors | 73 ± 55 |
 | [38](chapters/38-latent-planning/index.qmd#sec-latent-result) | Plans of 20 moves are worse than plans of 5 by more than two standard errors | 198 ± 235 worse |
+| [39](chapters/39-imitation/index.qmd#sec-imitation-dagger) | 12 answers on the bridge give a chance of 60 to 80 % to stay dry | 47 %, because most questions are asked where the answer is known |
+| [40](chapters/40-motives/index.qmd#sec-motives-data) | From ten runs, rewards found lose less than half as many points as copied moves in the unchanged flat | they lose four times as many, 0.41 against 0.11 |
+| [40](chapters/40-motives/index.qmd#sec-motives-data) | With stairs and socket exchanged, rewards found lose less than 1 point and copied moves more than 5 | 1.46 and 0.50, because the usual way passes neither |
+| [41](chapters/41-offline/index.qmd#sec-offline-why) | With a tenth of random runs in the log of the expert, Q-learning scores above 80 | 17 on average, single results between −36 and 99 |
+| [41](chapters/41-offline/index.qmd#sec-offline-network) | A copy of the mixed log scores above 80 and Q-learning below 50 | 73 and −36, so the first half was wrong |
+| [41](chapters/41-offline/index.qmd#sec-offline-why) | A policy that may only choose torques with 5 % of the records nearby scores above 90 | 55, against 44 without the rule |
+| [42](chapters/42-caution/index.qmd#sec-caution-much) | With logs of ten runs, BCQ scores at least 10 points more than the copy on the mixed log | 93 and 83, a difference of 9.7 |
+| [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-stopping) | The best of five looks raises the average score of IQL by at least 2 points | 1.8 |
+| [44](chapters/44-sequences/index.qmd#sec-sequences-back) | When nobody is good all the way, a network that sees the whole run gets at least 0.5 points less than one that sees the present step | it gets 0.7 ± 0.3 points more |
+| [44](chapters/44-sequences/index.qmd#sec-sequences-beyond) | Asked for 17 after 4000 random runs, the network gets more than 16 points | 14.3, and 15.1 ± 0.5 after four times as many training steps |
+| [45](chapters/45-judging/index.qmd#sec-judging-steps) | With 100 runs and one weight per run, the interval of two standard errors holds the truth in less than 90 % of the logs | 93 %. With 30 runs it is 61 % |
 
 : The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

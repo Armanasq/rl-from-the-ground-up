@@ -1,0 +1,295 @@
+---
+description: "Four ways to value a policy from somebody else's log, a proof that two of them can cover for each other, and a comparison of the methods of this part"
+---
+
+# Judging a policy without running it {#sec-judging .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- estimate the value of a policy from the log of another driver, with weights and with fitted values
+- say how many runs of a log speak about a new policy, and why a small scatter can be a bad sign
+- combine both estimates and prove that one correct part is enough
+- compute what happens when both parts are wrong
+- recognise an estimate that cannot be true, and choose between methods that never drove
+:::
+
+You need importance sampling from [chapter 08](../08-runs/index.qmd#sec-off-policy), the flat and the logs of [chapter 41](../41-offline/index.qmd) and the learner with a wish from [chapter 44](../44-sequences/index.qmd).
+
+## The new driver has not driven yet {#sec-judging-new}
+
+[Chapter 41](../41-offline/index.qmd) made policies from a log and then let them drive to see how good they are. We could do this because our flat and our pendulum are programs. For a robot in a hospital the test drive is the dangerous part. Before it, we want a number.
+
+Here is the flat again. The robot starts in room A, every move costs 1 point, the charger brings 10, the socket 3 and the stairs −10, and the discount is 0.9. The log comes from a careless driver, who makes 60 % of the moves at random and the rest like the expert. We want to know the value of the expert policy, which never moves at random. In this small world the tables are known, so the true value can be computed as in [chapter 07](../07-solving/index.qmd). It is 1.23. The driver of the log has −4.23.
+
+The average of the log is no answer, because it belongs to the careless driver. Add runs to the log and watch four other estimates.
+
+```{ojs}
+//| echo: false
+import {weigh, twoErrors} from "./judging.js"
+page = FileAttachment("data/judging.json").json()
+weigh(page)
+```
+
+Some of the numbers jump and some stand still. One of them stands still at a wrong place for a while. The next sections explain each of them. The field has two names, off-policy evaluation and offline policy evaluation.
+
+## Weights {#sec-judging-weights}
+
+[Chapter 08](../08-runs/index.qmd#sec-off-policy) has the first tool. Let $b$ be the driver of the log and $\pi$ the policy to be judged. For each step we divide the two probabilities of the action,
+
+$$
+\rho_t = \frac{\pi(a_t \mid s_t)}{b(a_t \mid s_t)} ,
+$$ {#eq-judging-ratio}
+
+and the weight of a run is the product of its ratios. The average of weight times return is right on average.
+
+Our driver takes the move of the expert with probability $0.4 + 0.6/4 = 0.55$. The expert takes it always, so each such step multiplies the weight by $1/0.55 = 1.82$. Any other move has the ratio 0, and the run is worth nothing from then on. Of 100 000 runs 3.2 % keep a weight above 0. A run of eight good moves counts $1.82^8 = 119$ times, and the heaviest run counted 2373 times.
+
+### Weights for each step {#sec-judging-steps}
+
+What the robot did in step 7 cannot change the reward of step 2. So the reward of step 2 needs only the ratios up to step 2 [@sutton2018reinforcement, p. 114],
+
+$$
+\hat v_{\text{step}} = \sum_t \gamma^t\, \rho_0 \rho_1 \cdots \rho_t\, r_t .
+$$ {#eq-judging-step}
+
+```{.python filename="chapters/45-judging/scratch.py"}
+def step_weights(reward, ratio):
+    """Every reward gets the product of the ratios up to its own step."""
+    return discounted(ratio.cumprod(axis=1) * reward).sum(axis=1)
+```
+
+The left-out factors have the average 1, so this is right on average too. Fewer factors should mean less scatter. The book says that one might expect this *sometimes* [@sutton2018reinforcement, p. 115], and the word is well chosen. We drew 500 logs of 100 runs. The typical error, the root of the average square, was 1.8 points with one weight per run and 3.4 with weights for each step.
+
+And even this comparison is wrong. In a table world the scatter can be computed without drawing, backwards in time. For a single run it is 44 points with one weight and 38 with weights for each step. So the second method is a little better, and in 100 runs the first should have an error of 4.4. Why did we see so much less? Runs with a weight like 2373 are rare, and most logs have none. The first method looks calm as long as nothing has happened.
+
+A log cannot show what is missing in it, and this also spoils the usual interval of two standard errors. It should hold the truth in 95 % of the logs. For one weight per run it did so in 61 % with 30 runs. With 100 runs it was 93 %, more than we had expected. Our prediction of less than 90 % was wrong.
+
+### Dividing by the sum {#sec-judging-shared}
+
+As in chapter 08 we can divide the weights by their average, here separately for every step. The estimate then stays near rewards that have occurred. After 100 runs it is 0.7 points too low on average, and this error goes away slowly, with 0.1 points left after 1000 runs. It has a typical error of 2.2 against 1.8 with one weight for the whole run.
+
+### How long can a run be {#sec-judging-long}
+
+The number that decides is the average of $\rho^2$ in one step. For our driver it is 1.82, and it is multiplied in every step. The effective number of runs, $(\sum w)^2 / \sum w^2$ for the weights $w$, shrinks in the same way. Chapter 08 used it for hands. For the whole flat 1000 runs are worth 9 runs of the expert. A random driver of the pendulum chooses among five torques, and a run has 200 steps. Out of 100 runs, about $100/5^3 = 0.8$ agree with a given policy for three steps. Weights are of no use there, whatever we do with them.
+
+## Fitted values {#sec-judging-fitted}
+
+The second tool learns $q_\pi$ from the log, as Q-learning learned $q_*$ in chapter 41. There is one difference. The target takes the action that $\pi$ would choose in the next state, instead of the best one,
+
+$$
+\hat q(s, a) \leftarrow \text{average of } \; r + \gamma \sum_{a'} \pi(a' \mid s')\, \hat q(s', a') ,
+$$ {#eq-judging-fqe}
+
+over all steps of the log with this $s$ and $a$. After many rounds the value of the start is $\sum_a \pi(a \mid s_0)\, \hat q(s_0, a)$. The method is called fitted Q evaluation [@le2019batch, p. 4]. It never asks who the driver was.
+
+```{.python filename="chapters/45-judging/scratch.py"}
+def fitted_values(log, policy, sees=np.arange(ROOMS), rounds=200):
+    """q of the policy from the log. Rooms with the same number in sees look the same."""
+    q, kinds = np.zeros((ROOMS, 4)), sees.max() + 1
+    cell = (sees[log["room"]] * 4 + log["action"]).ravel()
+    count = np.bincount(cell, minlength=4 * kinds)
+    for _ in range(rounds):
+        v = (policy * q).sum(axis=1)
+        target = log["reward"] + GAMMA * v[log["to"]]
+        total = np.bincount(cell, target.ravel(), minlength=4 * kinds)
+        q = (total / np.maximum(count, 1)).reshape(kinds, 4)[sees]
+    return q
+```
+
+With 100 runs its typical error is 0.2 points, about a tenth of the others. A run that leaves the way of the expert still teaches what each room is like, and it joins pieces of different runs, as in [chapter 44](../44-sequences/index.qmd#sec-sequences-stitching).
+
+This works because the table can tell all rooms apart. Now suppose that the learner sees only the column of a room on the map, so A, D and F look the same. This is `sees`. A network that is too small or has the wrong inputs makes the same kind of mistake. The estimate settles, its scatter is small, and it stays 1.9 points too low, with 100 runs and with 1000. No amount of data will show it.
+
+![Typical error of the estimates for logs of different sizes, from 500 logs. The thin dashed line is the exact error of one weight per run, which the samples do not show.](figures/errors.svg){#fig-judging-errors}
+
+## Two chances {#sec-judging-robust}
+
+Weights need the driver and are right on average, with a huge scatter. Fitted values scatter little and can be wrong for ever. Can one repair the other?
+
+Take one step. Our guess for the state is 4 points, and for the action that was taken it is 6. The log shows that the action brought 10 points. The policy takes this action twice as often as the driver, $\rho = 2$. The action was 4 points better than we thought. We add this surprise to the guess, with its weight, and get $4 + 2 \times (10 - 6) = 12$. If the policy never takes the action, $\rho$ is 0 and the guess stays 4.
+
+For a whole run we go backwards. The rest of the run already has an estimate $D_{t+1}$, and
+
+$$
+D_t = \hat v(s_t) + \hat\rho_t \left( r_t + \gamma D_{t+1} - \hat q(s_t, a_t) \right), \qquad \hat v(s) = \sum_a \pi(a \mid s)\, \hat q(s, a)
+$$ {#eq-judging-dr}
+
+[@jiang2016doubly, p. 4]. After the last step $D$ is 0. With $\hat q = 0$ this is exactly the estimate with weights for each step.
+
+```{.python filename="chapters/45-judging/scratch.py"}
+def doubly_robust(log, ratio, q, policy):
+    """Start with the values and correct them by the weighted surprises, from the last step backwards."""
+    v, estimate = (policy * q).sum(axis=1), 0
+    for t in reversed(range(ratio.shape[1])):
+        room, action, reward = (log[k][:, t] for k in ("room", "action", "reward"))
+        estimate = v[room] + ratio[:, t] * (reward + GAMMA * estimate - q[room, action])
+    return estimate
+```
+
+### The proof {#sec-judging-proof}
+
+We write hats on $\hat q$ and $\hat\rho$ because both may be wrong. They must not depend on the run that we are weighing. As before, the driver must have a chance to take every action that the policy takes, or $\rho$ does not exist. Let $e(s)$ be the average error of $D$ for a run that is in state $s$. We compute it one step before the end, then two steps, and so on.
+
+In state $s$ the driver chooses $a$ with probability $b(a \mid s)$. The average of $r + \gamma D'$ after this action is $q(s, a)$ plus the average error of the rest, $\gamma\, \mathbb E[e(s')]$. So the average of $D$ is
+
+$$
+\sum_a \pi(a \mid s)\, \hat q(s, a) + \sum_a b(a \mid s)\, \hat\rho(s, a) \left( q(s, a) - \hat q(s, a) + \gamma\, \mathbb E[e(s')] \right) .
+$$
+
+Now replace $\pi$ in the first sum by $b \rho$ and subtract the true value $\sum_a b\, \rho\, q$. What is left, without writing $(s, a)$ everywhere, is
+
+$$
+e(s) = \sum_a b \, \underbrace{( \hat\rho - \rho )}_{\text{weights}} \, \underbrace{( q - \hat q )}_{\text{values}} + \gamma \sum_a b\, \hat\rho\; \mathbb E[e(s')] .
+$$ {#eq-judging-bias}
+
+The first bracket is the error of the weights and the second the error of the values. After the end of the run $e$ is 0. If the weights are right, the first sum is 0 in every state, and going backwards the error stays 0. If the values are right, the same happens. It is enough that one of the two is right, and nobody has to know which. The estimate is therefore called **doubly robust**. The name is older than its use for whole runs [@jiang2016doubly, p. 3].
+
+The formula says more than the usual theorem. When both are wrong, the two errors are *multiplied*. Ten percent of one times ten percent of the other is one percent. That is good news for small errors. The second sum is the bad news. Wrong weights carry the error from step to step, and they may grow on the way.
+
+### Both wrong {#sec-judging-wrong}
+
+To see both cases we make both parts wrong in the same way. The values come from the learner that sees only columns. The driver is guessed from the log by one who sees only columns. No runs are drawn here. @eq-judging-bias and the tables give the exact averages.
+
+| | values alone | weights for each step | doubly robust |
+|---|---:|---:|---:|
+| both right | 1.23 | 1.23 | 1.23 |
+| values wrong | −0.68 | 1.23 | 1.23 |
+| weights wrong | 1.23 | 35.50 | 1.23 |
+| both wrong | −0.68 | 35.50 | 17.68 |
+
+: Average estimates of the expert's value, which is 1.23. Computed exactly {#tbl-judging-corners}
+
+One wrong part does no harm to the last column. With two wrong parts its estimate is 17.7, and the truth is 1.23. The wrong values alone would have been far closer. With one part right the estimate cannot miss on average. With both wrong there is no such protection, and here the weights made the error of the values larger.
+
+```{ojs}
+//| echo: false
+twoErrors(page)
+```
+
+![Exact error of the average estimate when a part of the full mistake is mixed in. Both axes are logarithmic. The error of the doubly robust estimate falls twice as fast.](figures/product.svg){#fig-judging-product}
+
+In @fig-judging-product we shrink the mistakes. With 2 % of both mistakes, the values alone are wrong by 0.038 points, the weights alone by 0.110 and the doubly robust estimate by 0.0014.
+
+Is there a warning when the weights are wrong? There is a simple one. Correct weights have the average 1. The wrong driver gives weights with an average of 11. So look at the average weight before you look at the estimate. But remember that rare runs hide here too, and that a log can have an average well below 1 by chance.
+
+### What it costs {#sec-judging-costs}
+
+With perfect values, one run still scatters by 16 points, because each true surprise is multiplied by a large weight. With 100 runs the doubly robust estimate has a typical error of 1.1, far better than weights for each step (3.4) and far worse than the good table alone (0.2). With the poor table it is 1.7, where the table alone has 2.0 and will not improve. So the correction is worth its price when you doubt your values, know the driver and have many runs that are not too long.
+
+The proof asked for values that do not depend on the run. We used the same log for both parts, which breaks this rule. A second log of the same size for the values changed the average estimate by 0.01 ± 0.01 points, so here we saw no harm. With a network, split the log and let each half correct the values from the other.
+
+{{< video media/estimates.mp4 title="One log grows from 1 to 1000 runs, and five estimates of the same policy change with it. The grey line is the true value. The weights jump when a rare run arrives, the coarse values settle at a wrong place" >}}
+
+## Choosing the winner {#sec-judging-winner}
+
+Often there are many candidates and one log. Say we have twenty policies, each made from the expert by changing the move in some rooms, and 100 runs. We take the one with the highest estimate.
+
+With weights, the winner was promised 3.7 points more than it is worth, on average over 100 logs. This is the notebook of cafés from [chapter 41](../41-offline/index.qmd#sec-offline-notebook). The highest of twenty noisy numbers is high because of its noise. The policy that was chosen in this way was 2.2 points worse than the best of the twenty. Fitted values were wrong by less than 0.01 points for their winner and lost 0.010. The doubly robust estimate did not help here. It promised 10.2 ± 5.2 points too much and lost 1.6, because its corrections carry the same heavy weights.
+
+Keep a part of the log that no choice has seen, and give the winner its final number there.
+
+## The methods of this part, side by side {#sec-judging-milestone}
+
+Now the pendulum and the four logs of chapter 41, each with 100 runs. We trained every method of this part that makes a policy from a fixed log, on five logs of each kind. The scale is 0 for random torques and 100 for the expert.
+
+::: {.cb-rows}
+| | random | medium | expert | mixed |
+|---|---:|---:|---:|---:|
+| copying, chapter 39 | −14 | 62 | 100 | 71 |
+| copying with a wish, chapter 44 | 4 | 68 | 98 | 97 |
+| values of the driver, chapter 41 | 94 | −33 | 4 | 37 |
+| Q-learning, chapter 41 | 100 | −35 | −35 | −36 |
+| BCQ, chapter 42 | 100 | 78 | 92 | 89 |
+| CQL, chapter 42 | 99 | 77 | 99 | 85 |
+| TD3+BC, chapter 43 | −1 | 80 | 99 | 88 |
+| AWAC, chapter 43 | 88 | 84 | 100 | 93 |
+| IQL, chapter 43 | 97 | 91 | 99 | 99 |
+
+: Average score of five logs of each kind. Every policy drove 100 runs {#tbl-judging-milestone}
+:::
+
+Look at the first four rows. No method wins on every kind of log. On the random log Q-learning drives like the expert, because every torque was tried everywhere, and copying is useless. On the log of the expert it is the other way round. Copying with a wish is the best or close to it on three of the four logs and fails on the random one, where no run is worth copying. The method that learns the values of the driver and then takes the best action is good on the random log only.
+
+So none of these four can be trusted with an unknown log. This is the gap that chapters 42 and 43 try to close, and the last five rows show how far they get. With one exception none of them is below 76 on any kind of log. The exception is TD3+BC on the random log, where the pull towards the torques of the log is a pull towards chance.
+
+Two things have to be known about these rows. Their settings were chosen in chapters 42 and 43 with the true scores of other logs of the same kinds, so they had help that the first four rows did not have. And the methods of chapter 43 name any torque between −2 and 2, while these logs contain five torques only. We took the nearest of the five and did not tune anything again. With five logs of each kind, differences of less than about 20 points between two methods should not be read as an order.
+
+The methods of [chapter 40](../40-motives/index.qmd) are missing because they answer another question. They look for the rewards behind a log, and here the rewards are written in it. DAgger from [chapter 39](../39-imitation/index.qmd) asks an expert while it drives, which is not allowed here. In `milestone.py` every method is one line of `ROWS`, so you can add your own. `python milestone.py iql` trains one of them on a log of each kind and prints its scores.
+
+### Would the log have told us {#sec-judging-would}
+
+We judged all these policies with fitted values, by a network that saw only the log.
+
+```{.python filename="chapters/45-judging/milestone.py"}
+    asked = []
+    for log, policy in zip(logs, policies):
+        reward = log["reward"].reshape(-1, LENGTH)
+        after = np.tile(np.arange(1, LENGTH + 1), len(reward)).clip(max=LENGTH - 1)
+        asked.append({**log, "next_action": policy(log["new_angle"], log["new_speed"], reward.cumsum(axis=1).ravel(), after)})
+```
+
+The policy names its action for every next state of the log, and the learner of chapter 41 does the rest. It already had a target that uses the next action. We only replace the action of the driver by the one of the policy.
+
+![Fitted values against the true values of 180 policies for the pendulum. On the dashed line the estimate is right. No reward is above 0, so nothing above the grey line can be true. The scale is compressed beyond 300, and the lowest estimate, at the lower edge, is −6925.](figures/judged.svg){#fig-judging-judged}
+
+On the random log the estimates are close to the truth. On the others it depends on the method. The policies that copy are judged well. For plain copying the average estimates are −140, −98 and −140 on the medium, expert and mixed logs, and the true values −141, −97 and −134. Both are discounted with 0.97 per step. Q-learning and the values of the driver are judged badly, and often too well. The highest estimate is 753. All rewards are 0 or below, so a value above 0 cannot be.
+
+The reason is the one from [chapter 41](../41-offline/index.qmd#sec-offline-table). These policies choose torques that the log has never tried in that place. For them the network makes up a value, and the target uses it in every round. The judge has the same blind spot as the learner.
+
+We let the judge choose. For every log we took the method with the highest fitted value. Its score was 87 ± 13 points below the best of the four. A blind choice would have lost 55 points and copying with a wish, every time, 24 ± 9. The judge was worse than no judge. We had expected a loss of at least 10 after a small pilot, and this is far more.
+
+If we first throw out all estimates above 0, the loss falls to 31 ± 10 points. We had this idea after seeing the pilot, and it needs a limit that one knows. It repairs the worst mistakes and is still no better than always copying with a wish.
+
+The five careful methods stay near the log, so the judge should know their torques. Before we added them we predicted that a choice among these five alone loses at most 10 points against the best of the five. It loses 5.5 ± 1.5, and a blind choice loses 10.6 ± 1.9. Here the judge is of some use. Its numbers are not good for all that. For BCQ on the mixed logs it says −53 on average, where −107 is true. Always taking IQL would have lost 0.9 ± 0.3, but to know this one needs the true scores. And if all nine methods may compete, the judge falls for the first four again and loses 91 ± 14.
+
+### A number that was not ready {#sec-judging-early}
+
+Our first judge looked calmer. It renewed its target network every 200 steps, as the learner of chapter 41 does. In 6000 steps this makes 30 rounds of @eq-judging-fqe. A value starts near 0, and with a discount of 0.97 it has reached only $1 - 0.97^{30} = 60$ % of its size after 30 rounds. The copies from the random log are worth −213. This judge said −124, which looks like a decent policy. With a renewal every 50 steps there are 120 rounds, or 97 %, and the judge says −209.
+
+Nothing in the first number warns you. Let the training of a judge go on, and watch the estimate. If it still moves, it is not an estimate yet.
+
+## From the log into the world {#sec-judging-online}
+
+At some point the robot may drive, and what it sees goes on improving it. One would think that a good start from a log can only help. Often the policy first gets *worse* and has to learn again what it knew [@nakamoto2023calql, p. 2].
+
+The reason is a scale that is wrong. A careful method, such as those of [chapter 42](../42-caution/index.qmd), gives low values to everything that the log does not support, and often to all actions. Say that in some state the good move is worth 6 and another one 1. The careful values are −2 and −7. The order is right and the policy is good. Now the robot tries the other move, gets 1 point, and moves its value half of the way, from −7 to −3. After a second try it is −1. This is more than −2, and the robot changes to the bad move. It is not a bad move that became better. It is the only one with an honest value.
+
+Calibrated Q-learning, Cal-QL, changes one line. The values are pushed down as before, but never below the value of the driver of the log, which can be estimated without any maximum [@nakamoto2023calql, p. 5]. If the driver gets 3 points here, the good move stays at 3 or above. The other one goes to its true value 1 and stays behind.
+
+We looked for this relapse in the flat. We took the true values of the best policy, lowered all of them by 10 and let Q-learning drive for 60 runs, with one move in ten at random. The true value of its best moves was 1.21 on average during these runs. Without the lowering it was 1.11. There was no relapse. The arithmetic says why. When all values are lowered by 10, the target of a wrong move is lowered by $0.9 \times 10 = 9$, because it contains the next value. The wrong move gains 1 point on the others and not 10. In the example above the run ended after the move, and the target was the plain truth. How strong the relapse is thus depends on how soon the robot meets something that its values did not make up. This test says nothing about Cal-QL itself, which we did not run.
+
+Another way does not need values on the right scale. Advantage-weighted actor-critic, AWAC, copies the actions in its memory and gives more weight to those that were better than the average of their state [@nair2020awac, p. 5]. The new runs simply join the memory.
+
+## What to do with a log {#sec-judging-advice}
+
+- know the driver, or write its probabilities into the log while it is made. Afterwards they have to be guessed
+- compute the average weight and the effective number of runs first. If only a handful is left, the weights have nothing to say
+- check fitted values against what is possible, against the average of the log for its own driver, and with more rounds of training
+- if both kinds of estimate disagree, believe neither
+- keep copying as the rival. It is what a new policy has to beat
+
+The larger comparisons in the literature end in the same way. One with eight worlds, most of them small, finds no method that wins everywhere [@voloshin2021empirical, p. 6]. One with deep networks finds that none comes close to a perfect choice, and that fitted values can overrate poor policies severely [@fu2021benchmarks, pp. 7-8]. Our results come from one flat and one pendulum. They show what can go wrong and do not say how often it does.
+
+## Exercises
+
+1. A log has three runs. Their ratios in two steps are (2, 2), (2, 0) and (0, 1), and their rewards (−1, 10), (−1, −10) and (−1, 3). The discount is 0.9. Compute the average with one weight per run and with weights for each step
+2. Fill in the three functions in `exercise.py` and run it
+3. Set $\hat q = 0$ in @eq-judging-dr and show for a run of two steps that it gives @eq-judging-step
+4. The log was made by a policy without any random moves. Which of the four estimates still work, and what do they need?
+5. In @eq-judging-bias both parts are wrong, but in no state for the same action. What is the error?
+6. Somebody reports 95 % intervals from weights with 50 long runs, and all of them are narrow. What do you ask?
+7. Run `python milestone.py reader`. Then set `asked=0` in `read` and run it again. Do you expect the fitted values to notice?
+8. Research question. When two policies are compared on the same log, their errors are related. How much of the error of each cancels in the difference? Find out for which pairs of policies in the flat one can tell the better one with 100 runs, and compute the answer before you simulate it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. One weight: the returns are $-1 + 9 = 8$, $-1 - 9 = -10$ and $-1 + 2.7 = 1.7$, the weights 4, 0 and 0. The average is $32/3 = 10.7$. For each step: $2 \times (-1) + 4 \times 9 = 34$, then $-2 + 0$ and 0, together $32/3$ again. That the two agree here is chance
+2. `solutions.py` has one version
+3. $D_1 = \rho_1 r_1$ and $D_0 = \rho_0 (r_0 + \gamma \rho_1 r_1) = \rho_0 r_0 + \gamma \rho_0 \rho_1 r_1$
+4. Weights need $b > 0$ wherever $\pi > 0$. Without random moves this holds only for a policy that does the same, and the doubly robust estimate has the same need. Fitted values can be computed, but for every action that is not in the log they give what the learner makes up. Nothing in the log can correct that
+5. The first sum is 0 in every state, since one factor is 0 in every term. So the error is 0, although neither part is right as a whole
+6. The average weight, the effective number of runs and the largest weight. If no heavy run is in the log, the intervals are narrow because of what is missing
+7. If the policy still drives in a way that the log contains, its value is fitted well. Where the log has no such actions, the estimate can move in any direction, and you will only find out by driving
+:::

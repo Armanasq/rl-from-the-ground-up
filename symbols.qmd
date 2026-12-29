@@ -43,6 +43,12 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\bar H$ | the goal for the entropy of a policy | [30](chapters/30-sac/index.qmd#sec-sac-temperature) |
 | $\mu(s)$ in chapter 28 | the one action that a policy without noise names | [28](chapters/28-ddpg/index.qmd#sec-ddpg-theorem) |
 | $\varepsilon$, $e$ in chapter 29 | random slope of a critic's error and its spread. Elsewhere $\varepsilon$ is the share of random actions or the range of a clip | [29](chapters/29-td3/index.qmd#sec-td3-one) |
+| $J(\pi)$ in chapter 39 | the expected total cost of a policy, so small is good | [39](chapters/39-imitation/index.qmd#eq-imitation-lost) |
+| $C^*$ | the largest ratio between the share of steps that the best policy spends on a pair and the share in the log | [41](chapters/41-offline/index.qmd#sec-offline-cover) |
+| $\beta(a \mid s)$ | how often the driver of a log takes an action in a state | [42](chapters/42-caution/index.qmd#sec-caution-rest) |
+| $\pi(a \mid s, g)$ | a policy that is asked for a result $g$ | [44](chapters/44-sequences/index.qmd#sec-sequences-wish) |
+| $\rho_t$ | the ratio for a single move. Chapter 08 uses $\rho$ for the product over a run | [45](chapters/45-judging/index.qmd#sec-judging-weights) |
+| $D_t$ | the doubly robust estimate of the rest of a run | [45](chapters/45-judging/index.qmd#sec-judging-robust) |
 
 ## Learning {.unnumbered}
 
@@ -74,6 +80,8 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\hat V$, $\hat Q$ | the value that a planner believes in, and what its plans promise | [38](chapters/38-latent-planning/index.qmd#sec-latent-limit) |
 | $z$ in chapter 38 | the learned state in which the planner imagines | [38](chapters/38-latent-planning/index.qmd#sec-latent-state) |
 | $\tau$ in chapter 38 | how strictly plans are weighed by their promise | [38](chapters/38-latent-planning/index.qmd#sec-latent-weigh) |
+| $\tau$ in chapter 43 | the weight with which values above an expectile pull | [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-expectile) |
+| $b$ in chapter 43 | how strongly a weighted copy prefers good actions | [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-weights) |
 
 ## Mathematics {.unnumbered}
 
@@ -115,6 +123,12 @@ agent
 aleatoric and epistemic uncertainty
 :   luck that stays however much is known, and ignorance that more data remove. Chapter [35](chapters/35-ensembles/index.qmd#sec-ensembles-kinds)
 
+attention
+:   a layer in which every place collects from the others what fits its question. Chapter [44](chapters/44-sequences/index.qmd#sec-sequences-attention)
+
+AWAC
+:   an actor that is a weighted copy, with the critic of an actor-critic learner. Chapter [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-weights)
+
 backpropagation
 :   computing the slope of a loss for all weights in one pass from the loss back to the inputs. Chapter [14](chapters/14-networks/index.qmd#sec-networks-backward)
 
@@ -124,8 +138,14 @@ bandit
 baseline
 :   a number subtracted from the return before a move is praised. It changes the noise of the slope and not its average. Chapter [21](chapters/21-reinforce/index.qmd#sec-sockets)
 
+batch-constrained Q-learning (BCQ)
+:   Q-learning on a log in which only actions count that the driver would have taken. Chapter [42](chapters/42-caution/index.qmd#sec-caution-share)
+
 behaviour policy
 :   the policy that made the data, as opposed to the one to be learned about. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+behavioural cloning
+:   training a classifier on the states and actions of an expert. Chapter [39](chapters/39-imitation/index.qmd#sec-imitation-cloning)
 
 Bellman equation
 :   the value of a state written as the next reward plus the value of the next state, averaged over the policy. Chapter [07](chapters/07-solving/index.qmd#sec-bellman)
@@ -151,6 +171,9 @@ branched rollout
 C51
 :   a DQN that learns probabilities for 51 fixed totals. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-bins)
 
+calibrated values
+:   values that are cautious but not below those of the driver of the log. Chapter [45](chapters/45-judging/index.qmd#sec-judging-online)
+
 certainty-equivalence estimate
 :   the exact values of the table counted from the data. Chapter [09](chapters/09-errors/index.qmd#sec-batch)
 
@@ -171,6 +194,9 @@ condition number
 
 conjugate gradient
 :   a way to solve a system of equations with nothing but products of its matrix with vectors. Chapter [25](chapters/25-trust/index.qmd#sec-trust-conjugate)
+
+conservative Q-learning (CQL)
+:   Q-learning with a loss that pushes all values down and the values of the logged actions up. Chapter [42](chapters/42-caution/index.qmd#sec-caution-push)
 
 consistency
 :   training an imagined state to be the one that looking gives. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
@@ -199,11 +225,17 @@ cross-entropy method
 curse of dimensionality
 :   the number of states grows exponentially with the number of quantities that describe them. Chapter [07](chapters/07-solving/index.qmd#sec-curse)
 
+DAgger
+:   collecting the states of the copy, with the answers of the expert, and training on all data so far. Chapter [39](chapters/39-imitation/index.qmd#sec-imitation-dagger)
+
 dead unit
 :   a unit that is 0 for every example, so that it gets no slope and cannot learn. Chapter [14](chapters/14-networks/index.qmd#sec-networks-dead)
 
 deadly triad
 :   function approximation, bootstrapping and off-policy data together. The weights can then grow without limit. Chapter [13](chapters/13-features/index.qmd#sec-triad)
+
+Decision Transformer
+:   a transformer that is asked for a total and names the next action. Chapter [44](chapters/44-sequences/index.qmd#sec-sequences-network)
 
 density
 :   how thickly the probability lies at a number. It can be larger than 1. Chapter [27](chapters/27-continuous/index.qmd#sec-continuous-density)
@@ -222,6 +254,9 @@ Double DQN
 
 Double Q-learning
 :   Q-learning with two tables, where one picks the action and the other gives its value. Chapter [11](chapters/11-q-learning/index.qmd#sec-double)
+
+doubly robust
+:   right on average if the weights or the values are right. Chapter [45](chapters/45-judging/index.qmd#sec-judging-proof)
 
 DQN
 :   Q-learning with a neural network, a memory and a target network. Short for deep Q-network. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-program)
@@ -271,6 +306,9 @@ expectation
 Expected Sarsa
 :   Sarsa with the average over the policy's next actions in place of the one drawn. Chapter [10](chapters/10-sarsa/index.qmd#sec-expected)
 
+expectile
+:   the point at which the pulls of several numbers balance, if those above it pull with weight $\tau$ and those below with $1 - \tau$. Chapter [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-expectile)
+
 experience replay
 :   learning from steps drawn at random from a memory of past steps. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-memory)
 
@@ -279,6 +317,9 @@ exploitation
 
 exploration
 :   choosing something else to learn about it. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
+
+extrapolation error
+:   the error of values of actions that are not in the data. Chapter [41](chapters/41-offline/index.qmd#sec-offline-table)
 
 features
 :   the numbers that describe a state to a function. Chapter [13](chapters/13-features/index.qmd#sec-shared)
@@ -289,8 +330,14 @@ filter
 Fisher information matrix
 :   the matrix that tells how much each step of the weights changes the behaviour. Chapter [25](chapters/25-trust/index.qmd#sec-trust-natural)
 
+fitted Q evaluation
+:   the values of a given policy, learned from a log. Chapter [45](chapters/45-judging/index.qmd#sec-judging-fitted)
+
 GAE
 :   generalised advantage estimation, the sum of the later TD errors with the weights $(\gamma\lambda)^k$. Chapter [24](chapters/24-gae/index.qmd#sec-gae-sum)
+
+GAIL
+:   imitation with a classifier that tells copy and expert apart, whose answer is used as a reward. Chapter [40](chapters/40-motives/index.qmd#sec-motives-gail)
 
 generalisation
 :   an update in one state changes the values of similar states. Chapter [13](chapters/13-features/index.qmd#sec-shared)
@@ -310,11 +357,17 @@ greedy
 imagination
 :   practice of a policy in a learned model. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-practice)
 
+implicit Q-learning (IQL)
+:   learns the values of states as expectiles over the logged actions, and an actor as a weighted copy. Chapter [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-implicit)
+
 implicit quantile network
 :   a network that gets the level as an input and answers with the total. Short IQN. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-implicit)
 
 importance sampling
 :   reweighting data from one policy so that it speaks about another. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+inverse reinforcement learning
+:   the search for rewards that explain a behaviour. Chapter [40](chapters/40-motives/index.qmd#sec-motives)
 
 KL divergence
 :   a measure of how far one distribution is from another, 0 if they are the same. Exchanging the two gives another number. Chapter [25](chapters/25-trust/index.qmd#sec-trust-behaviour)
@@ -391,11 +444,17 @@ normalised advantages
 off-policy, on-policy
 :   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
 
+offline reinforcement learning
+:   learning from a fixed list of moves without acting. Chapter [41](chapters/41-offline/index.qmd#sec-offline)
+
 overestimation
 :   the promise of a critic minus the true value, at the actions that the policy takes. Chapter [29](chapters/29-td3/index.qmd#sec-td3-measure)
 
 performance difference lemma
 :   the gain of a new policy is the sum of the old advantages along the walks of the new one. Chapter [25](chapters/25-trust/index.qmd#sec-trust-lemma)
+
+pessimism
+:   a lower value for pairs with few records. Chapter [41](chapters/41-offline/index.qmd#sec-offline-cover)
 
 planning
 :   learning from moves that a model answers and not the world. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-q)
@@ -472,6 +531,9 @@ rollout
 Sarsa
 :   a TD method for action values whose target uses the action that is really taken next. Chapter [10](chapters/10-sarsa/index.qmd#sec-sarsa-update)
 
+score of a log
+:   0 for the average return of a random driver and 100 for that of the expert. Chapter [41](chapters/41-offline/index.qmd#sec-offline-logs)
+
 self-play
 :   learning from games of a program against itself. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-loop)
 
@@ -502,6 +564,9 @@ state
 step size
 :   the fraction of an error that is corrected in one update, also called learning rate. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
 
+stitching
+:   joining parts of different runs, by planning on the log. Chapter [44](chapters/44-sequences/index.qmd#sec-sequences-stitching)
+
 straight-through slope
 :   passing the slope through a drawn choice as if nothing had been drawn. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-details)
 
@@ -528,6 +593,9 @@ TD fixed point
 
 TD-MPC
 :   a planner with a learned state, a learned model and a learned value at the end of the plan. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
+
+TD3+BC
+:   TD3 with the loss of a copy added to the loss of the actor. Chapter [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-tie)
 
 temperature
 :   the price of entropy in units of the reward. Chapter [30](chapters/30-sac/index.qmd#sec-sac-play)

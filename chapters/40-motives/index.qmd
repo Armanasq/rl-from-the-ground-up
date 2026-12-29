@@ -1,0 +1,294 @@
+---
+description: "Finding the rewards that explain an expert's behaviour, a proof of what cannot be found, and when it is worth the trouble"
+---
+
+# What did the expert want {#sec-motives .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- name several different rewards that explain the same behaviour, and prove that no amount of watching can tell them apart
+- describe an expert who makes small errors by a soft policy, and compute it
+- derive the gradient of maximum entropy inverse reinforcement learning and find rewards with it
+- say when the rewards found are worth more than copied moves, and when they are worth less
+- explain what the classifier in GAIL learns and why it is no use as a reward later
+:::
+
+You need [chapter 39](../39-imitation/index.qmd), values and discounting from [chapter 06](../06-values/index.qmd), value iteration from [chapter 07](../07-solving/index.qmd), and the softmax from [chapter 20](../20-policies/index.qmd).
+
+## Guess the wish {#sec-motives-guess}
+
+A copy repeats moves. If somebody puts a box into a doorway, it runs against the box, because it does not know where the expert was going. So this time we do not ask what the expert does. We ask what it wants.
+
+Here is the flat again. An expert lives in it, and in each room you see what it does. Its rewards are hidden. Choose rewards with which a robot would have a reason to do the same everywhere. When you have found one answer, look for a second and a third that are as different as possible.
+
+```{ojs}
+//| echo: false
+import {wishGame, fitter} from "./motives.js"
+page = FileAttachment("data/motives.json").json()
+wishGame(page)
+```
+
+The sliders have 1080 settings, and 133 of them explain all eight arrows. One of them is zero everywhere. Among the others there are robots that fear the stairs and robots that do not mind them, and some that dislike the socket.
+
+The search for rewards that explain a behaviour is called **inverse reinforcement learning**. That it has many answers is well known. Rewards that are all zero, for example, make every behaviour optimal [@ziebart2008maximum, p. 1434].
+
+## One behaviour, many wishes {#sec-motives-ambiguity}
+
+Could we not simply watch longer? No, and this can be proved. In [chapter 05](../05-decisions/index.qmd#sec-shaping) we gave hints to a robot by adding differences of a potential to its rewards. With discounting it goes like this. Give each room a number $\Phi$, the ends get 0, and change every reward to
+
+$$
+r' = r + \gamma\, \Phi(s') - \Phi(s) .
+$$ {#eq-motives-shaping}
+
+Along a run the additions are
+
+$$
+\bigl(\gamma \Phi(S_1) - \Phi(S_0)\bigr) + \gamma \bigl(\gamma \Phi(S_2) - \Phi(S_1)\bigr) + \gamma^2 \bigl(\gamma \Phi(S_3) - \Phi(S_2)\bigr) + \dots = -\Phi(S_0) .
+$$
+
+Every number appears twice with opposite signs, except the first. (If a run never ends, the last term is multiplied by $\gamma^t$ and goes to 0.) What remains does not depend on the moves. So in each room all policies lose the same amount $\Phi(s)$. A policy that was best is still best, and this holds for any $\Phi$ [@ng1999policy, p. 281].
+
+Take $\Phi = 5$ in every room. The expert gets −1 for each move, 3 at the socket, −10 on the stairs and 10 at the charger. The new rewards are $-1 + 0.9 \times 5 - 5 = -1.5$ for a move, $3 - 5 = -2$ at the socket, −15 on the stairs and 5 at the charger. The first robot likes the socket. The second one is punished there. They will do the same for ever, in every room, and no record of their moves can tell which is which.
+
+Differences like this matter as soon as somebody reads the numbers. "The expert dislikes the socket" would be a wrong conclusion from a perfect fit.
+
+## An expert who makes small errors {#sec-motives-soft}
+
+The arrows of the game contain only the best action. Real experts are less strict. They choose the clearly better way almost always, and between two ways of nearly the same value they choose now this one and now that one. This is helpful, because it shows how large the differences are.
+
+We assume that the probability of an action grows with the exponential of its value,
+
+$$
+\pi(a \mid s) = \frac{e^{q(s,a)/\tau}}{\sum_b e^{q(s,b)/\tau}} .
+$$ {#eq-motives-soft}
+
+The number $\tau$ says how small a difference still matters to the expert. We take $\tau = 0.3$ and call it its *care*. A small number means a careful expert. For two options of value 1 and 0.7 the exponents are 3.33 and 2.33. The odds are $e$ to 1, so the better option gets 73 %.
+
+Such an expert is the best possible one for a slightly different goal. It gets its rewards and, in each step, $\tau$ times the **entropy** of its choice, which is $-\sum_a \pi(a) \ln \pi(a)$. The entropy is 0 when the choice is certain and largest when all actions are equally likely. The value of a room under this goal is
+
+$$
+v(s) = \tau \ln \sum_a e^{q(s,a)/\tau} , \qquad q(s,a) = r(s,a) + \gamma \sum_{s'} p(s' \mid s, a)\, v(s') .
+$$ {#eq-motives-value}
+
+The logarithm of a sum of exponentials replaces the maximum of [chapter 07](../07-solving/index.qmd) [@agarwal2026reinforcement, pp. 167-168]. For the two options above it is 1.094, a little more than the better one, because having a choice is worth something. To see that @eq-motives-soft is the best choice, write any other policy as $\rho$. Its value with entropy is $v(s)$ minus $\tau \sum_a \rho(a) \ln [\rho(a) / \pi(a)]$, and this sum is the KL divergence between the two, which is never negative.
+
+```{.python filename="chapters/40-motives/scratch.py"}
+def soft_policy(P, R, gamma=GAMMA, tolerance=1e-12):
+    """R[room, action] is the expected reward. Gives policy and values."""
+    V = np.zeros(len(P))
+    while True:
+        Q = R + gamma * P @ V
+        top = Q.max(axis=1, keepdims=True)
+        parts = np.exp((Q - top) / CARE).sum(axis=1)
+        new = top[:, 0] + CARE * np.log(parts)
+        if np.abs(new - V).max() < tolerance:
+            return np.exp((Q - new[:, None]) / CARE), new
+        V = new
+```
+
+In room A this expert goes down with 84.2 % and right with 9.6 %. The rest goes against the walls.
+
+## What can be known at best {#sec-motives-known}
+
+Suppose we know the probabilities of the expert exactly, in all rooms. Which rewards are possible? @eq-motives-soft and @eq-motives-value together say $\tau \ln \pi(a \mid s) = q(s,a) - v(s)$. We solve for the reward,
+
+$$
+r(s,a) = \tau \ln \pi(a \mid s) + v(s) - \gamma \sum_{s'} p(s' \mid s, a)\, v(s') .
+$$ {#eq-motives-all}
+
+This can be read in both directions. Every reward that explains the expert has this form, with its own $v$. And if we put in any numbers for $v$ and compute $r$, the expert's policy is the soft policy of this reward, because then all equations hold. So the policy leaves one free number per room. This has been worked out in general for experts of this kind [@cao2021identifiability, p. 2].
+
+A table for our flat has 8 rooms and 4 actions, so 32 rewards. The behaviour fixes 24 numbers and says nothing about 8. We counted these directions also from numerical derivatives, with the same result.
+
+Knowing something in advance reduces the freedom. We now assume that the reward depends only on what happens, and that only four things happen. The robot reaches a room, the socket, the stairs or the charger. This leaves four numbers. Of the eight free directions one is still possible, a potential that is equal in all rooms, as in our example with 5. The table of four rewards is known up to this one direction.
+
+## From counts back to rewards {#sec-motives-fit}
+
+Now we look for the four rewards. Call them $\theta$. For a policy $\pi$ let $n_\pi$ be the list of how often each of the four things happens in a run from A, discounted as usual. Then the discounted return of $\pi$ is the sum of the products, $\theta^\top n_\pi$. For our expert the counts are 4.187 moves, 0.049 times the socket, 0.016 times the stairs and 0.517 times the charger.
+
+Here is the idea. For rewards $\theta$, let the learner find its best soft policy. Its value from A, with the entropy, is $v_\theta(\text{A})$. If the learner gets much more out of these rewards than the expert does, then they are not what the expert is after. So we make this lead small,
+
+$$
+L(\theta) = v_\theta(\text{A}) - \theta^\top n_{\text{expert}} .
+$$ {#eq-motives-loss}
+
+Why does this work? The value $v_\theta(\text{A})$ is the maximum over all policies of return plus $\tau$ times entropy, and the expert is one of these policies. So $L(\theta)$ is at least $\tau$ times the entropy of the expert, which is the discounted sum of the entropies of its choices along a run. It is exactly this number if the expert is the best soft policy for $\theta$. The lowest point of the loss is therefore reached by those rewards that explain the expert, and only by them.
+
+The loss is a maximum of functions that are straight lines in $\theta$. Such a maximum is convex, so there are no wrong valleys. And the slope of a maximum is the slope of the line that is on top. Here this is the learner's own line, with slope $n_\theta$. So
+
+$$
+\nabla L(\theta) = n_\theta - n_{\text{expert}} .
+$$ {#eq-motives-gradient}
+
+A step downhill raises the rewards of everything that the expert has more often than the learner, and lowers the others [@agarwal2026reinforcement, p. 167]. The method is **maximum entropy inverse reinforcement learning** [@ziebart2008maximum, p. 1434]. The name comes from another way to put it. Among all policies with the same counts as the expert, it finds the one with the largest entropy.
+
+```{.python filename="chapters/40-motives/scratch.py"}
+def loss(P, F, theta, wanted, pull=0.0):
+    """The lead of the learner over the expert, and its gradient."""
+    policy, V = soft_policy(P, F @ theta, tolerance=1e-10)
+    value = V[0] - theta @ wanted + pull / 2 * theta @ theta
+    return value, counts(F, visits(P, policy)) - wanted + pull * theta
+```
+
+`P` holds the transition probabilities and `F` the probabilities of the four events. Both are known here. The term with `pull` draws the rewards towards zero, and we need it only later. The counts come from a system of equations as in [chapter 07](../07-solving/index.qmd).
+
+```{.python filename="chapters/40-motives/scratch.py"}
+def visits(P, policy, gamma=GAMMA):
+    """How often a run from A takes each action in each room, discounted."""
+    start = np.eye(len(P))[0]
+    walk = np.einsum("sa,sat->st", policy, P)
+    rooms = np.linalg.solve(np.eye(len(P)) - gamma * walk.T, start)
+    return rooms[:, None] * policy
+```
+
+```{.python filename="chapters/40-motives/scratch.py"}
+def fit(P, F, wanted, steps=3000, size=2.0, pull=0.0):
+    """Raise the reward of events that the expert has more often."""
+    theta = np.zeros(F.shape[2])
+    for _ in range(steps):
+        theta -= size * loss(P, F, theta, wanted, pull)[1]
+    return theta
+```
+
+Press the buttons and watch the counts. When the learner's counts agree with the expert's, move the slider and see what changes and what does not.
+
+```{ojs}
+//| echo: false
+fitter(page)
+```
+
+After 3000 steps the rewards are −1.10 for a move, 2.03 at the socket, −10.96 on the stairs and 9.03 at the charger. No probability of the policy is wrong by more than 0.0002. The true rewards are −1, 3, −10 and 10. The difference is not an error of the method. It is the hidden direction, with a potential of 0.96. Another way to the lowest point ends with another potential and explains the expert equally well. The slider in the demonstration moves the rewards along this direction.
+
+{{< video media/fit.mp4 title="The fit from the first to step 3000. Left, the four rewards on a scale that stretches the first steps. Middle, how often each event happens. Right, the probabilities of the moves, expert in orange and learner in blue. The reward of the stairs takes longest, because the expert is seldom seen there" >}}
+
+## A box in the doorway {#sec-motives-transfer}
+
+Was it worth the trouble? The copied probabilities would do the same job, as long as nothing changes. So we put a box into room G. The way from A down and along the lower row is now closed. Each candidate has to deal with this without seeing the expert again.
+
+| what the robot has | points per run |
+|:---|---:|
+| the expert's true rewards | −0.21 |
+| the rewards found by counts | −0.21 |
+| the true rewards with a potential of 5 in every room | −0.21 |
+| the expert's probabilities, copied | −8.07 |
+| the reward $\tau \ln \pi(a \mid s)$ for each room and action | −8.07 |
+
+: Discounted points per run from A with a box in G, measured with the true rewards. In the old flat the expert gets 0.97 {#tbl-motives-box}
+
+The copy goes down to F and drives against the box. The robot with the rewards finds the other way, round by C and E. A constant potential does no harm, because it remains a potential in the new flat.
+
+The last row is a trap. By @eq-motives-all with $v = 0$, the reward $\tau \ln \pi(a \mid s)$ explains the expert perfectly in the old flat. In the new one it leads to exactly the copied moves. With this reward and values of 0, @eq-motives-value gives $v(s) = \tau \ln \sum_a \pi(a \mid s) = 0$ again, whatever the transitions are. The reward does not contain a wish. It contains the moves in another notation. A general reward with one number per room and action can always end in this form, and so it need not help at all when the world changes [@fu2018learning, p. 4]. Here it was our knowledge about the four events that made the difference.
+
+There is also a question that the potential does change. If the robot may decide to stay at home for 0 points, the true rewards say that a run is worth 1.32 with the entropy, and it goes. With the potential of 5 a run is worth −3.68, and it stays. The behaviour we watched never contained this choice.
+
+## How many runs does it take? {#sec-motives-data}
+
+So far the counts of the expert were exact. Now we only have recorded runs. The copy uses the share of each action per room, and guesses in rooms that were never visited. The other robot fits rewards to the average counts. If the expert never fell down the stairs in the record, the best fit makes the stairs infinitely bad. To avoid this we use the `pull`, here 0.001.
+
+::: {.cb-rows}
+| recorded runs | old flat, rewards found | old flat, copied moves | box in G, rewards found | box in G, copied moves |
+|---:|---:|---:|---:|---:|
+| 1 | 1.21 ± 0.16 | 1.63 ± 0.24 | 1.54 ± 0.27 | 8.49 ± 0.25 |
+| 3 | 0.61 ± 0.11 | 0.38 ± 0.08 | 0.63 ± 0.16 | 8.45 ± 0.14 |
+| 10 | 0.41 ± 0.06 | 0.11 ± 0.03 | 0.49 ± 0.11 | 8.04 ± 0.09 |
+| 30 | 0.24 ± 0.03 | −0.01 ± 0.01 | 0.16 ± 0.04 | 7.93 ± 0.04 |
+| 100 | 0.18 ± 0.02 | 0.00 ± 0.01 | 0.04 ± 0.02 | 7.91 ± 0.02 |
+| 300 | 0.13 ± 0.01 | −0.01 ± 0.00 | −0.01 ± 0.01 | 7.87 ± 0.01 |
+
+: Discounted points per run lost against the expert, mean and standard error over 100 repetitions. A negative loss is possible, because the expert makes small errors that a robot may not repeat {#tbl-motives-runs}
+:::
+
+![Points lost against the expert, from the same recorded runs. The grey area is the standard error over 100 repetitions.](figures/runs.svg){#fig-motives-runs}
+
+In the old flat the copied moves are better from ten runs on. (With three runs the difference is within two standard errors.) We had predicted the opposite, that with ten runs the rewards found would lose less than half as much. They lost four times as much. The copy has the simpler task. It has to know what to do in the rooms on the way, and these it has seen often. The fit has to explain rare events with rare data, and the pull towards zero makes its robot a little careless. With a stronger pull of 0.01 the loss in the old flat grows from 0.24 to 0.56 for 30 runs.
+
+With the box in G the order is reversed. The copy loses about 8 points however long it watched. The rewards found from 30 runs lose 0.16.
+
+But rewards do not make a robot safe in every new flat. In a third test we exchanged the stairs and the socket. We had predicted that the copy would fail there too. It lost only 0.50, because its usual way passes neither of the two. The rewards from 30 runs lost 1.46. The expert goes to the charger and seldom shows what it thinks of stairs and sockets. Over the repetitions the fitted reward of the stairs lay between −18 and 1 (the middle 80 %), where the truth is −10. Nothing in the old flat depended on it. Now it does. Rewards are known only as well as the record shows their consequences.
+
+One more prediction came true. A more careful expert, with $\tau = 0.1$, teaches less about its wishes. From 30 of its runs the rewards lost 0.40 with the box in G, against 0.16 before. An expert who never errs does not show how much worse the other actions would have been.
+
+A comparison of this kind is not fair, and it is good to say why. The robot with the rewards knows all transition probabilities and the list of the four events. The copy knows nothing but the record.
+
+## A classifier in place of a reward {#sec-motives-gail}
+
+For a large task there is no table of transitions, and one has to solve a whole reinforcement learning problem for every step of $\theta$. A well-known shortcut is **GAIL**, generative adversarial imitation learning [@ho2016generative, p. 7]. It trains two things in turn. A classifier sees pairs of state and action and says how likely it is that a pair comes from the copy and not from the expert. Call its answer $D(s,a)$. The copy then gets the reward $-\ln D(s,a)$, which is large where the classifier takes it for the expert, and improves with a few steps of policy gradient.
+
+```{mermaid}
+flowchart TB
+  E["pairs of<br/>the expert"] --> K["classifier"]
+  C["pairs of<br/>the copy"] --> K
+  K -->|"reward −ln D"| P["policy of<br/>the copy"]
+  P -->|"acts in<br/>the world"| C
+```
+
+In the flat we can do this without samples and networks. Let $d_\pi(s,a)$ be the discounted number of times that a policy takes an action in a room. The best possible classifier is the share of the copy, $D = d_{\text{copy}} / (d_{\text{copy}} + d_{\text{expert}})$. Exercise 5 asks for the proof.
+
+```{.python filename="chapters/40-motives/scratch.py"}
+def imitate_by_doubt(P, expert_visits, rounds=400, size=0.3):
+    """Adversarial imitation, with exact numbers in place of samples."""
+    policy, history = np.full((len(P), 4), 0.25), []
+    for _ in range(rounds):
+        d = visits(P, policy)
+        doubt = d / (d + expert_visits)  # the chance of a copy
+        history.append((np.abs(d - expert_visits).sum(), doubt))
+        reward = -np.log(doubt)
+        walk = np.einsum("sa,sat->st", policy, P)
+        value = np.linalg.solve(np.eye(len(P)) - GAMMA * walk,
+                                (policy * reward).sum(axis=1))
+        q = reward + GAMMA * P @ value
+        policy = policy * np.exp(size * (q - value[:, None]))
+        policy /= policy.sum(axis=1, keepdims=True)
+    return policy, history
+```
+
+The total difference between the numbers of visits falls from 11.9 at the start to 0.8 after 10 rounds and to 0.0 after 100. The copy has become the expert. At this point the classifier says 1/2 for every pair. The reward is then the same everywhere, and all knowledge about the wish is gone. If you put a box into G now, you have to start again, with the expert. So GAIL finds the policy and not the reward [@fu2018learning, p. 2].
+
+A detail nearly spoiled our own test. The reward $-\ln D$ is never negative. A copy that reaches the charger gets no more of it, so it has a reason to stay in the flat as long as it can. The repair is to add one more place where every run rests after its end, and to show it to the classifier as well. Without it the difference stayed at 4.8 for ever, and the copy spent 8.5 discounted steps in the flat where the expert needs 4.8.
+
+Two things should be remembered about the costs. GAIL needs few demonstrations, but it has to try its policy in the world in every round. In the original experiments the number of steps was similar to what learning from the true reward needs [@ho2016generative, p. 8]. With enough demonstrations plain copying did well on several of the same tasks, and on one of them it needed fewer than GAIL [@ho2016generative, pp. 7-8].
+
+## Where this leads {#sec-motives-next}
+
+Watching has a limit that no method removes. It shows which rewards are possible and leaves a whole family. What helps is more knowledge about the form of the reward, or an expert who is watched in several different worlds [@cao2021identifiability, p. 2], or a question. In [chapter 47](../47-preferences/index.qmd) people are shown two results and say which one they prefer, and a reward is fitted to the answers. The model will be @eq-motives-soft for two options.
+
+## Exercises
+
+1. An expert gets 0 for each move and 10 at the charger, with $\gamma = 0.9$. Someone gives every room the potential $\Phi = 10$. What are the new rewards? What would you believe about this expert if you saw only the new ones?
+2. Fill in the three functions in `exercise.py` and run it
+3. Multiply all rewards by 2. Does the best policy change? Does the soft policy change? What does this say about @eq-motives-all?
+4. In a record of ten runs the expert never takes the stairs. What does the fit without `pull` do to the reward of the stairs, step by step? Use @eq-motives-gradient
+5. Show that $D = d_{\text{copy}} / (d_{\text{copy}} + d_{\text{expert}})$ is the best classifier if copies count $d_{\text{copy}}$ times and expert's pairs $d_{\text{expert}}$ times. The loss is $-d_{\text{copy}} \ln D - d_{\text{expert}} \ln (1 - D)$
+6. A company records its best taxi drivers and fits rewards that depend on distance, time and tolls. The fit says that tolls are liked. Name two explanations that have nothing to do with a liking for tolls
+7. Why is an expert who never makes an error a poor source for the size of the rewards? Look at the expert with care 0.1 above
+8. Research question. The expert was watched from room A only. Suppose you may choose the rooms from which it starts, ten runs in total. Which rooms make the rewards found most useful in a changed flat? Write down a guess before you change `visits` and `demonstrate`
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. A move gives $0 + 0.9 \times 10 - 10 = -1$ and the charger $10 - 10 = 0$. One would believe that the expert is in a hurry to get out and has no interest in the charger. Both descriptions predict the same moves
+2. One way to write them is
+
+```{.python filename="chapters/40-motives/solutions.py"}
+def soft_choice(values, care):
+    top = max(values)
+    parts = [math.exp((v - top) / care) for v in values]
+    return [p / sum(parts) for p in parts]
+
+
+def shaped(reward, here, there, gamma):
+    return reward + gamma * (there or 0) - here
+
+
+def doubt(copy, expert):
+    return copy / (copy + expert)
+```
+
+3. The best policy stays the same. The soft policy becomes sharper, as if $\tau$ had been halved. So the scale of the rewards can be seen in the errors of the expert, but only relative to $\tau$, which we had assumed to be known
+4. The count of the expert is 0 and the learner's count is always above 0. The gradient is positive in every step, so the reward falls for ever, more and more slowly, because the learner gets there less and less often
+5. The derivative with respect to $D$ is $-d_{\text{copy}}/D + d_{\text{expert}}/(1-D)$. It is zero for $D\, d_{\text{expert}} = (1-D)\, d_{\text{copy}}$, which gives the share. The loss is convex in $D$, so this is the minimum
+6. Toll roads may be faster in a way that the variables do not contain, for example more even. The passenger may pay the toll. Or the potential is at work, if every trip passes the same number of toll stations
+7. It shows only which action is best. A reward that makes the best action better by 1 point and one that makes it better by 100 predict nearly the same record. For the changed flat the size matters
+8. There is no solution here. Rooms near the ends show events that a run from A rarely has
+:::

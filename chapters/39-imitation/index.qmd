@@ -1,0 +1,293 @@
+---
+description: "Learning from someone who can already do it, why small mistakes add up, and what changes when the expert answers questions"
+---
+
+# Copying an expert {#sec-imitation .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a record of what an expert did into a policy, with a table or with a network
+- compute how much a small rate of mistakes costs over a long run, and say when the cost grows with the square of the length
+- state the two bounds that are usually quoted for this, with their conditions, and prove them
+- write DAgger and say what it needs from the expert and from the world
+- recognise the tasks in which plain copying is good enough
+:::
+
+You need policies and returns from [chapter 06](../06-values/index.qmd) and a small network with PyTorch from [chapter 14](../14-networks/index.qmd). The word *softmax* comes from [chapter 20](../20-policies/index.qmd).
+
+## Teach a copy to cross a bridge {#sec-imitation-bridge}
+
+In all chapters so far the robot learned from rewards. Often there is another source. Somebody can already do the task, and we can watch.
+
+The robot stands on a footbridge that is five tiles wide, with water on both sides. In each step it goes forward, and it may also go one tile to the left or to the right. You are the expert. A copy watches you and notes, for each tile, the move you made there. Later it walks alone. It is a little clumsy and misses its move in one step out of ten. On a tile where it never saw you, it can only guess.
+
+Walk a dozen steps as well as you can. Then let the copy walk. Its goal is to stay dry for 50 steps in 95 % of all walks. How few moves do you need?
+
+```{ojs}
+//| echo: false
+import {bridgeGame, addUp} from "./imitation.js"
+page = FileAttachment("data/bridge.json").json()
+bridgeGame(page)
+```
+
+A perfect walk goes straight on in the middle of the bridge. It is also a poor lesson, because the copy learns one tile out of five. It then stays dry in 26.5 % of its walks. To show more tiles you have to walk badly on purpose, and the copy notes the bad moves too. We searched all possible walks. If you only walk yourself, you need at least 13 moves to reach the goal. If the copy walks and you say what you would have done, six answers can be enough with some luck.
+
+Whoever knows the right move for the middle and its two neighbours stays dry in 89.1 % of the walks. With all five tiles it is 98.8 %. The last 1.2 % are the copy's clumsiness.
+
+So there are two ways to teach, by showing and by answering. We first look at showing.
+
+## Copying is classification {#sec-imitation-cloning}
+
+The record of the expert is a list of pairs. Each pair is a state and the action that the expert took there. We look for a policy $\pi$ that makes this record as likely as possible,
+
+$$
+\max_\pi \; \sum_{i=1}^{n} \ln \pi(a_i \mid s_i) .
+$$ {#eq-imitation-likelihood}
+
+This is ordinary classification. The state is the input and the action is the label. The method is called **behavioural cloning** [@agarwal2026reinforcement, pp. 161-162]. No reward appears in it, and no step in the world is needed.
+
+For a table the solution can be written down. Say the expert was seen $n_s$ times in state $s$ and took action $a$ in $n_{s,a}$ of these cases. Then the best probabilities are the relative frequencies $n_{s,a}/n_s$. (Set the derivative of $\sum_a n_{s,a} \ln \pi_a$ to zero under the condition $\sum_a \pi_a = 1$. This gives $n_{s,a}/\pi_a$ equal for all actions.) If we want one action per state, we take the most frequent one, and in a tie the one that was seen first.
+
+```{.python filename="chapters/39-imitation/scratch.py"}
+def clone(pairs):
+    """The most frequent move of the expert on each tile that was shown."""
+    counts = {}
+    for tile, move in pairs:
+        counts.setdefault(tile, Counter())[move] += 1
+    return {tile: c.most_common(1)[0][0] for tile, c in counts.items()}
+```
+
+The dictionary has an entry only for the tiles that were shown. This is the whole problem of the first walk in the game.
+
+## Small mistakes add up {#sec-imitation-chain}
+
+Classification is a mature trade, and a classifier that is right in 99 % of all cases is often a good one. For a copy that acts, the same number can be a disaster. In ordinary classification a wrong label leaves the next example as it was. A wrong move changes where the copy is afterwards.
+
+We compute it in a small world. As long as the copy is on the way, it makes a mistake with probability $\varepsilon$ in each step. After a mistake it is lost. A lost copy finds back with probability $r$ per step. Every step after which it is lost costs 1. Let $p_t$ be the probability of being lost after step $t$. It starts at $p_0 = 0$, and then
+
+$$
+p_t = (1 - r)\, p_{t-1} + \varepsilon\, (1 - p_{t-1}) .
+$$ {#eq-imitation-lost}
+
+Do three steps by hand with $\varepsilon = 0.1$ and no way back, so $r = 0$. The probabilities are 0.1, then $0.1 + 0.1 \times 0.9 = 0.19$, then $0.19 + 0.1 \times 0.81 = 0.271$. The expected number of lost steps is their sum, 0.561. If the mistakes only counted once, it would be 0.3.
+
+```{.python filename="chapters/39-imitation/scratch.py"}
+def lost_steps(steps, mistake, back):
+    """Expected number of lost steps. `back` is the chance to find back."""
+    lost, total = 0.0, 0.0
+    for _ in range(steps):
+        lost = lost * (1 - back) + (1 - lost) * mistake
+        total += lost
+    return total
+```
+
+With one mistake in a hundred steps we get
+
+| length of the run | never finds back | finds back with 0.1 per step | finds back almost at once, 0.99 |
+|---:|---:|---:|---:|
+| 10 steps | 0.53 | 0.40 | 0.10 |
+| 100 steps | 37.2 | 8.4 | 1.0 |
+| 1000 steps | 901 | 90 | 10 |
+
+: Expected number of lost steps for a copy that makes a mistake in 1 % of the steps on the right way {#tbl-imitation-lost}
+
+In the last column a run that is ten times as long costs ten times as much. In the first column, from 10 to 100 steps, it costs 70 times as much. For a short run without a way back, $p_t \approx \varepsilon t$, and the sum of these is about $\varepsilon T^2/2$, where $T$ is the number of steps. This is the famous growth with the square. It ends when the copy is lost most of the time anyway. Then the cost grows by almost 1 per step.
+
+Move the sliders. First find a setting in which twice as many steps cost about four times as much. Then raise the chance to find back and see how little is needed to end this.
+
+```{ojs}
+//| echo: false
+addUp()
+```
+
+![Lost steps for 1 % mistakes. With no way back the curve bends upwards. With a way back it soon becomes a straight line.](figures/growth.svg){#fig-imitation-growth}
+
+## The two bounds {#sec-imitation-bounds}
+
+The chain is one example. What holds in general? Take any task with $T$ steps in which each step costs between 0 and 1, and an expert who takes one definite action in each state. We write $J(\pi)$ for the expected total cost of a policy and $\pi^*$ for the expert, who need not be optimal. The classifier disagrees with the expert in a fraction $\varepsilon$ of the states **that the expert visits**. Then
+
+$$
+J(\pi) \le J(\pi^*) + T^2 \varepsilon
+$$ {#eq-imitation-square}
+
+[@ross2010efficient, p. 662; @ross2011reduction, p. 2]. The proof takes a few lines. As long as the copy has not disagreed, it is where the expert would be. So the chance that it has disagreed at least once up to step $t$ is at most the sum of the rates of the first $t$ steps, and this is at most $T\varepsilon$. When it has, the step costs at most 1 more than the expert's. Summing over $T$ steps gives $T \cdot T\varepsilon$.
+
+Can it be that bad? Yes. Take 20 steps and an average rate of 1 %, but let all of it fall on the first step, which then goes wrong with probability 0.2. If there is no way back, the expected cost is $20 \times 0.2 = 4$, and this is $T^2\varepsilon = 400 \times 0.01$. Our chain has the same rate in every step and reaches about half of the bound, as long as $T\varepsilon$ is small. The original paper gives another example that comes close to the bound [@ross2010efficient, p. 662].
+
+The bound is a worst case. It says nothing about a task in which the copy finds back. For those there is a second bound, and it needs another measurement. Count now how often the copy disagrees with the expert in the states **that the copy itself visits**, and call this fraction $\varepsilon$. Let $u$ be the largest damage that one wrong action can do if the expert takes over right after it. Then
+
+$$
+J(\pi) \le J(\pi^*) + u\, T \varepsilon
+$$ {#eq-imitation-linear}
+
+[@ross2011reduction, p. 3]. For the proof, let the copy make the first $t$ steps and the expert the rest. For $t = 0$ this costs $J(\pi^*)$, for $t = T$ it costs $J(\pi)$. Going from $t-1$ to $t$ hands over one more step to the copy. The cost changes only if the two disagree there, and then by at most $u$. So the total change is at most $u$ times the expected number of disagreements, which is $T\varepsilon$.
+
+You often read that copying grows with the square and that asking the expert makes the growth linear. The second half needs its condition. If the expert can get back on the way within a few steps, $u$ is a small number. If one wrong step can never be repaired, $u$ is about $T$ and we are back at the square [@ross2011reduction, p. 3]. In @tbl-imitation-lost the columns differ in exactly this. We also compared both bounds with exact costs in 400 random worlds, each with a random expert and a random copy. None broke a bound. This was a test of our code, because the proofs cover all cases.
+
+## Ask about the copy's own steps {#sec-imitation-dagger}
+
+The second bound tells us what to learn from. The copy should agree with the expert where the copy goes. But where it goes depends on the copy, and so the data has to be collected in rounds.
+
+```{mermaid}
+flowchart TB
+  A["the expert<br/>acts"] --> D["pairs of state<br/>and expert's action"]
+  D -->|train| C["a copy"]
+  C -->|acts| W["new states"]
+  W -->|"the expert says what<br/>it would have done"| D
+```
+
+This is **DAgger**, short for dataset aggregation [@ross2011reduction, p. 4]. The states come from the copy and the labels from the expert. The old pairs stay in the data. In the original the expert may also steer a part of the time in the first rounds, and we leave this out. The authors found that this simple form often works best in practice.
+
+On the bridge one round is a single step.
+
+```{.python filename="chapters/39-imitation/scratch.py"}
+def dagger_on_bridge(pairs, questions, rng, slip=0.1):
+    """The copy walks and learns from what the expert would have done."""
+    pairs, tile = list(pairs), 0
+    for _ in range(questions):
+        chances = move_chances(clone(pairs), tile, slip)
+        pairs.append((tile, expert(tile)))
+        tile += int(rng.choice(MOVES, p=[chances[m] for m in MOVES]))
+        if abs(tile) >= EDGE:
+            tile = 0            # fished out, back to the middle
+    return pairs
+```
+
+We start with 12 straight steps of the expert, which give 26.5 %. After 12 answers the copy stays dry in 47 % of its walks on average, after 24 answers in 65 %. We had predicted 60 to 80 % after 12. The prediction was wrong because most questions are asked in the middle of the bridge, where the answer is known since the first step. The copy asks about the tiles it visits, and it visits the edge rarely. You can do better in the game, because you see what the copy does not know.
+
+What is guaranteed? Roughly this. After enough rounds, one of the copies seen so far disagrees with the expert on its own steps hardly more often than the best single policy would on all the data together [@ross2011reduction, p. 4]. With @eq-imitation-linear this bounds its cost. The conditions are
+
+- the expert can say what it would do in any state the copy gets into. A person who watches a film of a drive without feeling the steering wheel may find this hard
+- the copy is allowed to make its mistakes in the real world while it learns
+- the kind of policy we train can represent the expert's answers. If it cannot, the disagreement stays large and so does the bound
+- the loss is strongly convex, which means that it has one minimum and curves upwards everywhere. This does not hold for a network. There, DAgger is a sensible method without this guarantee
+- the damage $u$ of a single mistake is small
+
+## A robot on a winding path {#sec-imitation-path}
+
+Now a task with a network. The robot drives along a path that is 50 cm wide, at 1 m per second. Ten times per second it chooses one of five positions of the steering wheel. It sees three numbers, namely its distance from the middle, its angle to the path, and how strongly the path bends here. Off the path it is put back in the middle, and we count a fall. The expert is a formula that turns with the path and against the two errors. It never fell in our tests.
+
+The copy is a network with two layers of 32 units. Its output is five numbers, one for each position of the wheel. They go through a softmax, and the loss is the negative of @eq-imitation-likelihood, the cross-entropy.
+
+```{.python filename="chapters/39-imitation/scratch.py"}
+def imitate(seen, wheel, seed, steps=600):
+    """Behavioural cloning: from what is seen to a position of the wheel."""
+    torch.manual_seed(seed)
+    net = nn.Sequential(nn.Linear(3, 32), nn.ReLU(),
+                        nn.Linear(32, 32), nn.ReLU(), nn.Linear(32, 5))
+    optimiser = torch.optim.Adam(net.parameters(), lr=0.003)
+    x, y = torch.tensor(seen, dtype=torch.float32), torch.tensor(wheel)
+    for _ in range(steps):
+        rows = torch.randint(len(x), (128,))
+        loss = cross_entropy(net(x[rows]), y[rows])
+        optimiser.zero_grad()
+        loss.backward()
+        optimiser.step()
+
+    def policy(seen):
+        with torch.no_grad():
+            scores = net(torch.tensor(seen, dtype=torch.float32))
+        return scores.argmax(dim=1).numpy()
+    return policy
+```
+
+DAgger uses the same training. One round is a drive of 30 seconds, which is 300 states.
+
+```{.python filename="chapters/39-imitation/scratch.py"}
+def dagger(rounds, rng, seed, steps=300):
+    """The expert drives in round one, then the copies do."""
+    seen, wheel, _ = record(driver, 1, steps, rng)
+    for _ in range(rounds):
+        copy = imitate(seen, wheel, seed)
+        yield copy, len(seen)
+        more, answers, _ = record(copy, 1, steps, rng)
+        seen = np.concatenate([seen, more])
+        wheel = np.concatenate([wheel, answers])
+```
+
+What do you expect if the plain copy gets ten times as many demonstrations?
+
+| what the copy learns from | 300 answers | 900 answers | 3000 answers |
+|:---|---:|---:|---:|
+| the expert's own drives | 2.59 ± 0.03 | 2.62 ± 0.01 | 2.63 ± 0.01 |
+| DAgger | 5.73 ± 3.10 | 0.97 ± 0.28 | 0.23 ± 0.16 |
+| the expert's drives with a shaken wheel | 0.29 ± 0.16 | 0.00 | 0.00 |
+
+: Falls per 1000 steps, mean and standard error over 10 trained copies. Each copy drives on the same 100 new paths for 500 steps. The third row is explained below {#tbl-imitation-falls}
+
+![Every small mark is one trained copy. The lines go through the means.](figures/falls.svg){#fig-imitation-falls}
+
+More demonstrations change nothing. With 3000 of them the copy disagrees with the expert in 4.9 % of the expert's states, but in 11.6 % of the states it gets into itself. The same was found for a kart in a racing game. More laps of the expert did not help, because they are all similar and never show how to recover [@ross2011reduction, p. 6].
+
+![Where the expert and its copy were, on the same paths. Black lines are the edges of the path. The copy gets into states that the expert never showed.](figures/visits.svg){#fig-imitation-visits}
+
+{{< video media/drive.mp4 title="The same path driven by a plain copy, left, and by a copy trained with DAgger, right. Both had 3000 answers of the expert. A red cross marks a fall. We picked a path on which the plain copy falls often" >}}
+
+We also looked at how the plain copy falls. Of 263 falls of one copy, 90 % happened in sharp bends, and in 93 % the expert would have chosen another position of the wheel in the step before the fall. In its demonstrations the expert was never further than 18 cm from the middle, and the edge is at 25 cm. In a typical fall the robot is close to the outer edge of a bend. The expert would turn the wheel fully there. The copy has never seen such a place, holds the wheel at half, and drives out.
+
+In the first column DAgger is no better than plain copying. It is plain copying there, from a single drive that happened to be a different one, and one of the ten copies fell 33.6 times per 1000 steps. The first rounds of DAgger can be bad drives, and somebody has to be there.
+
+### A cheaper remedy {#sec-imitation-shaken}
+
+The third row needs no questions at all. While the expert drives, somebody shakes the steering wheel. We add a random turn to each of its actions and write down the action that the expert wanted. The expert now gets into bad places and shows how to leave them. The idea has been published as DART, which also tunes the strength of the disturbance [@laskey2017dart, p. 2]. On our path it did as well as DAgger or better. With 3000 answers, both are so close to zero that our test cannot separate them.
+
+### When copying is enough {#sec-imitation-enough}
+
+We chose the path so that plain copying fails. This is easy to overlook, so we ran everything again on a path that is 60 cm wide and has sharper bends. With 3000 demonstrations the plain copy now fell 0.05 times per 1000 steps, and the other two never. The plain copy still disagreed with the expert in 16.9 % of its own steps, more often than on the first path. The disagreements just cost less, which is a smaller $u$ in @eq-imitation-linear. We think that the 5 cm more on each side give the copy time to find back, as in the last column of @tbl-imitation-lost, but we did not test this explanation.
+
+So before you build a loop with questions, train the plain copy and let it run. It is the cheapest test there is.
+
+## What copying cannot do {#sec-imitation-limits}
+
+A tree stands on the path. In half of the demonstrations the expert goes around it on the left, in the other half on the right. A network that gives one number for the steering angle and is trained with the squared error learns the mean of the two, because the mean is what minimises a sum of squares. It drives into the tree. Our classifier with five positions does not have this fault. It keeps two probabilities of one half. That is why the output of a copy should be a distribution when the expert has more than one way.
+
+The expert may also know something that the copy does not see. If a driver brakes because of a sound and the record holds only pictures, no amount of pairs explains the braking.
+
+And the copy never learns what the drive was for. It does not notice when the expert makes an error, and it has no reason to be better than the expert. If the world changes, it repeats moves that no longer make sense. For this one would have to know what the expert wants. [Chapter 40](../40-motives/index.qmd) tries to find it out.
+
+## Exercises
+
+1. Compute the expected number of lost steps by hand for three steps, $\varepsilon = 0.1$ and $r = 0.5$
+2. Fill in the three functions in `exercise.py` and run it
+3. In the chain, choose $r = 1 - \varepsilon$. Show that the expected number of lost steps is exactly $T\varepsilon$
+4. Derive a formula for the lost steps without a way back, and use it to show that the cost is close to $\varepsilon T^2/2$ when $T\varepsilon$ is small
+5. Estimate $u$ for a robot that (a) can fall down a staircase and lie there for the rest of the run, (b) loses about four steps when it takes a wrong turn. The run has 200 steps and the copy disagrees in 1 % of its own steps. What do the bounds say?
+6. A company has ten thousand hours of recorded drives of careful drivers and wants to buy ten thousand more. What would you ask first?
+7. In the game, press only "You walk". Find five moves that bring the copy to 89.1 %. Why does it take 13 moves to get over 95 %, although there are only five tiles?
+8. Research question. Shaking the wheel worked as well as asking. Is there a kind of path on which it does not? Write down a guess that involves the size of the shaking and the width of the path, then change `HALF`, `BEND` and `shaking` in the scripts
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $p_1 = 0.1$, $p_2 = 0.5 \times 0.1 + 0.1 \times 0.9 = 0.14$ and $p_3 = 0.5 \times 0.14 + 0.1 \times 0.86 = 0.156$. The sum is 0.396
+2. One way to write them is
+
+```{.python filename="chapters/39-imitation/solutions.py"}
+def clone(pairs):
+    table = {}
+    for state in {s for s, _ in pairs}:
+        actions = [a for s, a in pairs if s == state]
+        table[state] = max(set(actions), key=actions.count)
+    return table
+
+
+def lost_steps(steps, mistake, back):
+    lost = total = 0
+    for _ in range(steps):
+        lost = lost * (1 - back) + (1 - lost) * mistake
+        total += lost
+    return total
+
+
+def new_data(visited, expert, data):
+    return data + [(state, expert(state)) for state in visited]
+```
+
+3. Then $p_t = \varepsilon p_{t-1} + \varepsilon(1 - p_{t-1}) = \varepsilon$ in every step. It does not matter where the copy was before, so the steps are independent, as in ordinary classification
+4. The copy is still on the way after $t$ steps with probability $(1-\varepsilon)^t$. The cost is $T - \sum_{t=1}^{T} (1-\varepsilon)^t = T - \frac{(1-\varepsilon)\,[1 - (1-\varepsilon)^T]}{\varepsilon}$. For small $T\varepsilon$ we have $1 - (1-\varepsilon)^t \approx t\varepsilon$, and the sum over $t$ is $\varepsilon T(T+1)/2$
+5. (a) A wrong step at the start costs up to 200, so $u = 200$ and the bound is $200 \times 200 \times 0.01 = 400$. This is more than the 200 steps of the run and says nothing. (b) $u = 4$ gives $4 \times 200 \times 0.01 = 8$ lost steps
+6. Whether the drivers ever got into trouble. If all drives look alike, ten thousand more hours of the same will not show the copy how to recover. Drives with disturbances, or answers about the copy's own drives in a simulator, are worth more
+7. Straight on, left, right, right, left. The copy now knows the right move for the middle and its two neighbours. To show the outer tiles you have to walk outwards through the inner ones. Each such move is a wrong lesson there, and you need more right moves to outvote it. When you walk yourself, one button does two things. It moves the robot and it gives the lesson. Answers separate the two, and so does a shaken wheel
+8. There is no solution here. If the shaking is too strong, the expert falls too, and if it is too weak, nothing new is shown
+:::

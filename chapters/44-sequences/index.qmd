@@ -1,0 +1,336 @@
+---
+description: "Copying the runs that ended as wished, a small transformer that reads runs, and two cases in which a good ending teaches the wrong lesson"
+---
+
+# Return on demand {#sec-sequences .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a log into a policy that is asked for a result, with a table and with a network
+- prove that in a world without luck such a policy gets what it is asked for, and no more than somebody has got before
+- say why a log can hold a better way than its best run, and which method finds it
+- compute what luck does to a policy that copies the winners
+- explain attention with numbers and write a small transformer that reads runs
+:::
+
+You need copying from [chapter 39](../39-imitation/index.qmd), logs and the pendulum from [chapter 41](../41-offline/index.qmd), networks in PyTorch from [chapter 14](../14-networks/index.qmd) and planning backwards from [chapter 07](../07-solving/index.qmd).
+
+## Diaries of a street {#sec-sequences-diaries}
+
+A street has three lanes and eight columns of tiles. You walk from left to right. In each step you go straight on or change to a neighbouring lane, and you collect the points that are written on the tile. You see only the numbers that others have seen. Eight people have walked here before you and kept a diary.
+
+How many points can you get? Try to beat the best diary.
+
+```{ojs}
+//| echo: false
+import {diaries, askFor} from "./sequences.js"
+page = FileAttachment("data/sequences.json").json()
+diaries(page)
+```
+
+There are two ways to use the diaries. You can take the best one and repeat it. Or you can look at the numbers and put a way together that nobody has walked. This chapter is about a method that works like the first, and about the difference between the two.
+
+## Copy those who got what you want {#sec-sequences-wish}
+
+Copying in [chapter 39](../39-imitation/index.qmd) ignored how a run ended. It learned from good and bad drivers alike. The simplest repair is to throw the bad runs away. A more careful one keeps all runs and writes the result next to each action. Then we can ask what people do at this tile who still get 12 points from here on.
+
+For each step of a run we compute the **points to come**, the sum from this step to the end. For the points 1, 3, 0, 2 they are 6, 5, 2, 2. Papers call this number the return-to-go. We write $g$ for it. The learner is a policy with one more input,
+
+$$
+\pi(a \mid s, g) = \frac{\text{runs that were in } s \text{, did } a \text{ and got } g \text{ from there on}}{\text{runs that were in } s \text{ and got } g \text{ from there on}} .
+$$ {#eq-sequences-policy}
+
+To use it, we choose a wish for the whole run. At the first tile we ask for this wish. After every step we take off the points that we have received and ask for the rest. The action is a label and $g$ is a part of the input, so this is ordinary classification again [@chen2021decision, p. 5]. The family is called return-conditioned supervised learning [@brandfonbrener2022when, p. 1] or RvS [@emmons2022rvs, p. 1]. No value is learned and no equation of Bellman is used.
+
+On the street a state is a column and a lane, and a table is enough.
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+def wish_table(log):
+    """counts[column, lane, points still to come, move]"""
+    columns, most = log["lane"].shape[1], log["rest"].max()
+    counts = np.zeros((columns, 3, most + 1, 3))
+    column = np.broadcast_to(np.arange(columns), log["lane"].shape)
+    np.add.at(counts, (column, log["lane"], log["rest"], log["move"]), 1)
+    return counts
+
+
+def fulfil(counts, wish, rng):
+    """A policy that asks at every tile for what is still missing."""
+    def policy(column, lane, total):
+        move = np.zeros(len(lane), int)
+        for i, (l, missing) in enumerate(zip(lane, wish - total)):
+            seen = np.flatnonzero(counts[column, l].sum(axis=1))
+            nearest = seen[np.abs(seen - missing).argmin()]          # in case nobody got exactly this
+            n = counts[column, l, nearest]
+            move[i] = rng.choice(3, p=n / n.sum())
+        return move
+    return policy
+```
+
+We let 500 robots walk the street with random moves. They get 9 points on average. Now we ask the table for 6 points and get 6.0, and for 12 points we get 12.0. The same log makes a poor walker and a good one, and this is new. A value function would only have given us the best policy it can find.
+
+### What you ask is what you get {#sec-sequences-exact}
+
+This was not a matter of 500 robots. Take any world without luck, where an action in a state always has the same result, and a log in which some run from the start got the total $g$. Ask the table for $g$. Then every run of the policy gets exactly $g$.
+
+The proof follows one run. At the start there is an entry for $g$ by assumption. Suppose we are in state $s$, still want $g$, and there is an entry for this. The action we draw was taken by some run of the log that was in $s$ and got $g$ from there on. This run received some points $r$, came to a state $s'$ and got $g - r$ afterwards. There is no luck, so we receive the same $r$ and come to the same $s'$. And there we find an entry for $g - r$, made by the same run. So it goes on to the end, where nothing is left to wish for.
+
+We tested the code with 200 random streets and logs, and with every total that occurred in them. All answers were exact. For networks and worlds with a little luck there are theorems with an error term [@brandfonbrener2022when, pp. 3, 5].
+
+## The way that nobody has walked {#sec-sequences-stitching}
+
+The proof has a second half, and it is less pleasant. The policy gets $g$ if somebody got $g$. If you ask for more than the best run of the log, there is no entry. The best run of the log is the limit, and it does not help that better pieces are lying around.
+
+Look at the two halves of a street. Early risers walk the first half well and the second one badly. Late risers do the opposite. We made a log of 500 runs in this way, with one move in ten at random. The best run in such a log has 14.1 points on average. A walker who goes through the first half like an early riser and through the second like a late riser gets 17. All moves for this are in the log. No single run has all of them.
+
+Planning finds this way. We work backwards from the last column, as in [chapter 07](../07-solving/index.qmd), and use the log in place of the map.
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+def best_moves(log):
+    """The value of every move that is in the log, from the last column backwards."""
+    lane, move, points = log["lane"], log["move"], log["points"]
+    columns = lane.shape[1]
+    q = np.full((columns, 3, 3), -np.inf)
+    for t in reversed(range(columns)):
+        after = q[t + 1].max(axis=1)[lane[:, t + 1]] if t + 1 < columns else 0
+        for l in range(3):
+            for m in range(3):
+                here = (lane[:, t] == l) & (move[:, t] == m)
+                if here.any():
+                    q[t, l, m] = (points[:, t] + after)[here].mean()
+    return q
+```
+
+The value of a move is the points it brought plus the best value of the next tile. This best value may come from another run. In this line two runs are joined, and the literature calls it **stitching** [@brandfonbrener2022when, p. 5]. Moves that are not in the log have the value $-\infty$ and are never chosen, which is the cautious start of [chapter 41](../41-offline/index.qmd#sec-offline-table).
+
+The table with wishes joins runs too, but only at tiles where both have the same points to come. An early riser in the middle of the street has few points to come and a late riser many. They never meet.
+
+How much does this cost? Take random walkers. The best total of 17 is reached by 6 of the 6561 possible move sequences, so a random run gets it with probability 0.0009. One needs about 760 runs to have it in the log with a chance of one half. Now put two such streets one behind the other. The best total is 34, and a random run gets it with probability $8 \times 10^{-7}$. Half a million runs would not be enough for an even chance.
+
+![Points lost against the best way, with logs of random runs. Mean over 200 logs, the areas show the standard error. The blue lines are at zero from 100 runs on.](figures/runs.svg){#fig-sequences-runs}
+
+Planning needs each useful move once, anywhere in the log. In @fig-sequences-runs a hundred random runs were enough for it on both streets, in every one of 200 logs. For the best run of the log the needed number can grow exponentially with the length of the street [@brandfonbrener2022when, p. 6].
+
+## Winners by luck {#sec-sequences-luck}
+
+Two doors. Behind the left one there are always 2 points. The right one pays 8 points one time in eight and otherwise nothing, 1 point on average. In 800 diaries half of the people went left and half went right. You ask those who got 8 points what they did.
+
+All 50 of them went right. So you go right, and you get 1 point on average. The diaries of the other 350, who went right and got nothing, were in the log. The question left them out.
+
+The formula behind this is Bayes' rule from [chapter 03](../03-bandits/index.qmd). Let $b(a \mid s)$ be the share of action $a$ among all runs in the state, and $P(g \mid s, a)$ the chance to get $g$ after it. With very many runs the table becomes
+
+$$
+\pi(a \mid s, g) = b(a \mid s)\, \frac{P(g \mid s, a)}{P(g \mid s)}
+$$ {#eq-sequences-bayes}
+
+[@brandfonbrener2022when, p. 2]. The factor rewards an action for making $g$ *possible*. The value of an action would also count what happens otherwise. Without luck there is no otherwise, and the two agree.
+
+We change the street. Four of the tiles that paid 1 point now carry a question mark and pay 8 points one time in eight. On average that is still 1 point, so every way through the street has the same expected points as before, and the best one is still worth 17. Only luck has been added. What will happen if you ask for more and more points?
+
+```{ojs}
+//| echo: false
+askFor(page)
+```
+
+This part shows the networks that we build in the rest of the chapter, but the table does something similar. The following numbers are the table's. With a log that never ends, a wish of 12 points brings 11.1, and no other wish brings more. If you ask for 24 you get 8.5, less than the random walkers themselves with 9.0. Planning on the averages of the same log still gets 17.
+
+![Average points of the table when it is asked for a certain total, computed exactly for a log with infinitely many random runs. Without luck the points follow the wish up to the best total. With luck they do not.](figures/wishes.svg){#fig-sequences-wishes}
+
+More data do not help, because the curve belongs to a log without end. A published example has three actions, two of them gambles, and the same outcome. There, whoever asks for the reward 1 gets −0.17 on average, although a certain 1 was on offer [@paster2022you, p. 3]. We used it to test our table.
+
+What would help is a better question. One can ask for the *average* result of what was done in place of the result that happened. A method called ESPER sorts the runs into groups in such a way that the group says nothing about the luck, and gives each run the average of its group. On the three gambles it reached 1.0, where asking for the plain return got −0.02 [@paster2022you, pp. 4, 6]. Another way is to write learned values in place of the points to come [@murphy2025reinforcement, p. 196]. Then planning is back in the game.
+
+## A network that reads runs {#sec-sequences-reader}
+
+A table needs few states. For the pendulum we want a network, and the one from the literature is a transformer. It is called the **Decision Transformer** [@chen2021decision, p. 4]. It gets the whole run up to now, and not only the present state. Why should the past matter?
+
+Here is a case where it must. A robot passes a sign in step 0 that says left or right. Seven steps later it stands in front of two doors, and the sign tells which one is right. At the doors the sign is out of sight. A policy that sees only the present has to guess. Somebody has to remember, and a network that can look back at step 0 does not need to.
+
+### Attention {#sec-sequences-attention}
+
+Write the run as a list of places. What we need is a way for the last place to collect a number from an earlier one. The difficulty is that nobody tells it which. **Attention** solves this by comparing [@vaswani2017attention, pp. 3-4].
+
+Every place makes three short lists of numbers from what it knows. The **key** says what the place has to offer, the **value** is what it hands over, and the **query** says what the place is looking for. The query is compared with each key by multiplying number by number and adding up. We call the result the fit.
+
+Take three places and choose the numbers by hand. The first number of a key means "I am a sign", the second means "I am something else". The value of the sign is 1 for left, and it would be −1 for right.
+
+| place | key | value | fit with the query (2, 0) | divided by $\sqrt 2$ | share |
+|---|---|---|---:|---:|---:|
+| sign, says left | (1, 0) | 1 | 2 | 1.414 | 0.673 |
+| a step on the way | (0, 1) | 0 | 0 | 0 | 0.164 |
+| the doors | (0, 1) | 0 | 0 | 0 | 0.164 |
+
+: The doors ask for a sign {#tbl-sequences-attention}
+
+A softmax turns the fits into shares, $e^{1.414} : 1 : 1$. The doors then collect $0.673 \times 1 + 0.164 \times 0 + 0.164 \times 0 = 0.673$. The number is positive, so the sign said left. With the query (10, 0) the share of the sign would be 0.998. Before the softmax the fits are divided by the square root of the length of the lists. Otherwise long lists would give large fits, and a softmax of large numbers has almost no gradient [@vaswani2017attention, p. 4].
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+def attention(q, k, v):
+    """Each place collects numbers from itself and from the places before it."""
+    fit = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
+    later = torch.ones(fit.shape[-2:], dtype=torch.bool, device=q.device).triu(1)
+    share = fit.masked_fill(later, -math.inf).softmax(-1)
+    return share @ v
+```
+
+The two lines with `later` give places that come later the share 0. When we train, the complete run lies in front of the network, and it must not read the future.
+
+Nobody chooses the lists in the real network. Queries, keys and values are linear functions of what a place knows, and their weights are learned. Two such sets work side by side, called **heads**, so that a place can look for two things at once.
+
+### The whole network {#sec-sequences-network}
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+    def forward(self, x):
+        x = x + self.mix(attention(*self.split(x)).transpose(1, 2).flatten(2))
+        return x + self.down(torch.relu(self.up(self.norm2(x))))
+```
+
+This is one **block** of a **transformer**. First the places exchange numbers by attention, then each place computes alone, with two layers and a ReLU. Both times the result is added to what the place already had. `split` shifts and scales the numbers of each place to mean 0 and spread 1 and makes queries, keys and values. `mix` is a linear layer that joins the heads. We compared the block with the ready-made one of PyTorch with the same weights in both. The results agree to six digits. [Chapter 46](../46-text/index.qmd) uses the same block for text.
+
+Our network has two blocks and 64 numbers per place. Every step of a run becomes three places, in this order.
+
+```{mermaid}
+flowchart TB
+  G0["wish 12"] --> S0["state: middle lane"] --> A0["action: up"] --> G1["wish 12 − 0"] --> S1["state: top lane"] --> A1["action: ?"]
+  S0 -. "says" .-> A0
+  S1 -. "says" .-> A1
+```
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+        when = self.time(time)
+        x = torch.stack([self.wish(wish[..., None] / self.scale) + when,
+                         self.state(state) + when,
+                         self.action(action) + when], dim=2).flatten(1, 2)
+        for block in self.blocks:
+            x = block(x)
+        return self.out(self.norm(x[:, 1::3]))            # the places of the states
+```
+
+A linear layer turns the wish into 64 numbers, another one the state. Actions and time steps have a learned list each. Attention alone would not notice the order of the places, and the time step tells it.
+
+The last line is easy to get wrong. The scores for an action are read at the place of the *state*. One place further the action itself stands in the input. A network that is read there can repeat it, and it reaches a loss of almost 0 and knows nothing. In the paper the text has it right, while a line of the pseudocode reads as if the place of the action were taken [@chen2021decision, p. 5]. Test it as we did. Change the action of a step, and the scores for this step must not move.
+
+The training is copying. We draw pieces of runs and lower the cross-entropy between the scores and the actions of the log, for all steps of the piece at once.
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+        rows = torch.randint(len(action), (batch, 1))
+        time = torch.randint(longest - look_back + 1, (batch, 1)) + torch.arange(look_back)
+        scores = model(wish[rows, time], state[rows, time], action[rows, time], time)
+        loss = cross_entropy(scores.flatten(0, 1), action[rows, time].flatten())
+```
+
+`look_back` is the number of steps that the network sees. With 1 it sees the present wish and state only.
+
+To let it act, we keep a list of what has happened, take the points received off the wish and draw an action from the scores. On the pendulum we take the action with the highest score.
+
+```{.python filename="chapters/44-sequences/scratch.py"}
+        now = [torch.tensor(self.wish - received, dtype=torch.float32),
+               torch.tensor(state, dtype=torch.float32), torch.zeros(len(state), dtype=torch.long)]
+        self.past.append(now)                             # the action is not known yet
+```
+
+Now the sign and the two doors. The log has 500 runs with random actions. Half of them end at the right door, by chance, and the wish is 1 for these and 0 for the others. Networks that read the whole run, trained for 4000 steps, took the right door in 95 % of new runs, on average over 20 networks. 18 of them were right in more than 95 % of the runs, the others had not found the sign. The number is rough. An earlier run of the same program with the same seeds gave 88 % and 12 networks, because long trainings on a graphics card do not repeat exactly. With a look back of four steps every network stayed near 50 %, like a coin.
+
+![Where the place of the last state looks, in the first of the trained networks. Darker means a larger share.](figures/looks.svg){#fig-sequences-looks}
+
+The second head of block 1 gives half of its look to the sign and the other half to the last action. The other heads look at many places, and what they use them for is hard to say. In the earlier run the first network was right as often, and none of its heads gave the sign more than 13 % of its look. So a picture like this suggests how one network does it and proves nothing.
+
+Notice that all drivers in this log were blind to the sign. The network learned to use it from the results alone, and it can also be asked for the wrong door.
+
+## The network on the street {#sec-sequences-street}
+
+We trained networks on four logs of the street, each with 500 runs, and repeated everything with 20 logs. In the first log the drivers differ. Some know the best way and some hardly look. The wish is always the highest total in the log.
+
+::: {.cb-rows}
+| | good and bad drivers | random drivers | nobody is good all the way | gambles, random drivers |
+|---|---:|---:|---:|---:|
+| the drivers, on average | 12.7 | 9.0 | 9.8 | 8.9 |
+| best run in the log | 17.0 | 16.3 | 14.1 | 23.9 |
+| copy the best tenth of the runs | 17.0 | 13.2 | 11.9 | 10.6 |
+| table, asked for the best run | 17.0 | 16.3 | 14.1 | 8.4 |
+| network, asked for the best run | 16.9 | 14.2 | 13.4 | 9.2 |
+| planning | 17.0 | 17.0 | 17.0 | 17.0 |
+
+: Average points after learning from 500 runs. Mean of 20 logs, all standard errors are below 0.6 {#tbl-sequences-street}
+:::
+
+The first column is the case that works. The log has good runs, we ask for 17 points, and the network gets 16.9. In the second column nobody knew the way. The network still gets 14.2, five points more than the walkers it has learned from. In this small world the table does better, because it remembers every run and the network does not.
+
+In the third column the best run is the limit, as the proof said. The table reaches it and the network falls a little short, while planning gets 17 from the same runs.
+
+In the last column luck decides. The best run had 23.9 points on average. Who asks the network for so much gets 9.2, like a random walker. Even the plainest method is better here. Copying the best tenth of the runs brings 10.6. It is a strong rival elsewhere too. On the robots of the original paper, copying the best 10 % scored 56.7 and the Decision Transformer 56.1 on average [@chen2021decision, p. 8].
+
+![Asked for and received, average of 20 networks per log. The dashed line is what was asked for. The upright marks show the best run in a log, on average.](figures/asked.svg){#fig-sequences-asked}
+
+{{< video media/wish.mp4 title="What the networks do when the wish grows. Without luck the lines gather on the best way at 17 points and spread again when the wish is higher. With luck they never gather." >}}
+
+### Asking for what nobody got {#sec-sequences-beyond}
+
+A network could do one thing that a table cannot. It might notice a rule, such as "who wants more goes to the better tile", and apply it to a wish that nobody has reached. Exercise 4 shows that such a rule exists. The original paper saw something like this in one of its Atari games [@chen2021decision, p. 9].
+
+In @fig-sequences-asked no curve rises above the best run of its log. After the peak they all fall. Asked for 32 points, the networks from the random logs get 11.5. No training run had such a wish, and nobody has told the network what to do with it. So a wish has to be chosen with care, near the best that the log has seen.
+
+More data did not repair the second column at first. With 4000 random runs the best total of 17 is almost always in the log, and we had predicted that the network asked for 17 would get more than 16 points. It got 14.3. Only 4 runs in 4000 end with 17, and the training counts each run the same. After four times as many training steps the networks got 15.1 ± 0.5. So a part of the gap was training that ended too early.
+
+### Does it help to look back {#sec-sequences-back}
+
+In the street the lane, the column and the wish say all that matters, and the past adds nothing. We even expected it to do harm. A network that sees the whole run could recognise an early riser by the first half and then go on like one. We predicted that on the third log, asked for 17, it would get at least 0.5 points less than a network that sees only the present step. The difference was 0.7 ± 0.3 points in the other direction. The prediction failed.
+
+Asked for the best run of the log, the two are close on three of the logs. On the log of the random drivers the long look is 1 point ahead. The network with the long look gets 16.9, 14.2, 13.4 and 9.2 points on the four logs, the one with the short look 16.8, 13.2, 13.5 and 8.8.
+
+This comparison went wrong the first time. Both networks read 64 pieces of a run in each training step. But a piece of eight steps has eight actions to learn from and a piece of one step has one. The short look seemed 3 points worse on the random logs, and about two of these came from the smaller number of examples. Now both learn from 512 actions per step. In the original paper the network with one step is much worse on three of four Atari games [@chen2021decision, p. 9]. The authors suspect that the past tells the network which driver it is copying.
+
+## Four logs of the pendulum {#sec-sequences-pendulum}
+
+Now the four logs of [chapter 41](../41-offline/index.qmd), each with 100 runs of a swinging pendulum. A policy with the score 0 is as good as random torques, and 100 is the expert. We ask every network for −146, the average total reward of the expert. One wish for all logs is fair, because in practice nobody tells us how good a log is.
+
+::: {.cb-rows}
+| | random | medium | expert | mixed |
+|---|---:|---:|---:|---:|
+| plain copying, chapter 41 | −20 | 65 | 100 | 73 |
+| Q-learning, chapter 41 | 100 | −36 | −31 | −36 |
+| network, looks back 8 steps | 3 | 71 | 99 | 96 |
+| network, sees one step | 5 | 64 | 98 | 96 |
+
+: Average score of five logs of each kind. Every network was asked for −146 {#tbl-sequences-pendulum}
+:::
+
+With good runs in the log the network drives like the expert. In the mixed log half of the runs come from the expert and half from the medium driver, and plain copying mixes them up. The wish separates them. This is the same strength as in the first column of the street.
+
+The random log shows the other side. Q-learning made an expert from it, and the network is no better than a random driver. No run in this log comes near −146. The good pieces are there, spread over many runs, and only planning puts them together.
+
+The wish is not a dial with exact marks. From the mixed log, the wish of −600 stands for a score of 58, and the networks got 73. This is not for lack of examples. Such a log has 12 to 18 runs with a total between −700 and −500, all from the medium driver. We do not know the reason.
+
+## When to ask for a return {#sec-sequences-when}
+
+Asking for a return is classification. There is no maximum over untried actions and no value that feeds on its own errors, so the trouble of [chapter 41](../41-offline/index.qmd) cannot happen. The price is what this chapter has shown.
+
+- it works when the log holds runs that are already good, and the world has little luck
+- it stays with the best runs when every run is good in a different part. Planning can join them
+- it learns from winners by luck. The same happens with an opponent who sometimes blunders, or when the state leaves out something that matters
+
+A wish needs a number, and a sensible one depends on the log. The street is tiny and the pendulum has no luck at all, so our results do not say how often luck matters on a real robot. [Chapter 45](../45-judging/index.qmd) puts this method beside the others of this part and asks how to choose between them without driving.
+
+## Exercises
+
+1. A run brings the points 0, 2, 2, 0, 3. Write down the points to come at each step. You ask for 10 and receive the same points as this run in the first two steps. What do you ask for in the third?
+2. Fill in the three functions in `exercise.py` and run it
+3. The left door pays 2 for certain, the right one 8 with probability $p$ and otherwise 0. In the log both were chosen equally often. For which $p$ is it right to do what those did who got the most?
+4. A street of $n$ columns has a good and a bad tile in each column, worth 1 and 0, and you can reach each from everywhere. The log is random. Show that the table takes the good tile with probability $g/k$ if $k$ columns are left and $g$ points are missing. What would a network do that has understood this rule and is asked for more than anybody got?
+5. A friend has a log of chess games and trains a network with the wish "won". Name one reason why this may work better than on the street with question marks, and one why it may not
+6. Somebody reads the scores at the places of the actions and reports a loss of 0.001. What happens when the network has to act?
+7. In the log of the early and late risers, which single number would you change in the data so that the table finds the best way? Use planning
+8. Research question. How much luck does it take until the table loses to plain planning? Let the question marks pay $8c$ with chance $1/(8c)$ and vary $c$. Then make a log with a few good drivers in it. Write down what you expect before you run it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The points to come are 7, 7, 5, 3, 3. After 0 and 2 points you ask for 8
+2. `solutions.py` has one version
+3. Who got 8 went right, for every $p > 0$. Going right is worth $8p$, which is more than 2 only for $p > 1/4$. For smaller $p$ the winners give bad advice
+4. The random moves make every one of the $2^k$ patterns of good and bad tiles equally likely. Among those with $g$ good ones, the share that starts with a good one is $\binom{k-1}{g-1} / \binom{k}{g} = g/k$. A network that has understood $g/k$ and is asked for $n$ points takes the good tile every time, although a run with $n$ points may be missing in the log. That would be better than the best run
+5. The rules of chess have no dice, and strong players rarely win from a lost position, so a won game mostly contains good moves. But the opponent is a kind of luck. If the other side overlooks a threat, a bad move gets the label "won"
+6. It has learned to repeat the action in its input. When it acts, this place holds a stand-in, action 0 in our code, so it always names action 0
+7. The points to come. Write the points of the step plus the best planned value of the next tile in their place, and give every action the total that is possible from there. Then the runs of early and late risers have the same number in the middle of the street, and the table can go from one to the other
+:::
