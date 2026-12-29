@@ -78,6 +78,13 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [29](chapters/29-td3/index.qmd) | On a rail with exact values DDPG's critic is 0.84 ± 0.11 too high, 1.95 times what the actor loses (2 by hand). The lower of two critics lowers it by 0.57 ± 0.18, noise in the target by 6.24 ± 0.17. The loss of all five variants is the same within 0.16 | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;8 | about 26&nbsp;min with two processes, tuning and the run for P8 about 24&nbsp;min more |
 | [30](chapters/30-sac/index.qmd) | Soft values of the flat solved exactly. The sampled learner comes within 0.026 of them. On the rail 18 of 20 learners find the best rule, spread and temperature. Pendulum, 6000 moves: −164 ± 1 with the automatic temperature, −142 ± 1 with a wrong sign in its loss | 12&nbsp;of&nbsp;12 | 7&nbsp;of&nbsp;8 | 45 min of processor time, two processes |
 | [31](chapters/31-efficient/index.qmd) | Learning from a fixed memory ends at the best values of the recorded world (within 0.010). Pendulum, 1500 moves: 1, 4, 16 and 32 updates per move end at −1344, −287, −180 and −179, and three remedies gain nothing. With 6400 moves SAC reaches −169, TD3 −236 and PPO −1188. PPO with 192 000 moves reaches −181 in less processor time | 8&nbsp;of&nbsp;8 | 7&nbsp;of&nbsp;10 | 75 min of processor time, two processes, and 30 min with `--later` |
+| [32](chapters/32-dyna/index.qmd) | From the first goal to a short way, 1 to 100 remembered moves per real one need 910 to 14 real moves, but always 1400 to 1800 updates | 11&nbsp;of&nbsp;11 | 1&nbsp;of&nbsp;4 | 15 min |
+| [33](chapters/33-search/index.qmd) | With 1000 simulations a tree is wrong in 3.5 % of the early positions of a small four in a row, random games without a tree in 15.0 % | 9&nbsp;of&nbsp;9 | 2&nbsp;of&nbsp;4 | 9 min |
+| [34](chapters/34-models/index.qmd) | A rod that a weak motor must swing up: random torques −1739, the first learned model −805, after four learned runs −380. The true physics with the same search: −381 | 10&nbsp;of&nbsp;10 | 3&nbsp;of&nbsp;4 | 10 min |
+| [35](chapters/35-ensembles/index.qmd) | A robot that learned from 20 slides stops before the stairs at a cost of 38.5 with one plain network, 5.0 with five that predict a spread, 3.05 at best | 9&nbsp;of&nbsp;9 | 6&nbsp;of&nbsp;6 | 20 min |
+| [36](chapters/36-muzero/index.qmd) | After 3000 games against itself a program with the rules is wrong in 2.3 % of 895 positions of tic-tac-toe with 100 simulations, one that has to imagine the rules in 25.5 %, and the second one in 4.0 % if it gets the rules back | 13&nbsp;of&nbsp;13 | 7&nbsp;of&nbsp;8 | 40 min |
+| [37](chapters/37-dreams/index.qmd) | A robot learns a model of pictures in which balls disappear behind a board, and its actor practises in that model. After 650 runs it catches 2.40 ± 0.21 of 3 balls, the same actor and critic on new runs only 0.84 ± 0.08. With the same number of updates on remembered runs it is 2.23 ± 0.27 | 9&nbsp;of&nbsp;9 | 5&nbsp;of&nbsp;7 | 25 min |
+| [38](chapters/38-latent-planning/index.qmd) | Plans of 5 moves swing the pendulum up if the right value is added at their end, and never without it. With a learned state and value a planner passes −500 after 1600 real moves, SAC after 4800 and a planner with learned physics after 400. At the end SAC is at −370 ± 1 and the latent planner at −511 ± 116, because one of its ten robots fails | 10&nbsp;of&nbsp;10 | 6&nbsp;of&nbsp;9 | 24 min |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -85,7 +92,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Of 135 predictions 32 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 177 predictions 44 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -122,6 +129,18 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [31](chapters/31-efficient/index.qmd#sec-efficient-copies) | At 16 updates batch normalisation repairs less than 50 points of the damage without slow copies | 195 ± 97 |
 | [31](chapters/31-efficient/index.qmd#sec-efficient-shared) | Ten critics make the spread of the critics' errors at least a fifth smaller | 0.86 against 0.77 |
 | [31](chapters/31-efficient/index.qmd#sec-efficient-contest) | TD3 and SAC end within 20 points of each other after 6400 moves | SAC was 67 ahead (58 to 77). After 12 800 moves the difference is gone |
+| [32](chapters/32-dyna/index.qmd#sec-dyna-cost) | After one wall of the solved floor is opened, prioritised sweeping needs at most a quarter of the updates of plain sweeps | 28 % |
+| [32](chapters/32-dyna/index.qmd#sec-dyna-forget) | A notebook that forgets a tenth at every entry keeps at least 80 % of the goals after the way was blocked | 66 %, a difference of 1.8 standard errors |
+| [32](chapters/32-dyna/index.qmd#sec-dyna-forget) | The same notebook has at least 1.5 times the error of complete counts in the slippery flat | 1.2 times |
+| [33](chapters/33-search/index.qmd#sec-search-signs) | A tree that tells everybody the result of the top does not lose to a random player in at least 95 % of 400 games of tic-tac-toe | 94.8 %. It also loses 65 % of the games against perfect play, where at least a third was expected |
+| [33](chapters/33-search/index.qmd#sec-search-measure) | With 30 simulations the move with the most visits is wrong less often than the move with the best average | 19.0 % against 18.2 % in tic-tac-toe, 22.0 % against 20.8 % in four in a row |
+| [34](chapters/34-models/index.qmd#sec-models-horizon) | With the learned model, plans of 40 moves do worse than plans of 20, because errors have more time to grow | −375 against −381. After 800 moves the errors are too small to matter |
+| [36](chapters/36-muzero/index.qmd#sec-muzero-none) | A program that learned with 5 simulations per move instead of 25 is wrong less than twice as often by its first hunch | 23.0 % against 7.2 %, three times as often |
+| [37](chapters/37-dreams/index.qmd#sec-dreams-result) | Practice on free real runs is better than dreams by more than two standard errors, so the errors of the model cost something | 0.12 ± 0.27 more balls |
+| [37](chapters/37-dreams/index.qmd#sec-dreams-promise) | The model promises its actor more than the actor gets | −0.03 ± 0.04 balls |
+| [38](chapters/38-latent-planning/index.qmd#sec-latent-swing) | With a value that is wrong by up to 30, plans of every length stay within 20 of the best value | plans of 3 moves lose 28 and plans of 5 moves 21 |
+| [38](chapters/38-latent-planning/index.qmd#sec-latent-result) | With the learned networks plans of 5 moves are better than plans of 1 by more than two standard errors | 73 ± 55 |
+| [38](chapters/38-latent-planning/index.qmd#sec-latent-result) | Plans of 20 moves are worse than plans of 5 by more than two standard errors | 198 ± 235 worse |
 
 : The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

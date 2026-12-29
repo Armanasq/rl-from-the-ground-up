@@ -1,0 +1,295 @@
+---
+description: "Search a tree of possible games before every move, and check it against the exact answer"
+---
+
+# Thinking ahead {#sec-search .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- solve a small game exactly, from its last positions backwards
+- estimate a position with random games, and say when the estimate stays wrong however many you play
+- write a tree search with a bonus for doubt, and put the right sign on every result
+- test a search against known answers, and explain why a match is a weak test
+:::
+
+You need UCB from [chapter 03](../03-bandits/index.qmd#sec-ucb), values from [chapter 06](../06-values/index.qmd) and policy improvement from [chapter 07](../07-solving/index.qmd#sec-improvement). Nothing of parts III to V is used.
+
+## Play first {#sec-search-game}
+
+You play tic-tac-toe, and your opponent knows nothing but the rules. Before each of its moves it plays some games in its head, from the present position to the end, with moves that are mostly chosen by chance. You decide how many. With 30 it can be beaten. In our test it lost 172 of 400 games against a player who makes no mistake. Find the number at which you can no longer win.
+
+```{ojs}
+//| echo: false
+import {playTree, stepTree, matches} from "./search.js"
+playTree()
+```
+
+The small numbers in the cells are all it has. It took the cell that it had visited most. After the game, the page tells you which moves were mistakes, and it can be sure of that, because tic-tac-toe is small enough to be solved.
+
+## A game with a known answer {#sec-search-exact}
+
+The robot of the last chapters was alone. Here two players take turns, and what is good for one is bad for the other. We always look at a position with the eyes of the player who is to move, and give it the value 1 if this player wins, 0 for a draw and −1 if this player loses. A finished game is then worth −1 or 0, never 1. If there is a full line on the board, the other player has just made it.
+
+Suppose I can move to a position that is worth −1. It is worth −1 for my opponent, who moves next there, so it is worth 1 for me. This change of sign is the only new thing in the equation for the best value:
+
+$$
+v(s) = \max_{a}\; -\,v(s_a) ,
+$$ {#eq-search-minimax}
+
+where $s_a$ is the position after the move $a$. It is the optimality equation of [chapter 07](../07-solving/index.qmd#sec-optimality) for a world without chance in which every second move is made by somebody who wants the opposite. The usual name is **minimax**.
+
+```{.python filename="chapters/33-search/scratch.py"}
+def solve(game, state, known):
+    """The value for the player to move if both sides play perfectly."""
+    if state not in known:
+        value = game.score(state)
+        if value is None:
+            value = max(-solve(game, game.play(state, move), known)
+                        for move in game.moves(state))
+        known[state] = value
+    return known[state]
+```
+
+The code asks a game three things. `score` is the result or `None`, `moves` lists what is allowed, and `play` returns the next position. Everything in this chapter works for any game that can answer them.
+
+Tic-tac-toe has 5478 positions that can come up, and `solve` takes less than a second. The empty board is worth 0, a draw. Our second game is four in a row on a board of 4 × 4, where each mark falls to the lowest free cell of its column. It has 161 029 positions and is a draw as well. This gives us an exact list of the good moves in each position, and we will measure everything against it.
+
+For most games there is no such list. The number of positions grows too fast, as it did for the rooms and flags of [chapter 07](../07-solving/index.qmd#sec-curse). What can one do in a position that has to be decided now?
+
+## Play it out by chance {#sec-search-rollout}
+
+A cheap idea is to try each move many times, let both sides continue at random until the end, and take the move with the best average. Such a random game is called a **rollout** [@sutton2018reinforcement, pp. 183-184].
+
+```{.python filename="chapters/33-search/scratch.py"}
+def rollout(game, state, rng):
+    """The result of one random game, for the player to move in `state`."""
+    sign, value = 1, game.score(state)
+    while value is None:
+        state = game.play(state, rng.choice(game.moves(state)))
+        sign, value = -sign, game.score(state)
+    return sign * value
+```
+
+Take the position below. O is to move. X threatens to complete the right column, so O has to play the corner at the bottom right. But O also has a mark in the middle column, and could complete that one if X looked away.
+
+```
+X O X
+O . X
+. . .
+```
+
+How do random games judge the centre? X answers with one of three cells. In the corner X wins at once, −1 for O. At the bottom left, O then has two moves left, one of which wins and one of which leads to a draw, so the average is $\tfrac12$. At the bottom middle O can block or not, which makes 0 or −1, on average $-\tfrac12$. Together
+
+$$
+\tfrac13\left(-1 + \tfrac12 - \tfrac12\right) = -\tfrac13 .
+$$
+
+The same count for the necessary corner gives $\tfrac13\left(-\tfrac12 - \tfrac12 + 0\right) = -\tfrac13$. Random games can't tell the move that saves O from one that loses to the next move. The other two cells have $-\tfrac23$.
+
+This is no lack of games. The average is right, and it answers another question. It is the value of the move if both players go on at random. To choose the best move by such values is one step of [policy improvement](../07-solving/index.qmd#sec-improvement) on the random policy [@sutton2018reinforcement, p. 184]. The result plays better against a random opponent, and no more is promised. The opponent in these games does not see that he can win.
+
+How often does it matter? We computed the averages of all random games exactly, for each position. We look at the first half of the game, positions with at least half of the cells empty, and only at those in which a mistake is possible. With endless random games the choice is wrong in 10.4 % of them in tic-tac-toe and in 15.4 % in four in a row. No computer time makes these numbers smaller.
+
+## A tree that remembers {#sec-search-tree}
+
+The random games contain the refutation. After the centre, X did win at once in a third of them. One only has to notice it and let X play this move more often. For that the program must remember what happened after the answer of X, and after the answer to the answer. It needs a tree of positions.
+
+**Monte Carlo tree search** builds this tree while it plays. Each simulation has four steps [@sutton2018reinforcement, p. 187].
+
+1. Walk down the tree from the present position, as long as every move of a position has been tried
+2. Add one position that was not in the tree
+3. Play from there to the end by chance
+4. Tell the result to every position on the way
+
+```{mermaid}
+flowchart TB
+  W[walk down] --> A[add one] --> P[play on] --> T[tell all]
+  T --> W
+```
+
+```{.python filename="chapters/33-search/scratch.py"}
+    for _ in range(simulations):
+        path = [root]                                # 1. walk down
+        while not path[-1].untried and path[-1].children:
+            path.append(select(path[-1], c))
+        leaf = path[-1]                              # 2. add one position
+        if leaf.untried:
+            move = leaf.untried.pop(rng.randrange(len(leaf.untried)))
+            leaf.children[move] = Node(game, game.play(leaf.state, move))
+            path.append(leaf.children[move])
+        value = game.score(path[-1].state)           # 3. the result
+        if value is None:                            #    or an estimate
+            value = evaluate(game, path[-1].state, rng)
+        tell(path, value)                            # 4. tell everybody
+```
+
+`evaluate` is `rollout` for now. How should the walk choose? A position whose moves have all been tried is a bandit from [chapter 03](../03-bandits/index.qmd#sec-ucb). Each move is an arm, and each simulation is one pull. We want to spend most pulls on the best arm and still give the others a chance, which is what UCB is made for. Used in a tree it is called UCT [@murphy2025reinforcement, p. 86]. The walk takes the child with the highest
+
+$$
+\frac{W}{N} + c \sqrt{\frac{\ln N_{\text{parent}}}{N}} ,
+$$ {#eq-search-uct}
+
+where $N$ counts the visits of the child and $W$ adds up its results. Tree search and UCT were both published in 2006, and random games had been used to judge positions since 1990 [@sutton2018reinforcement, p. 193].
+
+### Whose result? {#sec-search-sign}
+
+The average in @eq-search-uct is used by the player who chooses between the children. So $W$ must be counted for the player who moves **into** the position. In the tree this player changes from level to level.
+
+```{.python filename="chapters/33-search/scratch.py"}
+def tell(path, value):
+    """`value` is the result for whoever moves next at the end."""
+    for node in reversed(path):
+        value = -value        # good for one, bad for the other
+        node.n += 1
+        node.total += value
+```
+
+The value that arrives belongs to the player who moves next in the new position. The one who moved into it is the other one, so the sign changes before the first entry, and then at each level.
+
+Here are six simulations in the position from above, with $c = 1.4$. In the first four every move of O is tried once. Say O wins the first random game, X the next two, and the fourth is a draw. The random games are ours. The rest follows.
+
+| Move of O | Visits | Average | Bonus | Score |
+|:--|--:|--:|--:|--:|
+| the centre | 1 | 1 | 1.65 | 2.65 |
+| bottom left | 1 | −1 | 1.65 | 0.65 |
+| bottom middle | 1 | −1 | 1.65 | 0.65 |
+| bottom right | 1 | 0 | 1.65 | 1.65 |
+
+: After four simulations. The bonus is $1.4 \sqrt{\ln 4 / 1}$ for all {#tbl-search-four}
+
+The fifth simulation walks to the centre, where X has three untried answers. Say it adds the one at the bottom right. X has won, so no random game is needed. O would be to move, and for O this is −1. The new position gets 1, since X moved into it, and the centre gets −1. Its average falls from 1 to 0, and with $\ln 5 = 1.61$ its score is $0 + 1.4 \sqrt{1.61 / 2} = 1.26$. The corner now has $0 + 1.4 \sqrt{1.61} = 1.78$, and the sixth simulation goes there.
+
+You can continue from here. The first six simulations are the ones of the text, and after that chance decides.
+
+```{ojs}
+//| echo: false
+stepTree()
+```
+
+After a few hundred simulations most visits of the centre go on to the winning answer of X, and its average has fallen far below that of the corner.
+
+### Why the averages become exact {#sec-search-settle}
+
+Think of a position in which each move ends the game. It is a plain bandit, and UCB gives almost all visits to the best move, so the average of all visits goes to the value of the best move. That average, with the opposite sign, is what the position above receives. After a while the position above is a bandit whose arms pay their true values on average, and the argument climbs one level. The numbers of a level settle only after the level below has settled, and so a deep refutation needs many visits.
+
+![Share of 200 searches that choose a good move, in two positions. Random games without a tree stay undecided in the first one and get worse in the second one, where their average prefers a losing corner.](figures/two-positions.svg){#fig-search-positions}
+
+@fig-search-positions shows the position from above and a well-known trap. X has two opposite corners and O the centre. O has to play at a side. The random games prefer the two free corners, with 0.17 against 0.10, and both of them lose. The more of these games one plays, the more certain the mistake becomes.
+
+{{< video media/growth.mp4 title="The trap, O to move, from 6 to 3000 simulations. Left: random games without a tree. The two corners end with the highest average. Right: the tree. X's answer to the corners is found, their averages fall below those of the four sides, and hardly any visit goes there any more" >}}
+
+At the end a move has to be chosen. We take the one with the most visits. The best average is the other obvious choice, and it could belong to a move that was visited a few times and was lucky [@sutton2018reinforcement, p. 187].
+
+## How good is it? {#sec-search-measure}
+
+We drew 400 positions from the first half of each game, let each program decide, and counted how many decisions threw something away.
+
+![Wrong decisions in 400 positions against the number of simulations, with standard errors. The thin line is the exact limit of random games without a tree.](figures/wrong.svg){#fig-search-wrong}
+
+With ten simulations the tree is hardly better than random games alone, because it contains little more than the moves themselves. Beyond a few hundred the random games stay at their limit and the tree goes on. With 1000 simulations random games are wrong in 10.0 % of the positions of tic-tac-toe and in 15.0 % of those of four in a row. The tree is wrong in 0.0 % and 3.5 %. We had expected at most half of the mistakes in four in a row, and it is about a quarter.
+
+The rule of the most visits did not earn its place here. With 30 simulations in tic-tac-toe the most visited move was wrong in 19.0 % of the decisions, the best average in 18.2 %. In four in a row it was 22.0 % against 20.8 %. We had expected the opposite. From 300 simulations on there is hardly any difference.
+
+The dial $c$ was 1.4 until now, which is the $\sqrt 2$ of the theory of [chapter 03](../03-bandits/index.qmd#sec-ucb) for results between 0 and 1. Ours lie between −1 and 1, so the theory would ask for twice as much.
+
+| $c$ | 0 | 0.1 | 0.3 | 1 | 1.4 | 3 | 10 | 100 |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+| tic-tac-toe | 22.2 | 10.2 | 5.2 | 2.0 | 1.5 | 4.0 | 8.5 | 12.5 |
+| four in a row | 26.5 | 16.8 | 14.5 | 8.2 | 7.8 | 8.8 | 13.5 | 17.8 |
+
+: Wrong decisions in % with 300 simulations {#tbl-search-dial}
+
+Without a bonus the tree may never come back to a move that was unlucky once. With a very large one all moves are visited equally often, and the tree is no better than no tree. Between 1 and 3 it matters little.
+
+## The wrong sign {#sec-search-signs}
+
+If a tree search plays badly, look at the signs first. There are several ways to get them wrong, and none of them causes an error message.
+
+- Everybody is told the result as the player at the top sees it. Then X's moves are chosen as if X wanted O to win
+- The sign is changed one step too late, so each average belongs to the opponent
+- The sign is not changed at all
+
+You have written such a program. How would you find out? One idea is to let it play.
+
+```{ojs}
+//| echo: false
+matches()
+```
+
+::: {.cb-rows}
+| Telling | Wrong decisions in % | Won, drawn, lost against chance | Won, drawn, lost against perfect play |
+|:--|--:|--:|--:|
+| the right sign | 1.5 | 385, 14, 1 | 0, 358, 42 |
+| everybody is told the result of the top | 16.8 | 365, 14, 21 | 0, 139, 261 |
+| one step too late | 91.8 | 14, 32, 354 | 0, 11, 389 |
+| never changed | 69.2 | 75, 176, 149 | 0, 105, 295 |
+| no tree at all | 11.8 | 376, 15, 9 | 0, 284, 116 |
+
+: Wrong decisions in 400 positions of tic-tac-toe with 300 simulations, and 400 games against each opponent {#tbl-search-signs}
+:::
+
+Two of the errors are easy to see. The first is not. It lost 21 of 400 games against a random player, which looks like a program that works. Only a comparison shows that something is wrong. The right program lost 1, and the one without a tree 9. The error makes the tree worse than no tree, and it does not go away with time. With 3000 simulations it is still wrong in 20.0 % of the positions, where the right program makes no mistake.
+
+So there are two better tests than a match. Give the program positions whose answer you know, and check that the mistakes disappear when the number of simulations grows.
+
+The table contains a warning in the other direction too. The right program is wrong in 1.5 % of the positions and still lost 42 of 400 games against perfect play. We looked for the place. In 44 of 400 new games it made a mistake, and in all 44 this was its answer to the first mark. If X begins in a corner, O has to take the centre. The refutation of the other answers is five moves deep, and the search was wrong in 26 % of 200 searches with 300 simulations, in 2.0 % with 1000, and in none with 3000. A share of mistakes over many positions says little about a match, in which a single position can come up in every game.
+
+### The same reward twice {#sec-search-twice}
+
+The other classic error belongs to games for one player, in which rewards also come on the way. Each position then gets its own reward plus everything after it. For a final position nothing comes after it. In one published tutorial the instructions let the random game that starts in a finished position return the last reward, and step 4 adds this reward again. It happens only on the first visit of each final position.
+
+Take two moves. The first pays 3 and ends the game. The second pays 2 and then 2 more, 4 in all, and is better. After $n$ visits the average of the first move is $3 + 3/n$ instead of 3. For the first two visits that is more than the 4 of the better move, and then the error fades. It would not show in a long search. It shows if you add up one path by hand.
+
+## Beyond two players and small boards {#sec-search-beyond}
+
+For a single player the sign never changes, and $W$ adds up the rewards from this position on. The results may then have any size, and $c$ has to be chosen to match. If the world answers by chance, as in the slippery flat, a move has several possible next positions. The walk then draws one of them from the model [@murphy2025reinforcement, p. 86], and the average over many visits takes care of the rest.
+
+All this needs a model that can be asked about positions that have not come up. In a game the rules are the model. In [chapter 32](../32-dyna/index.qmd) the model was a notebook, and planning filled a table for all states in the background. A search begins when a decision is needed, thinks about this one position, and can forget everything afterwards [@sutton2018reinforcement, p. 181]. That suits problems with very many states and time to think before each move.
+
+A random game is a poor judge of a position, and in a long game it is also a slow one. But step 3 only asks for a number. The function `evaluate` can be a value function that was learned. AlphaZero uses a network there, which also tells the walk which moves deserve a visit first, and it learns both from games that the search plays against itself [@alphazero2017, p. 3]. In chess it looked at 80 thousand positions per second, against 70 million of the program it was compared with [@alphazero2017, p. 5]. [Chapter 36](../36-muzero/index.qmd) builds a small one on top of the file of this chapter.
+
+## Exercises
+
+1. Some matches lie on the table. Two players take one or two in turn, and whoever takes the last match wins. Find the values of 1 to 7 matches by hand with @eq-search-minimax. What is the rule?
+2. In @tbl-search-four, let the fourth random game end with a win for O instead of a draw. Which move does the fifth simulation visit, and what does that depend on?
+3. Fill in the three functions in `exercise.py` and run it
+4. Set $c = 0$ in the game at the top, by thinking or in the code. Describe a course of the first simulations after which the right move is never visited again
+5. What happens to the averages at the top if $c$ is huge? Which numbers of this chapter do they approach?
+6. Your search has the sign error of the first kind. Which position would you give it to find the error with a single decision? Which positions don't show it?
+7. After your move and the answer of your opponent, the position on the board is already in the tree. What can be kept, and what does it save?
+8. Research question. In which positions does the tree still fail with 100 simulations? Collect them for four in a row and look for something they share, such as the number of moves until the refutation or how many answers don't refute. Write down a guess and test it on positions you have not looked at
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. With 1 or 2 matches the player to move wins, 1. With 3, both moves lead to positions that are worth 1 for the opponent, so −1. With 4 and 5 one can leave 3, so 1, and with 6 one can't, −1. With 7 it is 1. The player to move loses exactly if the number can be divided by 3
+2. The centre and the corner then both have the score 2.65. `max` takes the first one, which was added first. A different order of the untried moves gives a different search, and with few simulations a different move
+3. One way to write them is
+
+```{.python filename="chapters/33-search/solutions.py"}
+def solve(game, state):
+    value = game.score(state)
+    if value is None:
+        value = max(-solve(game, game.play(state, move))
+                    for move in game.moves(state))
+    return value
+
+
+def score(average, n, parent_n, c):
+    return average + c * math.sqrt(math.log(parent_n) / n)
+
+
+def tell(counts, totals, value):
+    for k in reversed(range(len(counts))):
+        value = -value
+        counts[k] += 1
+        totals[k] += value
+```
+
+4. The right move loses its first random game and has the average −1. Any other move whose average stays above −1 is preferred from then on. Without a bonus no visit ever goes back to check
+5. Then the bonus decides everything, and it is highest where the visits are fewest. All moves are visited equally often, at each level. The averages at the top approach the ones of endless random games, $-\tfrac13$ and $-\tfrac23$ in our example. The tree is built and not used
+6. A position in which the player at the top has to stop a threat and has a chance of his own, like the one of @tbl-search-four. Positions in which the best move wins at once don't show it, nor do those in which every move is good
+7. The part of the tree below the two moves, with all its visits. It saves the simulations that have been there already. The averages stay valid because they are counted for the player who moved into each position, and that does not depend on where the top is
+8. There is no solution here. The number of ways to go wrong that look good at random is one candidate
+:::

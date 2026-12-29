@@ -3,7 +3,7 @@
 A course in reinforcement learning, from the mathematics of decisions to reproducible research. You write each algorithm
 yourself, check its parts against exact or hand-computed values before training, and then look for where it breaks.
 
-The course is in preparation. Parts I to V, chapters 00 to 31, are written.
+The course is in preparation. Parts I to VI, chapters 00 to 38, are written.
 
 ## Who it is for
 
@@ -20,6 +20,7 @@ are taught when they are first used.
 | 14–19 | neural networks and PyTorch, DQN, Double and dueling DQN, prioritised replay, distributional RL, Rainbow | written |
 | 20–26 | policy gradients, REINFORCE, actor-critic, A2C and A3C, generalised advantages, TRPO, PPO | written |
 | 27–31 | continuous actions, DDPG, TD3, SAC, learning more from every step | written |
+| 32–38 | Dyna, tree search, learned models and planning, ensembles, AlphaZero and MuZero, world models, planning in a learned state | written |
 
 ## Read and run
 

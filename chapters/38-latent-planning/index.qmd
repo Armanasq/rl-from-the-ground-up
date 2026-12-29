@@ -1,0 +1,367 @@
+---
+description: "Short plans with a value at their end, a learned state that never has to be painted, and what all models of this part were good for"
+---
+
+# Plans in a space of values {#sec-latent-planning .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say what a planner loses because its plans end, and give it back with a value
+- compute how much an error in this value can cost, and show that the limit is reached
+- tell when a longer plan helps and when a better value does
+- build a small TD-MPC, a planner in a learned state that nobody has to paint
+- decide with numbers whether a task needs a model at all
+:::
+
+You need the planner of [chapter 34](../34-models/index.qmd#sec-models-plans), Q-values with a policy from [chapter 28](../28-ddpg/index.qmd) and the world model of [chapter 37](../37-dreams/index.qmd).
+
+## What lies behind the plan {#sec-latent-play}
+
+A robot stands in room 3 of a row of 13. At the left end is a small socket that pays 2, at the right end a charger that pays 10. It knows the rooms perfectly. It makes a plan, carries out the first move, and makes a new plan. A reward one move later counts 0.9 times as much.
+
+Let it drive with plans of 3 moves. Find the shortest plan with which it reaches the charger. Then go back to 1 move and give it the right value.
+
+```{ojs}
+//| echo: false
+import {rowLab, tomorrow, swingLab} from "./values.js"
+rowLab()
+```
+
+With 1 or 2 moves the robot sees nothing that pays and stays where it is. With 3 to 8 it sees the small socket and takes it, which is worth $0.9^2 \cdot 2 = 1.62$ from room 3. It takes 9 moves to see the charger, and the charger is worth $0.9^8 \cdot 10 = 4.30$. Nothing is wrong with its model. The plan ends, and the robot behaves as if the world ended there.
+
+With the right value of every room a plan of one move is enough. The value says what comes later, however late.
+
+So there are two ways to look far. [Chapter 34](../34-models/index.qmd) used long plans and no value, Q-learning uses a value and a plan of one move. Everything in between is possible, and that is where this chapter goes.
+
+## What an error costs {#sec-latent-limit}
+
+A learned value is wrong. How much does this harm the planner, and does a longer plan help?
+
+Let $\hat V$ be the value that the robot believes in, and suppose that it is never off by more than $\varepsilon$. A plan of $H$ moves promises the rewards on the way and $\gamma^H \hat V(s_H)$ at its end. The rewards are right, because the model is. So for every first move $a$ the best promise $\hat Q(s, a)$ is off by at most $\gamma^H \varepsilon$. (If a number in a maximum changes by at most $x$, the maximum changes by at most $x$. It is the argument of [chapter 07](../07-solving/index.qmd).)
+
+The robot takes the move $a$ with the highest $\hat Q$, where $a^*$ would be right. Then
+
+$$
+\begin{aligned}
+Q^*(s, a) &\ge \hat Q(s, a) - \gamma^H \varepsilon \\
+&\ge \hat Q(s, a^*) - \gamma^H \varepsilon \\
+&\ge V^*(s) - 2 \gamma^H \varepsilon .
+\end{aligned}
+$$
+
+With each move it gives away at most $2 \gamma^H \varepsilon$. It plans again after every move and can make the mistake again. The sum over all moves, with discount, is
+
+$$
+V^*(s) - V^{\text{planner}}(s) \;\le\; \frac{2\, \gamma^H \varepsilon}{1 - \gamma} .
+$$ {#eq-latent-limit}
+
+For $H = 1$ this is a well-known limit for a robot that follows its values without planning [@lowrey2019plan, p. 3]. Each further move in the plan makes it smaller by the factor $\gamma$.
+
+### Going tomorrow {#sec-latent-tomorrow}
+
+A paper on planning with learned values for robots gives a smaller limit, with $1 - \gamma^H$ in place of $1 - \gamma$ [@lowrey2019plan, p. 4]. Which one is right? The difference is whether the robot can repeat its mistake after every move or only after $H$ moves. Here is a robot that does it after every move.
+
+It stands in a hall. It can wait, which costs 1.5, or go through the door, which costs nothing. Behind the door it can only go on, and there is nothing to win or to lose there, so the best value is 0 everywhere. The robot believes that the room behind the door is worth 1 and that the room further on is worth −1. Its error is $\varepsilon = 1$. Plans have two moves, and $\gamma = 0.9$.
+
+```{ojs}
+//| echo: false
+tomorrow()
+```
+
+The plan "go, then go" ends further on and promises $0.81 \cdot (-1) = -0.81$. The plan "wait, then go" ends behind the door and promises $-1.5 + 0.81 = -0.69$. So it waits. Now it plans again. It stands in the same hall, and the same plan is best. It will go tomorrow, every day. In the end it has paid $1.5 / (1 - 0.9) = 15$.
+
+@eq-latent-limit allows $2 \cdot 0.81 / 0.1 = 16.2$. The formula of the paper allows $2 \cdot 0.81 / 0.19 = 8.53$, and the robot has lost more than that. The proof in its appendix compares the plan with the trajectory of a robot that plans again at every step, and these two differ [@lowrey2019plan, p. 14]. For a robot that carries out all $H$ moves before it plans again the smaller limit holds. Switch to "after two moves" to see it go.
+
+### How bad is it usually? {#sec-latent-usual}
+
+A limit is about the worst case. We made 300 random worlds with 20 states, three moves in each and rewards on one move out of ten. We gave the robot values that were wrong by the same amount in every state, up or down at random. An error of 100 % is half the distance between the worst and the best state of the world, so big that a robot could as well believe that all states are equal.
+
+![What a robot loses in 300 random worlds, as a share of the best value, averages over all states with two standard errors. The model is right, the value is right except for the error in the legend](figures/worlds.svg){#fig-latent-worlds}
+
+Without a value plans of one move lose 61 % of what was possible. With a value that is wrong by 10 % it is 0.5 %. Longer plans help everywhere. With 8 moves the average loss is below 1 %, whatever the robots believe, because these worlds are small and 8 moves lead to most places.
+
+The averages are far below the limit. But in the worst of the 300 worlds the loss was 99.8 % of what @eq-latent-limit allows, and for every length from 2 to 8 one can build a hall as above in which the limit is reached.
+
+With $\gamma = 0.99$, plans of 5 moves make the limit only 4 % smaller than plans of one move, since $0.99^4 = 0.96$. TD-MPC works with 5 moves [@hansen2022temporal, p. 5]. If short plans help there, the limit does not explain why.
+
+## The pendulum with short plans {#sec-latent-swing}
+
+[Chapter 34](../34-models/index.qmd#sec-models-pendulum) let a robot swing up a pendulum by planning. With the true physics it needed plans of about 15 moves. With 5 moves it never got up. The way up leads through positions that are worse than hanging still, and 5 moves do not show what they are good for.
+
+Now we add a value. For two numbers, angle and spin, we can still compute it. We lay a grid over the two, and do value iteration as in [chapter 07](../07-solving/index.qmd), with weighted averages between the points of the grid. The discount is 0.97. Near the top the result agrees with an exact formula for linear worlds, up to 0.02. A pendulum that hangs still is worth −185.3, and a robot that follows this value without any plan gets −187.2.
+
+Start it with 5 moves and nothing behind the plan. Then add the value. Is one move enough?
+
+```{ojs}
+//| echo: false
+swingLab(FileAttachment("data/value.json").json())
+```
+
+```{.python filename="chapters/38-latent-planning/scratch.py"}
+def imagine_on(model, reward, value, state, plans, gamma):
+    """imagine() of chapter 34 with a discount and with the value of the last state."""
+    states, total = np.repeat(state[None], len(plans), axis=0), np.zeros(len(plans))
+    for t in range(plans.shape[1]):
+        total += gamma ** t * reward(states, plans[:, t])
+        states = model(states, plans[:, t])
+    return total + gamma ** plans.shape[1] * value(states)
+```
+
+The robot repeats the search of chapter 34, three rounds of 100 plans, after every move. We count the discounted sum of the rewards here, since this is what the plans are made for. The best possible one is −185.3.
+
+![Left, the right physics with four kinds of value at the end of the plan. Right, a model with too little or too much gravity. Averages of ten robots with two standard errors, the dotted line is the best value.](figures/swing.svg){#fig-latent-swing}
+
+{{< video media/planners.mp4 title="Three planners that know the physics. The dots are the places where the plan expects the tip of the rod. Five moves without a value never bring it up. Five moves with the value and twenty without it do" >}}
+
+Without a value 5 moves give −235.5, and the robot never gets up. With the right value plans of every length are good. One move already gives −188.0. In plain sums, as in chapter 34, 5 moves give −1220 without the value and −308 with it, and 20 moves without a value −383.
+
+With the right value 20 moves are a little worse than 5, −193.3 against −188.3. The plans are longer, but there are still only 300 of them, and among 20 torques it is harder to find a good series. A longer plan is not free.
+
+And if the value is wrong? We added smooth waves to it. If the waves are up to 10 high, nearly nothing happens. With 30 we had predicted a loss below 20 for every length, and we were wrong. Plans of 3 moves lose 28 on average. Three of the ten robots push against the rod near the bottom until the end, and the others come to rest 11° to 20° beside the top. Plans of 10 and 20 moves lose about 10.
+
+This is the use of a long plan. It protects against a wrong value. If the value is right, the length brings nothing.
+
+### When the model is wrong {#sec-latent-gravity}
+
+So far the model was right. The right side of @fig-latent-swing gives the planner a wrong gravity, while the world stays as it is.
+
+With 60 % of the gravity in the model, 20 moves without a value fail completely. The model says that the motor can lift the rod in one go. The robot pushes as hard as it can, the rod stops 27° from the bottom, and after every look the robot makes the same plan again. This is the hall in which one goes tomorrow, now because of a wrong model. The loss is 70.
+
+Plans of 5 moves with the right value lose less than 6 for every gravity that we tried. The value knows that this is a bad place. The value was computed with the right gravity, so this is the best case. If we compute it from the same wrong gravity, the loss is still below 9. A short plan leaves less room for the errors of the model, and it can afford to be short because of the value.
+
+## A state that only has to be useful {#sec-latent-state}
+
+Nobody gives us the value of a real robot on a grid. It must be learned, and the model as well. **TD-MPC** learns both together, for temporal difference learning and model predictive control [@hansen2022temporal, pp. 2--4].
+
+Its model does not predict what the robot will see. It translates the observation $x$ into a list of numbers $z$ and imagines from there on only in $z$. There are five networks.
+
+$$
+\begin{aligned}
+z &= h(x) && \text{look} \\
+z' &= d(z, a) && \text{imagine a move} \\
+\hat r &= R(z, a) && \text{its reward} \\
+\hat q &= Q(z, a) && \text{all that follows} \\
+\hat a &= \pi(z) && \text{a good move}
+\end{aligned}
+$$ {#eq-latent-networks}
+
+[MuZero](../36-muzero/index.qmd#sec-muzero-latent) has the same idea for games. It has a search tree over a few moves, and here the moves are numbers, so the planner draws whole plans.
+
+```{mermaid}
+%%| fig-cap: "The training looks at the first observation only. All other states are imagined, and each is compared with what the slow copy sees"
+flowchart TB
+  X0["x0"] --> Z0["z0"]
+  Z0 -- "move a0" --> Z1["z1"]
+  Z1 -- "move a1" --> Z2["z2"]
+  Z0 --> P0["reward, Q"]
+  Z1 --> P1["reward, Q"]
+  X1["x1"] -. "slow copy" .-> Z1
+  X2["x2"] -. "slow copy" .-> Z2
+```
+
+How are they trained? We take $H + 1$ observations in a row from the record, look at the first one, and imagine the rest with the moves that were really made. At each imagined state three things are compared [@hansen2022temporal, p. 4]:
+
+- the reward with the one that was paid
+- $Q$ with a target as in [chapter 28](../28-ddpg/index.qmd), the reward plus $\gamma$ times the value of the next state
+- the imagined $z$ with the $z$ that a slow copy of $h$ makes from the real observation
+
+The third part is called **consistency**. It replaces the painter of the last chapter. Nothing asks whether the picture could be painted from $z$, only whether imagining and looking lead to the same place.
+
+There is a cheap way to be consistent. If $h$ gives the same $z$ for everything, nothing is ever wrong. The rewards and the values stand against it, since they cannot be read from a constant, and the slow copy does too. The second version of TD-MPC also makes every group of eight numbers in $z$ positive with the sum 1, so that $z$ cannot grow without limit [@hansen2024tdmpc2, p. 4]. We do the same.
+
+```{.python filename="chapters/38-latent-planning/scratch.py"}
+def latent_loss(model, slow, x, actions, rewards, gamma, fade=0.5, consistency=20.0):
+    """x holds observations in a row, (robots, rows, length + 1, numbers). The model looks at the first and imagines the others."""
+    rows, length = actions.shape[1:3]
+    flat = lambda v: v.flatten(1, 2)                                 # all steps of all rows below each other
+    a, r, later = flat(actions), flat(rewards), flat(x[:, :, 1:])
+    with torch.no_grad():
+        real = slow.encode(later)
+        target = r + gamma * slow.values(real, model.policy(model.encode(later))).min(0)[0]
+    path = [model.encode(x[:, :, 0])]
+    for t in range(length):
+        path.append(model.next(path[-1], actions[:, :, t]))
+    z, imagined = flat(torch.stack(path[:-1], 2)), flat(torch.stack(path[1:], 2))
+    errors = (model.reward(z, a) - r) ** 2
+    errors = errors + ((model.values(z, a) - target) ** 2).sum(0)
+    errors = errors + consistency * ((imagined - real) ** 2).sum(-1)
+    weight = fade ** torch.arange(length).repeat(rows)               # late steps count less
+    return (weight * errors).mean(), z.detach(), weight
+```
+
+The last line returns the imagined states too, because the policy practises on them. It climbs $Q$ as in DDPG, with a small price on its raw output. In a pilot without the price this output grew until the tanh was flat and the policy stopped learning. The policy is needed for the target, where nobody has time to make a plan, and it helps the planner with proposals.
+
+### Weighing plans {#sec-latent-weigh}
+
+The planner of [chapter 34](../34-models/index.qmd#sec-models-plans) kept the ten best plans and took their average. TD-MPC keeps some of the best too, but a better one counts more. A plan with the promise $G_i$ gets the weight
+
+$$
+w_i = \frac{e^{\tau G_i}}{\sum_j e^{\tau G_j}} .
+$$ {#eq-latent-weights}
+
+This rule comes from MPPI, model predictive path integral control [@williams2015model, p. 1; @hansen2022temporal, p. 3]. The number $\tau$ says how strict it is. With $\tau = 1$ and two plans that promise −3 and −1, the second one gets $e^{-1} / (e^{-3} + e^{-1}) = 0.88$. For $\tau = 0$ all kept plans count alike, which is the old rule. For a very large $\tau$ only the best one counts.
+
+Programs subtract the best promise first. The weights do not change by it, and $e^{-2000}$ is 0 for a computer.
+
+```{.python filename="chapters/38-latent-planning/scratch.py"}
+        best, rows = total.topk(keep)
+        weight = torch.softmax(sharp * (best - best[:, :1]), -1)[..., None]
+        chosen = plans.gather(1, rows[..., None].expand(-1, -1, length))
+        mean = (weight * chosen).sum(1, keepdim=True)
+        spread = (weight * (chosen - mean) ** 2).sum(1, keepdim=True).sqrt().clamp(min=0.05)
+```
+
+### Does it learn? {#sec-latent-result}
+
+Ten robots learn the pendulum side by side. The first run is random, 200 moves from hanging, and is followed by 1000 updates. Then comes a run with plans of 5 moves, 200 updates, one for each real move, and so on. The test runs also start from hanging and are not used for learning. A plan is made in 4 rounds of 200 random plans and 20 from the policy, and the best 20 count. The moves get noise with a standard deviation of 0.2, the rewards are divided by 8, and the slow copy moves by 2 % per update. The settings come from pilots with five other robots. After the pilots and before the full run we wrote down nine predictions for this chapter, and six of them held.
+
+![Left, returns in the test runs, averages of ten robots with two standard errors. Right, the finished latent planners with plans of other lengths, with and without the learned value.](figures/learn.svg){#fig-latent-learn}
+
+After 1600 real moves the average is −427, and nine of the ten robots are above −500. At the end eight are between −358 and −397, one is at −505, and one is at −1553. This last one had already reached −490 and lost it again. We do not know why. It pulls the average down to −511.
+
+The policy that belongs to these robots gets only −1322 when it acts alone, 811 ± 150 worse than the planner with the same networks. The search does most of the work. In a second group the same networks never planned, neither in the runs nor in the tests. After 6600 moves three of its ten robots could swing up.
+
+And the value? If the finished robots plan 5 moves without it, they get −1444, a loss of 933 ± 139. Without the value they need long plans, and even 20 moves bring only −875.
+
+With the value the length matters little. We had predicted that 5 moves beat one move, and that 20 are worse than 5 because the errors of the model grow. Neither can be seen. The differences are 73 ± 55 and 198 ± 235, and in the second case a few robots that fail completely decide everything.
+
+## From here to TD-MPC2 {#sec-latent-papers}
+
+A value at the end of a plan is an old idea. Chess programs have always judged the position in which they stop reading. In control with learned values it was worked out by Lowrey and others in 2019, with the true simulator as the model [@lowrey2019plan, pp. 3--4]. TD-MPC learned the model, the reward and the value together in 2022 [@hansen2022temporal, p. 2].
+
+TD-MPC2 kept the plan and made the learning sturdier. It has normalised layers and the groups with the sum 1, five Q-networks, and it predicts rewards and values as distributions over classes, as in [chapter 18](../18-distributions/index.qmd). One setting ran on 104 tasks [@hansen2024tdmpc2, pp. 4--5]. The authors also asked what the plan adds. On 80 tasks learned by one network the policy alone scored 42.2, planning without proposals of the policy 53.7, and both together 54.2 [@hansen2024tdmpc2, p. 8].
+
+::: {.cb-rows}
+| part | here | TD-MPC2 |
+|:---|:---|:---|
+| tasks | one pendulum, three measured numbers | 104 tasks with up to 39 motors |
+| $z$ | 32 numbers | 512 numbers |
+| networks | 15&nbsp;492 numbers for each robot | 5 million, up to 317 million for many tasks |
+| Q | two networks, squared error | five networks, classes |
+| policy | one number, as in DDPG | a distribution with an entropy bonus |
+| plans | 5 moves, 4 rounds of 220 | 3 moves, 6 rounds of 512 |
+| record | up to 2200 moves | up to 14 million |
+
+: The learner of this chapter and the one of the paper [@hansen2024tdmpc2, pp. 4--7, 18, 27] {#tbl-latent-scale}
+:::
+
+So several claims of the papers are not tested here. We cannot say how the method does with pictures or many motors, whether one setting fits many tasks, or whether consistency teaches better than painting. For the last one the pendulum is too easy. Its three numbers all matter, and there is nothing to leave out.
+
+## With or without a model {#sec-latent-part}
+
+Does a model save real moves, and what does it cost? We let four kinds of learners do the same task, the pendulum from hanging in runs of 200 moves, with ten robots of each kind.
+
+- SAC from [chapter 30](../30-sac/index.qmd), without a model
+- the networks of this chapter, without plans
+- the latent planner
+- the planner of [chapter 34](../34-models/index.qmd#sec-models-swing) with learned physics and plans of 20 moves
+
+::: {.cb-rows}
+| learner | real moves until the average is above −500 | computing time until then | return at the end | gravity 20 % lower | 20 % higher |
+|:---|---:|---:|---:|---:|---:|
+| SAC | 4800 | 9 s | −370&nbsp;±&nbsp;1 after 8000 | −260&nbsp;±&nbsp;1 | −389&nbsp;±&nbsp;19 |
+| latent, no plans | not in 6600 | – | −1093&nbsp;±&nbsp;169 after 6600 | −1110&nbsp;±&nbsp;204 | −1090&nbsp;±&nbsp;165 |
+| latent planner | 1600 | 31 s | −511&nbsp;±&nbsp;116 after 2200 | −272&nbsp;±&nbsp;6 | −718&nbsp;±&nbsp;136 |
+| learned physics | 400 | 20 s | −380&nbsp;±&nbsp;1 after 1000 | −262&nbsp;±&nbsp;1 | −444&nbsp;±&nbsp;63 |
+
+: Four learners on one pendulum. Computing time is for one robot on one processor core. In the last two columns the world changes after the learning, and nobody learns again {#tbl-latent-milestone}
+:::
+
+The learned physics needs a twelfth of the real moves of SAC, the latent planner a third. If the median counts and not the average, so that one bad robot does not decide, it is 400 and 1000 moves against 4400.
+
+With enough moves SAC is as good as the learned physics, and all its ten robots succeed. The latent planner is less reliable.
+
+SAC computes least. But one move of a real pendulum lasts 0.05 seconds, so 4800 moves are 240 seconds, 1600 are 80 and 400 are 20. On a real machine both planners would be done before SAC, in a fast simulator SAC comes first. (The computing times are rough. In two runs of the same program they differed by up to a half.)
+
+After learning, SAC decides with one pass through a small network. The latent planner imagines 4400 moves for each real one, the learned physics 6000. In the TD-MPC paper a simulated walker took 5.6 hours for 500&nbsp;000 steps and SAC 1.4 hours, but TD-MPC needed fewer steps, and until the task was solved both took about half an hour [@hansen2022temporal, p. 9].
+
+How much does a wrong model hurt? With less gravity the task gets easier for everybody. A planner that knows the new physics gets −273, and all kinds of learners that could swing up are as good. With more gravity it gets −353. SAC loses 36 ± 19 against it, the learned physics 90 ± 63, the latent planner 365 ± 136. We had predicted that SAC loses least. On average it does, but between SAC and the learned physics this may be luck.
+
+The comparison is not fair in every respect. The learned physics is told the rule for the reward, and the others must learn it. This may explain a part of its lead. We did not test it. SAC has the settings of chapter 30, where the temperature 0.01 was the best. The settings of the latent planner come from pilots on this same task with other robots. SAC and both latent learners make about one update for each real move.
+
+### The whole part in one table {#sec-latent-table}
+
+::: {.cb-rows}
+| chapter | the model | what it is used for | what it brought | what it cost |
+|:---|:---|:---|:---|:---|
+| [32](../32-dyna/index.qmd), Dyna-Q | a notebook of moves that were made | more updates of a Q-table | in a maze 27 instead of 3602 real moves from the first goal to a short way | 51 updates for each move, and old notes mislead when a wall moves |
+| [33](../33-search/index.qmd), tree search | the rules of a game | a search before each move | four in a row, 3.5 % wrong decisions instead of 15.0 % with random games alone | 1000 simulated games for each decision |
+| [34](../34-models/index.qmd), planning with CEM | a network for the next state | plans of 20 moves | the pendulum after 800 real moves as good as with the true physics, −380 | 6000 predictions for each move |
+| [35](../35-ensembles/index.qmd), PETS | five networks that know their spread | plans in many futures | cost 5.0 instead of 38.5 for a slide with stairs behind it, but worse on the pendulum | five times the training |
+| [35](../35-ensembles/index.qmd#sec-ensembles-branches), short dreams | the same | examples for DQN | on the pole nothing, not even with the true physics | the training of the model |
+| [36](../36-muzero/index.qmd), AlphaZero | the rules | a search that teaches a network | tic-tac-toe, 2.3 % wrong decisions with 100 simulations | 25 simulations for each move of 3000 games |
+| [36](../36-muzero/index.qmd#sec-muzero-latent), MuZero | learned, only for rewards, values and moves | the same | 25.5 % wrong after the same 3000 games | about four times as long as with the rules |
+| [37](../37-dreams/index.qmd), Dreamer | learned, paints the picture | practice for actor and critic | 2.40 of 3 balls after 650 runs. Without a model 16&nbsp;000 runs for 2.45 | 12 minutes of computing, against 5 for the learner without a model |
+| 38, TD-MPC | learned, only for rewards, values and its own next state | plans of 5 moves and a value | a third of the real moves of SAC on the pendulum | less reliable, more than SAC to compute |
+
+: The models of chapters 32 to 38, all in our small versions {#tbl-latent-part}
+:::
+
+The rows cannot be ranked. Only chapters 34, 35 and 38 share a task, the pendulum, and chapter 35 stopped there after one learned run. Tic-tac-toe is in two rows with equal games and simulations. In all other cases compare a method only with its opponent in the same row.
+
+### When a model is worth it {#sec-latent-when}
+
+Four conditions speak for a model.
+
+- Real moves are expensive and computing is cheap. If the world is a fast simulator, the learner without a model is simpler and in the end at least as good, here and in [chapter 37](../37-dreams/index.qmd#sec-dreams-result)
+- The rule of the world is easier to learn than what to do in it. For the pendulum 400 moves are enough for the physics. In tic-tac-toe it was the other way round. MuZero judged positions well enough and imagined them badly
+- The true model would help. Test this first if you have a simulator. On the pole it did not, and then there is little to hope for from a learned one
+- The errors are small where the plans go. A planner looks for the mistakes of its model, as in chapters [34](../34-models/index.qmd#sec-models-exploit) and [36](../36-muzero/index.qmd#sec-muzero-compare), and short plans with a value give it less room
+
+These are lessons from small worlds. They do not say which method wins on a large robot.
+
+## What to remember {#sec-latent-end}
+
+- A plan behaves as if the world ended where it ends. A value at its end repairs this
+- If the value is wrong by up to $\varepsilon$ and the model is right, a planner that plans after every move loses at most $2\gamma^H\varepsilon/(1-\gamma)$. This limit can be reached
+- With the right value the length of the plan hardly matters. With a wrong one longer plans protect, as long as the model is good
+- TD-MPC learns a state that has to predict rewards, values and its own next state. It never paints an observation
+- On our pendulum both planners needed fewer real moves than SAC. SAC needed less computing, and at the end it was more reliable than the latent planner
+
+## Exercises {#sec-latent-exercises}
+
+1. The charger in the row of rooms pays 10 in room 12, the small socket 2 in room 0, and $\gamma = 0.9$. From which rooms is the small socket the right goal? Check your answer for room 3 with the first playable part
+2. Fill in the three functions in `exercise.py` and run it
+3. A robot plans with $H = 3$ and $\gamma = 0.95$. Its value is off by at most 2. How much can it lose at most? Would a value that is half as wrong help more than plans of 6 moves?
+4. Somebody adds 100 to the learned value of every state. What does this do to the plans? What does it do to @eq-latent-limit, and how would you repair the limit?
+5. In @eq-latent-networks nothing says that $z$ contains the angle. How would you find out whether it does?
+6. Remove the consistency from `latent_loss` with `consistency=0`. Which parts of the loss still tell the model how the world moves? Make a guess, then run it for three robots
+7. The robot in the hall waits forever. Give two changes of the planner that cure it, and say what each of them costs
+8. Research question. How wrong must a model be before its plans are worse than the policy that was learned next to it? Find a measure of the error that you can compute during the training, and use it to choose the length of the plan. Say before you start with which result you would give up the idea
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. From room $r$ the charger is worth $10 \cdot 0.9^{11 - r}$ and the socket $2 \cdot 0.9^{r - 1}$. In room 1 this is 3.49 against 2. So the charger is right everywhere, even next to the socket
+2. One way to write them is
+
+```{.python filename="chapters/38-latent-planning/solutions.py"}
+def promise(rewards, end_value, gamma):
+    return sum(gamma ** t * r for t, r in enumerate(rewards)) + gamma ** len(rewards) * end_value
+
+
+def weigh(promises, sharp):
+    top = max(promises)
+    powers = [math.exp(sharp * (p - top)) for p in promises]
+    return [p / sum(powers) for p in powers]
+
+
+def first_move(new, reward, value, length, gamma, state):
+    def best(s, left):
+        return value[s] if left == 0 else max(after(s, a, left) for a in range(len(new[s])))
+
+    def after(s, a, left):
+        return reward[s][a] + gamma * best(new[s][a], left - 1)
+
+    promises = [after(state, a, length) for a in range(len(new[state]))]
+    return promises.index(max(promises))
+```
+
+3. $2 \cdot 0.95^3 \cdot 2 / 0.05 = 68.6$. Halving the error halves this. Three more moves multiply it by $0.95^3 = 0.86$. The better value helps more
+4. Nothing. Every plan of $H$ moves gets the same $\gamma^H \cdot 100$, and the order of the plans stays. The limit grows without reason. Only the error that is left after the best shift counts, which is half the distance between the largest and the smallest error
+5. Freeze the network, collect observations, and train a small reader from $z$ to the sine and cosine of the angle, as in [chapter 37](../37-dreams/index.qmd#sec-dreams-inside). Compare it with a reader on an untrained network
+6. The rewards and the Q-values at the imagined states. They are compared with real rewards, so a $z$ that has gone astray gives wrong ones. This is how MuZero does it. What comes out for the pendulum we have not tested
+7. It can make all moves of a plan before it plans again. Then it reacts late to surprises, and in chapter 34 this was costly. Or it can repair the value, for example by learning from its own waiting. A value learned from this robot would soon say that the hall is bad if one waits in it, but that takes many moves
+8. There is no solution here. [Chapter 35](../35-ensembles/index.qmd#sec-ensembles-length) has a rule for the length of a dream that can serve as a start, and shows how far such limits can be from the truth
+:::

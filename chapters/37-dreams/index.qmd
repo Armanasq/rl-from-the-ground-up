@@ -1,0 +1,352 @@
+---
+description: "A robot that learns a model from pictures, keeps the hidden part of the world in its memory, and practises with closed eyes"
+---
+
+# Learning in a dream {#sec-dreams .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say what a model has to remember if one picture does not show everything
+- derive the evidence lower bound, and compute it by hand for a small case
+- tell why a model may ignore the one thing that matters in a picture
+- build a world model with a memory and drawn notes, and check what it knows about the hidden part of the world
+- train an actor and a critic inside the model, and find out whether the dreams were needed
+:::
+
+You need the actor and the critic of [chapter 22](../22-actor-critic/index.qmd), networks from [chapter 14](../14-networks/index.qmd) and the idea of short dreams from [chapter 35](../35-ensembles/index.qmd#sec-ensembles-branches). Everything about memory and about probabilities of pictures is explained here.
+
+## Behind the board {#sec-dreams-play}
+
+Balls fall down a shaft, one after the other. You move a tray at the bottom by one column to the left or to the right, and each ball that lands on it pays 1. A ball starts in any of the five columns. It falls straight, or drifts to one side by one column per row, and bounces off the walls. In rows 3 and 4 it is behind a board.
+
+Play a round with the camera on. Then let the camera go off after the first two pictures of every ball, and play again.
+
+```{ojs}
+//| echo: false
+import {catchGame, boundLab, dreamLab} from "./dreams.js"
+catchGame()
+```
+
+You can catch balls that you do not see. After two pictures you know where the ball will be in every later row, and you know where your tray is because you moved it yourself. While the camera is off you play in your head, by the rules of the shaft.
+
+The robot of this chapter gets the pictures, 25 pixels each, and the rewards. It does not know that there is a ball, a tray or a board. It has to find a description of the world in which it can go on without pictures, as you did, and then it learns to catch balls in there.
+
+## A picture is not a state {#sec-dreams-state}
+
+In all models of the last chapters the state was given. Here the third picture of every ball shows the tray and nothing else. So the picture is not a state in the sense of [chapter 04](../04-markov/index.qmd). What comes next depends on earlier pictures.
+
+How much does it matter? We computed three numbers. Random moves catch 0.60 of the three balls of a run. A robot whose move depends only on the picture in front of it catches at most 2.44, even if it uses the position of its tray as a reminder. With a memory all three balls can be caught, always.
+
+[Chapter 62](../62-memory/index.qmd) treats such worlds in general. Here we need one idea from it. A network can carry a list of numbers from step to step, its **memory** $h$, and compute the next list from the last one and from what is new. Nobody says what the numbers should mean. Training makes them useful.
+
+What should the training be? With rewards only, the robot would have to find out about the board from a caught ball now and then. The pictures contain far more. If it learns to say which picture comes next, it must know about the ball, the drift and the walls. That is our plan, and it needs some preparation, because the next picture cannot always be known. Where the next ball starts is chance.
+
+## One picture and one note {#sec-dreams-evidence}
+
+Forget time for a moment. There is one picture $x$. We imagine that it was made in two steps. First somebody drew a short note $z$ from a list of possible notes, with the probabilities $p(z)$. Then the picture was made from the note, with the probabilities $p(x \mid z)$. The note could say "ball in column 2, tray in column 4". We never see it.
+
+A model of this kind is good if it gives a high probability to the pictures that really occur. This probability is called the **evidence**. It is the sum over all notes,
+
+$$
+p(x) = \sum_z p(z)\, p(x \mid z) .
+$$ {#eq-dreams-evidence}
+
+We would like to raise $\ln p(x)$ by gradient ascent. The trouble is the sum. Our model will write four letters for each picture, each out of eight. This gives 4096 notes, and for a run of 15 pictures $4096^{15}$ series of notes. Most of them explain the picture badly and add nothing. We should only look at notes that fit.
+
+So we need a second network that looks at the picture and proposes notes. Let $q(z)$ be its probabilities. How do we get from @eq-dreams-evidence to something that uses $q$? Bayes' rule says which notes fit, $p(z \mid x) = p(z)\, p(x \mid z) / p(x)$. We solve it for $p(x)$ and take the logarithm. For every note
+
+$$
+\ln p(x) = \ln \frac{p(z)\, p(x \mid z)}{p(z \mid x)} .
+$$
+
+The left side does not depend on the note. We may therefore average the right side over any distribution, and we take $q$. We also multiply and divide by $q(z)$ and split the logarithm in two:
+
+$$
+\ln p(x) = \sum_z q(z) \ln \frac{p(z)\, p(x \mid z)}{q(z)} + \sum_z q(z) \ln \frac{q(z)}{p(z \mid x)} .
+$$ {#eq-dreams-split}
+
+The second sum is the Kullback-Leibler divergence of [chapter 25](../25-trust/index.qmd#sec-trust-behaviour), $\mathrm{KL}(q, p(\cdot \mid x))$. It is never negative. To see this, use that $\ln u \le u - 1$ for all $u$. Then $\sum q \ln (p/q) \le \sum q\,(p/q - 1) = 1 - 1 = 0$, and the divergence is minus this sum.
+
+If we leave out something that is not negative, the rest can only be too small. The first sum is the **evidence lower bound**. Split once more, it has two parts that can be read:
+
+$$
+\ln p(x) \;\ge\; \underbrace{\sum_z q(z) \ln p(x \mid z)}_{\text{how well the notes explain } x} \;-\; \underbrace{\mathrm{KL}(q, p)}_{\text{price of the notes}} .
+$$ {#eq-dreams-bound}
+
+This is the bound of Kingma and Welling [@kingma2014auto, p. 3]. No sum over all notes is left. Draw a note from $q$, look how probable the picture is under it, and subtract how far $q$ has moved away from the notes that the model expected without looking.
+
+### A light under the door {#sec-dreams-lamp}
+
+A robot stands before a door. In 20 % of all evenings somebody is at home, and then there is light with probability 0.9. If nobody is at home the light may have been forgotten, with probability 0.3. The robot sees light.
+
+The note is "at home" or "nobody". The evidence is $0.2 \cdot 0.9 + 0.8 \cdot 0.3 = 0.42$, and $\ln 0.42 = -0.868$. By Bayes' rule somebody is at home with probability $0.18 / 0.42 = 3/7$.
+
+Suppose the robot does not know this and says one half. The light is explained with $0.5 \ln 0.9 + 0.5 \ln 0.3 = -0.655$. The price is $0.5 \ln (0.5 / 0.2) + 0.5 \ln (0.5 / 0.8) = 0.223$. The bound is −0.878, too low by 0.010. This is exactly the divergence between one half and 3/7. Move $q$ and see what each part does.
+
+```{ojs}
+//| echo: false
+boundLab()
+```
+
+If $q$ says "at home" for sure, the light is explained best, and the price is highest. The bound touches the evidence only at $q = 3/7$. So one number does two jobs. If we raise the bound by changing $q$, the robot learns to infer what it cannot see. If we raise it by changing $p$, the model learns the world.
+
+```{.python filename="chapters/37-dreams/scratch.py"}
+def bound(prior, chance, q):
+    """prior[z], chance[z] = p(picture | z), and any q[z]."""
+    used = q > 0
+    prior, chance, q = prior[used], chance[used], q[used]
+    painted, price = (q * np.log(chance)).sum(), (q * np.log(q / prior)).sum()
+    return painted - price
+```
+
+## Is the ball worth its price? {#sec-dreams-price}
+
+Minus the logarithm of a probability is a **surprise**, measured in nats. Something certain has the surprise 0, one case out of five has $\ln 5 = 1.61$. Minus the bound is then the surprise by the picture, given the note, plus the price of the note. The price is a surprise too. It says how unexpected the note was.
+
+Now take a ball in one of five columns. A note that names the column costs $\ln 5 = 1.61$ nats, since without looking each column has the probability 1/5. What does it bring? That depends on how we measure errors in the picture. There are two usual ways.
+
+- Half the sum of squared errors, as in [chapter 14](../14-networks/index.qmd). Without a note the best painting has 0.2 in all five pixels. The error is $(0.8^2 + 4 \cdot 0.2^2)/2 = 0.4$. With the note it is 0. The note saves 0.4 and costs 1.61
+- The surprise. A pixel is 1 with the painted probability. Without a note this gives $-\ln 0.2 - 4 \ln 0.8 = 2.50$, and with the note 0. The note saves 2.50 and costs 1.61
+
+With squared errors the model should forget the ball, and so it does. We trained ten small networks of each kind on a single row of pixels with one note out of eight. There one can add up all eight notes and use the exact bound. With squared errors the painted ball was in the right column in 20&nbsp;% of the pictures, which is chance. With the surprise it was in 99&nbsp;%.
+
+The networks with squared errors have not failed. They have found the best solution of the task that we gave them. The bound does not know that this pixel is the one that pays. Murphy names small moving objects as what a model of limited size will leave out in favour of the background [@murphy2025reinforcement, p. 102]. The authors of Dreamer write that individual pixels may matter in games, and that the price then needs a small weight so that fine details survive [@hafner2023mastering, p. 5].
+
+We use the surprise from here on, for pixels and for rewards, which are 0 or 1 as well.
+
+## One note after the other {#sec-dreams-time}
+
+Now back to the falling balls. For each picture $x_t$ the model writes a note $z_t$, and between the pictures it has its memory $h_t$. A step consists of these parts, each a small network:
+
+$$
+\begin{aligned}
+h_t &= f(h_{t-1}, z_{t-1}, a_{t-1}) && \text{remember} \\
+p(z_t \mid h_t) & && \text{guess the note} \\
+q(z_t \mid h_t, x_t) & && \text{look at the picture} \\
+p(x_t \mid h_t, z_t),\; p(r_t \mid h_t, z_t) & && \text{paint and pay}
+\end{aligned}
+$$ {#eq-dreams-model}
+
+The memory $f$ has gates. From $h$, $z$ and the action a network proposes a new memory, and a second one says for each number how much of the old one to keep. [Chapter 62](../62-memory/index.qmd) builds such gates. The chances of the notes are mixed with 1 % of an even choice, so that none of them is 0. This is the recurrent state-space model of PlaNet [@hafner2019learning, p. 4]. The guess is called the **prior** and the look the **posterior**. The pair $(h_t, z_t)$ is the state of the model.
+
+```{mermaid}
+%%| fig-cap: "One step of the model. With open eyes the note comes from the picture, in a dream it comes from the guess"
+flowchart TB
+  S["state<br>h, z"] --> R["remember"]
+  A["action"] --> R
+  R --> H["new memory h"]
+  H --> G["guess"] -- "closed eyes" --> Z["new note z"]
+  X["picture"] --> L["look"]
+  H --> L
+  L -- "open eyes" --> Z
+  G <-. "price" .-> L
+  H --> P["paint, reward"]
+  Z --> P
+```
+
+Why two parts? The memory is computed without chance, so it can hold something over many steps without damage. But a memory without chance has one future only, and where the next ball starts has five. The notes bring this in. The authors tried both parts alone, and neither was enough [@hafner2019learning, pp. 4, 6].
+
+For the bound nothing new is needed. All notes of a run together are one large note. Its probability is the product of the probabilities of the single notes, and the logarithm turns the product into a sum. So @eq-dreams-bound becomes
+
+$$
+\ln p(x_{1:T}) \ge \mathbb{E}_q \sum_{t=1}^{T} \Bigl[ \ln p(x_t \mid h_t, z_t) - \mathrm{KL}\bigl(q(\cdot \mid h_t, x_t),\, p(\cdot \mid h_t)\bigr) \Bigr] ,
+$$ {#eq-dreams-sequence}
+
+and the rewards are treated like further pixels. The sum of the whole expression with a minus sign is our loss. To make sure that the code computes this and nothing else, we built a tiny model with three possible notes and let it see three pictures. Then there are only 27 series of notes, and we can add up the evidence directly. It is $\ln p = -7.255$. The bound, also by adding up, is −9.268, and the gap agrees with the divergence in @eq-dreams-split to six digits. The loss of the program, averaged over 20 000 draws, agrees with the bound within its standard error.
+
+One loss remains even for perfect networks. The look at step $t$ knows the pictures up to $t$ and not the later ones. If light is seen on two evenings, both speak for somebody at home, and a note after the first evening cannot know the second. In the example of the door, with two evenings and one note for both, this costs 0.148 nats. For our robot it is fine, because it has to act before it sees the future too.
+
+### Two details of the training {#sec-dreams-details}
+
+The note is a draw, and a draw has no slope. If one column is drawn instead of another, nothing changes a little. We use a trick. Forwards, the note consists of zeros and ones. Backwards, we pretend that it was the list of probabilities $p$.
+
+```{.python filename="chapters/37-dreams/scratch.py"}
+def draw(logs):
+    """One class for each group, as ones and zeros, with the slope of p."""
+    p = logs.exp()
+    pick = torch.multinomial(p.flatten(0, -2), 1).view(p.shape[:-1])
+    return (F.one_hot(pick, p.shape[-1]) + p - p.detach()).flatten(-2)
+```
+
+`detach` cuts the slope, so `p - p.detach()` is 0 with the slope of $p$. If what follows is linear in the note, this is the slope of the average. Our painter is not linear, so the slope is wrong to some degree. This can be seen. In the experiment with a single row of pixels, networks that draw their note and use the pretended slope find the ball in 61&nbsp;% of the pictures, where the exact sum over all notes gave 99&nbsp;%. With 4096 notes per picture we cannot add up all of them, so we use the trick and check afterwards what the model has learned. The second version of Dreamer uses 32 groups of 32 classes with this trick [@hafner2021mastering, pp. 3-4]. We have 4 groups of 8.
+
+The second detail is the price. It can be lowered from both ends. The guess can move towards the look, and that is learning. The look can also move towards the guess, which means to write only what was expected. At the start the guess is worthless, and a look that follows it stops looking. DreamerV2 therefore splits the price and gives 80 % of the slope to the guess [@hafner2021mastering, p. 4].
+
+```{.python filename="chapters/37-dreams/scratch.py"}
+    price = (balance * kl(posterior.detach(), prior)
+             + (1 - balance) * kl(posterior, prior.detach()))
+```
+
+## What does it know about the ball? {#sec-dreams-inside}
+
+Ten robots learned such a model, each from 650 runs of its own. How they chose their moves comes later. Here we only look into the finished models.
+
+For this world we know how good a model can be. In the first picture of a run the tray is somewhere, that is $\ln 5 = 1.61$ nats. Each ball starts somewhere, 1.61 again. In the second row the drift shows. In the three middle columns three things can happen, and $\ln 3 = 1.10$. At a wall two of the three drifts lead to the same column, and the surprise is 0.64 on average. Together this gives $(3 \cdot 1.10 + 2 \cdot 0.64)/5 = 0.91$. All later pictures of the ball are certain. A run with three balls therefore contains 9.18 nats of news, and no model can do with less.
+
+On 500 new runs our models need 14.5 on average, the best of them 12.2 and the worst 19.0. Where are the 5.3 nats that they lose?
+
+![Left, the price of the notes for each row of the ball, for ten robots, and the news that the picture really contains. Right, how often a simple reader finds the column of the ball in the state of the model.](figures/inside.svg){#fig-dreams-inside}
+
+@fig-dreams-inside shows on the left that the models pay where there is news, and that they pay too much. It is 2.08 nats in place of 1.61 in the first row and 1.44 in place of 0.91 in the second. This makes 3 nats for three balls, more than half of the loss. Behind the board they pay 0.02, so they know that nothing new will be seen there.
+
+And the ball that nobody sees? We froze the models and trained a reader on their states, a single layer that has to name the column of the ball. In the first two rows it is right in 98&nbsp;% and 99&nbsp;% of the cases. In rows 3 and 4, behind the board, it is right in 77&nbsp;% and 59&nbsp;%. A network with random weights also carries some traces of old pictures, so we asked the same reader to work with untrained models. It reaches 29&nbsp;% and 33&nbsp;%, and chance is 20&nbsp;%. So the training has put the hidden ball into the state, although nobody told the model that there is one.
+
+The hardest test is the one that you took in the game. The model sees the first two pictures of a ball, then we close its eyes and tell it the moves only. Three steps later we ask where the ball is on the picture that it paints. It is right in 87&nbsp;% of the cases in which the ball misses the tray. Its own tray is in the right place in 99&nbsp;%.
+
+That is more than the 59&nbsp;% of the reader one step earlier. The state contains the ball in a form that the networks of the model can use and a single layer cannot fully read. A reader that fails proves little. One that succeeds, where it fails on the untrained network, proves something.
+
+You can go into one of these models. It belongs to the robot with the middle result of the ten. Watch it for one ball, then close its eyes and steer the tray in its dream. New balls keep coming, although no world is there.
+
+```{ojs}
+//| echo: false
+dreamLab(FileAttachment("data/dream.json").json())
+```
+
+{{< video media/dream.mp4 title="Left the shaft with the board taken away, in the middle what the camera sees, right what the model paints. After the second picture of each ball the model has its eyes closed. Both trays follow the same moves" >}}
+
+## Practice with closed eyes {#sec-dreams-practice}
+
+The inside of the model is a world of its own, with states, actions and rewards. An actor and a critic can live in it. Both are small networks that take the state $(h, z)$ of the model. No picture has to be painted for them.
+
+A dream begins in a state from a real run, as in [chapter 35](../35-ensembles/index.qmd#sec-ensembles-branches). From there the actor draws a move, the model draws the next note from its guess, and so on for 12 steps.
+
+```{.python filename="chapters/37-dreams/scratch.py"}
+        for _ in range(length):
+            actions.append(choose(actor, states[-1]))
+            state = model.dream(state, actions[-1])
+            states.append(torch.cat(state, -1))
+            rewards.append(torch.sigmoid(model.pay(states[-1]))[..., 0])
+```
+
+At the end of the dream there may be a ball in the air. The critic says what the last state is worth. We use the λ-return of [chapter 12](../12-traces/index.qmd#sec-mixture), which mixes all lengths, computed from the last step backwards:
+
+$$
+G_t = r_{t+1} + \gamma \bigl[ (1 - \lambda)\, V(s_{t+1}) + \lambda\, G_{t+1} \bigr] , \qquad G_{\text{end}} = V(s_{\text{end}}) .
+$$ {#eq-dreams-returns}
+
+Two rewards 0 and 1, the values 9, 2 and 4 for the three states and $\gamma = \lambda = 0.5$ give $1 + 0.5 \cdot 4 = 3$ for the second step and $0 + 0.5\,(0.5 \cdot 2 + 0.5 \cdot 3) = 1.25$ for the first. The critic learns to predict $G_t$. The actor makes a move more likely if $G_t$ was higher than the critic had thought, with a bonus for keeping its options open ([chapter 22](../22-actor-critic/index.qmd#sec-critic-entropy)). We use $\gamma = \lambda = 0.95$ and the weight 0.05 for the bonus.
+
+```{.python filename="chapters/37-dreams/scratch.py"}
+    values = each(critic, states)[..., 0]
+    returns = mixed_returns(rewards, values.detach(), gamma, lam)
+    logs = torch.log_softmax(each(actor, states[:-1]), -1)
+    chosen = logs.gather(-1, actions[..., None])[..., 0]
+    entropy = -(logs.exp() * logs).sum(-1)
+    advantage = returns - values[:-1].detach()
+    critics = ((values[:-1] - returns) ** 2).mean() / 2
+    return critics - (advantage * chosen).mean() - bonus * entropy.mean()
+```
+
+The whole program begins with 50 runs of random moves. Then it repeats three things. Make 40 updates of the model from everything recorded so far, each followed by 64 dreams and one update of the actor and the critic. Play 10 real runs with the new actor. Add them to the record.
+
+## Were the dreams needed? {#sec-dreams-result}
+
+After 60 rounds the robot has played 650 runs. It catches 2.40 balls of 3, averaged over ten robots, and seven of the ten catch more than any robot without a memory could. Is this good, and what is it due to? A program with so many parts needs opponents that differ in one part only.
+
+- *New runs*. The same model and the same actor and critic, but they learn from the real steps. The rule of the policy gradient holds for steps of the present policy, so each run is used once and then too old ([chapter 21](../21-reinforce/index.qmd))
+- *Replay*. The same model, and a network for action values that learns off-policy from the recorded steps, as in [chapter 15](../15-dqn/index.qmd), with as many updates as the dreamer
+- *Free runs*. The true shaft in place of the dream. The runs for the practice are not counted. This shows what the errors of the model cost
+- *No model*. The memory, the actor and the critic learn together from the rewards alone, and get as many runs as they like
+- *The rules*. A planner that knows the rules of the shaft and sees the pictures. It catches 3 of 3
+
+![Caught balls with the best move of the actor, averages of ten robots with two standard errors on each side, which are left out for the free runs. The upper dashed line is the planner with the rules, the lower one the most that is possible without a memory.](figures/curves.svg){#fig-dreams-curves}
+
+| practice | real runs | caught | minutes |
+|:--|--:|--:|--:|
+| dreams | 650 | 2.40&nbsp;±&nbsp;0.21 | 12 |
+| replay | 650 | 2.23&nbsp;±&nbsp;0.27 | 5 |
+| free runs | 650 | 2.52&nbsp;±&nbsp;0.17 | 14 |
+| new runs | 650 | 0.84&nbsp;±&nbsp;0.08 | 5 |
+| no model | 38&nbsp;400 | 3.00&nbsp;±&nbsp;0.00 | 5 |
+
+: Balls caught out of 3, with standard errors over ten robots, and computing time for all ten together on one processor core of a busy machine. The times differed by up to a third between two repetitions of everything. For the free runs only the counted runs are given {#tbl-dreams}
+
+With the same real steps, dreams catch 1.56 balls more than the same actor and critic on new runs, with a standard error of 0.23. This is the comparison that is usually shown for world models. The other rows take it apart.
+
+Replay never dreams, and it is as good as the dreams, as far as ten robots can tell. The difference is 0.17 with a standard error of 0.35. Both make 2400 updates of practice, and the new runs allow 60. That explains the gain without any help from the dreaming.
+
+Free runs in the true shaft are not clearly better either, by 0.12 with a standard error of 0.27. We had predicted that they would be, after a pilot with five robots in which they caught 2.91. The errors of the model exist, but they are not what holds the dreamers back. The robot whose model is the best at landing a ball, with 98&nbsp;%, catches only 1.78. The results within each group are far apart, from 1.06 to 2.95 for the dreams, and we have not found out why some robots get stuck.
+
+What the three share is a state that was learned from pictures. The last row shows what this is worth. Without a model the memory has only the rewards to learn from. It needs 16&nbsp;000 runs to catch 2.45 balls, 25 times as many as the dreamer had. If runs are cheap this is the better method. It is the simplest program, it takes no more time than the others, and after 38&nbsp;400 runs all ten robots catch every ball.
+
+With ten robots we could have seen a difference of about 0.8 between dreams and free runs, and of about 1.0 between dreams and replay. Smaller ones may exist.
+
+### What the dream promises {#sec-dreams-promise}
+
+An actor that practises in a model may find out where the model is wrong and live there. Then the dream promises more than the world gives. We let each actor dream whole runs and compared the promised catch with the real one. At the end the model promises 2.37 and the robot gets 2.40. The largest gap was after 250 runs, 1.27 against 1.03. Each dream here lasts 12 steps and starts in a real state, and the new real runs show the model where the actor goes.
+
+This does not always go well. In a world of falling fire balls Ha and Schmidhuber saw an agent that moved in its dream so that no fire ball was ever shot [@ha2018world, p. 8]. In the most predictable version of the dream it collected 2086 points and only 193 in the real game, where moving at random gives 210. When they made the dream more random, it collected 918 points in the dream and 1092 in the game [@ha2018world, p. 10]. An actor searches for as long as the training lasts, and it can find the errors of a model as the planner of [chapter 34](../34-models/index.qmd#sec-models-exploit) did.
+
+## From here to Dreamer {#sec-dreams-papers}
+
+Learning a policy inside a learned model of the pictures goes back to the *World Models* of Ha and Schmidhuber in 2018. They learned the notes first, then the memory, both from random play, and then let evolution find a small controller in the dream [@ha2018world, p. 7]. PlaNet trained notes and memory together with the bound of @eq-dreams-sequence and used no actor. It searched for a plan at every step with the method of [chapter 34](../34-models/index.qmd#sec-models-plans) [@hafner2019learning, p. 3]. Dreamer put the actor and the critic into the model [@hafner2020dream, p. 3]. On 20 control tasks from pictures it reached 823 points on average after 5 million steps. PlaNet had 332 after the same number, and the best learner without a model had 786 after 100 million [@hafner2020dream, p. 6]. DreamerV2 brought the drawn classes and the split price. DreamerV3 fixed the settings, so that one program ran on more than 150 tasks without being tuned to them [@hafner2023mastering, pp. 1, 8].
+
+What we have built is the skeleton of the third version, much smaller.
+
+::: {.cb-rows}
+| | here | DreamerV3 |
+|---|---|---|
+| picture | 25 pixels, black and white | up to 64 × 64 pixels in colour, through a convolutional network |
+| model | 47 386 numbers | 12 to 400 million |
+| price | 80 % of the slope to the guess | weights 1 and 0.1, and no price below 1 nat |
+| dream | 12 steps, $\gamma = 0.95$ | 16 steps, $\gamma = 0.997$ |
+| critic | one number, squared error | a distribution over classes, with a slow copy |
+| advantage | as it is | divided by the range of the returns |
+| record | 9100 steps | up to 100 million and more |
+
+: The model of this chapter and the one of the paper [@hafner2023mastering, pp. 4-6, 9] {#tbl-dreams-scale}
+:::
+
+From our small world nothing follows about three claims of these papers. We cannot say whether dreams save real steps on hard tasks. On our small task replay did as well, with the same number of updates and the same model. We did not test one setting on many tasks. And we did not test whether painting is the best teacher for the notes. The authors report that Dreamer rests mostly on its pictures and less on the rewards [@hafner2023mastering, p. 9]. MuZero ([chapter 36](../36-muzero/index.qmd)) learns without painting anything.
+
+## What to remember {#sec-dreams-end}
+
+- A model of pictures needs a memory for what one picture does not show, and notes for what nobody can know in advance
+- The evidence lower bound is the evidence minus the divergence between our notes and the best ones. It is computed from draws, and in small cases one can check it by adding up everything
+- A bound rewards what fills the picture. Whether the important thing is in the notes has to be tested, for example by a reader on the frozen states
+- Before one praises the dreams, one should give the same number of updates to a learner that only remembers. Here it was as good
+
+Painting has its price too. Much of a real picture does not matter, leaves in the wind or the pattern of a carpet, and the notes have to pay for it. The [next chapter](../38-latent-planning/index.qmd) keeps the state and the dream and throws the painter away.
+
+## Exercises
+
+1. At the door the robot sees no light. Compute the evidence and the best $q$ for "at home". Check with the play part
+2. Fill in the three functions in `exercise.py` and run it
+3. A picture shows two balls in two different rows, each in one of five columns, independent of each other. What does a note cost that names both columns? What does the model lose if it names only one of them and pixels are judged by their surprise?
+4. A colleague multiplies the squared errors by 10 before adding the price. For the ball in one of five columns, does a note that names the column for sure pay now? From which factor on does it?
+5. The model paints a grey ball, 0.2 in every column. The program has no error. Name two causes, and a test that tells them apart
+6. Someone trains the reader of @fig-dreams-inside on the drift. In the first row it does not get beyond chance. Is this a weakness of the model?
+7. Set `length=1` in `dreamer`. What does the actor learn from now, and what must the critic do? Make a guess before you run it
+8. Research question. Our dreams were not better than replay with the same number of updates. Find a change of the shaft for which dreams should win, say why, and compute before the run how large the difference must be to be seen with ten robots
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The chances of no light are 0.1 and 0.7. The evidence is $0.2 \cdot 0.1 + 0.8 \cdot 0.7 = 0.58$, and at home has the probability $0.02 / 0.58 = 0.034$
+2. One way to write them is
+
+```{.python filename="chapters/37-dreams/solutions.py"}
+def price(q, p):
+    return sum(a * math.log(a / b) for a, b in zip(q, p) if a > 0)
+
+
+def bound(prior, chance, q):
+    painted = sum(a * math.log(c) for a, c in zip(q, chance) if a > 0)
+    return painted - price(q, prior)
+
+
+def dream_returns(rewards, values, gamma, lam):
+    out = [values[-1]]
+    for reward, value in zip(reversed(rewards), reversed(values[1:])):
+        out.append(reward + gamma * ((1 - lam) * value + lam * out[-1]))
+    return out[:0:-1]
+```
+
+3. Both columns cost $2 \ln 5 = 3.22$ nats. Naming only one saves 1.61 and leaves the other ball without a note, which costs 2.50 in the picture. So the loss is 0.89 higher
+4. The note saves $10 \cdot 0.4 = 4$ and costs 1.61, so it pays. The factor must be larger than $1.61 / 0.4 = 4.0$. (A note that is right in 80 % of the cases is cheaper and pays from 3.7 on.) A model that forgets a ball may only need another weight
+5. The note may not contain the column, since the price was too high or the training too short. Or the note contains it and the painter has not learned to use it. Train a reader on the notes. If it finds the column, the painter is to blame
+6. No. In the first row nobody can know the drift, because the ball has not moved yet. A reader that did better would have found a leak in the experiment
+7. The λ-return is one reward plus the value of the next state. The rewards beyond the first step reach the actor only through the critic, which has to carry them back from step to step, as in [chapter 09](../09-errors/index.qmd). It still learns, if the critic is given time
+8. There is no solution here. Replay has only states that were visited. Think of a world in which the good moves lead to places that the recorded runs hardly touch, or of one whose rewards change after the recording
+:::

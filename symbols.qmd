@@ -62,6 +62,18 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\hat P$, $\hat q$ | the shares and the best values of a recorded world | [31](chapters/31-efficient/index.qmd#sec-efficient-memory) |
 | $N$, $M$ in chapter 31 | the number of critics, and how many of them are asked for a target | [31](chapters/31-efficient/index.qmd#sec-efficient-networks) |
 | $q_1$, $q_2$ | two critics of the same policy, with a prime for the slow copies | [29](chapters/29-td3/index.qmd#sec-td3-two) |
+| $n$ in chapter 32 | the number of remembered moves per real one | [32](chapters/32-dyna/index.qmd#sec-dyna-q) |
+| $N$, $W$ | visits of a position in a search tree, and the sum of its results for the player who moved into it | [33](chapters/33-search/index.qmd#sec-search-tree) |
+| $\hat f(s)$, $e_k$ | the next state that a model predicts, and the distance between the real and the imagined state after $k$ steps | [34](chapters/34-models/index.qmd#sec-models-growth) |
+| $\varepsilon_\pi$, $\varepsilon_m$ | how far the policy has moved since the data were made, and how far the model is from the world | [35](chapters/35-ensembles/index.qmd#sec-ensembles-length) |
+| $P(a)$ in chapter 36 | the prior, the probability that the network gives to a move before the search | [36](chapters/36-muzero/index.qmd#sec-muzero-puct) |
+| $h$, $g$, $f$ | the three networks of MuZero, from picture to state, from state and move to the next state, and from state to move and value | [36](chapters/36-muzero/index.qmd#sec-muzero-latent) |
+| $x_t$, $z_t$, $h_t$ in chapter 37 | the picture, the drawn part of the state, and the part that is computed without chance | [37](chapters/37-dreams/index.qmd#sec-dreams-time) |
+| $p$, $q$ in chapter 37 | what the model believes before it has looked, and after. Here $q$ is a distribution and not a value | [37](chapters/37-dreams/index.qmd#sec-dreams-evidence) |
+| $H$ in chapter 38 | the number of moves in a plan | [38](chapters/38-latent-planning/index.qmd#sec-latent-limit) |
+| $\hat V$, $\hat Q$ | the value that a planner believes in, and what its plans promise | [38](chapters/38-latent-planning/index.qmd#sec-latent-limit) |
+| $z$ in chapter 38 | the learned state in which the planner imagines | [38](chapters/38-latent-planning/index.qmd#sec-latent-state) |
+| $\tau$ in chapter 38 | how strictly plans are weighed by their promise | [38](chapters/38-latent-planning/index.qmd#sec-latent-weigh) |
 
 ## Mathematics {.unnumbered}
 
@@ -100,6 +112,9 @@ advantage
 agent
 :   whatever chooses the actions. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
 
+aleatoric and epistemic uncertainty
+:   luck that stays however much is known, and ignorance that more data remove. Chapter [35](chapters/35-ensembles/index.qmd#sec-ensembles-kinds)
+
 backpropagation
 :   computing the slope of a loss for all weights in one pass from the loss back to the inputs. Chapter [14](chapters/14-networks/index.qmd#sec-networks-backward)
 
@@ -130,6 +145,9 @@ bootstrapped DQN
 bootstrapping
 :   building an estimate on another estimate. Chapter [09](chapters/09-errors/index.qmd#sec-td)
 
+branched rollout
+:   a few imagined steps that start from a real state. Chapter [35](chapters/35-ensembles/index.qmd#sec-ensembles-branches)
+
 C51
 :   a DQN that learns probabilities for 51 fixed totals. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-bins)
 
@@ -145,11 +163,17 @@ clipped double Q-learning
 clipped error
 :   an error whose slope is never larger than 1, as in the Huber loss. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-clip)
 
+compounding error
+:   small errors of a model that grow when its answers are fed back into it. Chapter [34](chapters/34-models/index.qmd#sec-models-growth)
+
 condition number
 :   the largest eigenvalue divided by the smallest. Large numbers make gradient descent slow. Chapter [02](chapters/02-descent/index.qmd#sec-valley)
 
 conjugate gradient
 :   a way to solve a system of equations with nothing but products of its matrix with vectors. Chapter [25](chapters/25-trust/index.qmd#sec-trust-conjugate)
+
+consistency
+:   training an imagined state to be the one that looking gives. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
 
 continuing task
 :   a task without an end, as opposed to an episodic one. Chapter [05](chapters/05-decisions/index.qmd#sec-continuing)
@@ -168,6 +192,9 @@ crew
 
 cross-entropy
 :   a loss for probabilities, smallest when the given ones equal the wanted ones. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-loss)
+
+cross-entropy method
+:   a search that draws many plans, keeps the best few, and draws again near these. Chapter [34](chapters/34-models/index.qmd#sec-models-plans)
 
 curse of dimensionality
 :   the number of states grows exponentially with the number of quantities that describe them. Chapter [07](chapters/07-solving/index.qmd#sec-curse)
@@ -205,6 +232,12 @@ dropout
 dueling network
 :   a network whose last layer is split into a value of the state and one number per action. Chapter [16](chapters/16-double/index.qmd#sec-double-dueling)
 
+Dyna-Q
+:   Q-learning that repeats remembered moves between the real ones. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-q)
+
+Dyna-Q+
+:   Dyna-Q with a bonus for moves that were not tried for long. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-plus)
+
 dynamic programming
 :   computing values and policies from a known table of the world. Chapter [07](chapters/07-solving/index.qmd#sec-part-end)
 
@@ -213,6 +246,9 @@ dynamic programming
 
 eligibility trace
 :   a number per state that says how much of the present error it receives. It fades with time. Chapter [12](chapters/12-traces/index.qmd#sec-backward)
+
+ensemble
+:   several networks trained on the same task. Where they disagree, the data say little. Chapter [35](chapters/35-ensembles/index.qmd#sec-ensembles-five)
 
 entropy
 :   a measure of how undecided a policy is, largest when all actions have the same probability. Chapter [22](chapters/22-actor-critic/index.qmd#sec-critic-entropy)
@@ -225,6 +261,9 @@ environment
 
 episode
 :   one attempt from the start to an end, also called a run. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
+
+evidence lower bound
+:   a number that can be computed and is never above the logarithm of the probability of what was seen. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-evidence)
 
 expectation
 :   the average of the outcomes weighted by their probabilities. Chapter [01](chapters/01-probability/index.qmd#sec-expectation)
@@ -268,6 +307,9 @@ gradient descent
 greedy
 :   choosing the action with the highest estimated value. Chapter [03](chapters/03-bandits/index.qmd#sec-greedy)
 
+imagination
+:   practice of a policy in a learned model. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-practice)
+
 implicit quantile network
 :   a network that gets the level as an input and answers with the total. Short IQN. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-implicit)
 
@@ -304,8 +346,26 @@ maximisation bias
 minibatch
 :   the few examples drawn for one step of descent. Chapter [14](chapters/14-networks/index.qmd#sec-networks-torch)
 
+minimax
+:   the value of a position if both sides play as well as possible. Chapter [33](chapters/33-search/index.qmd#sec-search-exact)
+
+model
+:   anything that answers what a move leads to, a table of counts or a network. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-model)
+
+model exploitation
+:   a plan that is good only because of a mistake of the model. Chapter [34](chapters/34-models/index.qmd#sec-models-exploit)
+
+model predictive control
+:   making a plan, taking its first move, and planning again. Chapter [34](chapters/34-models/index.qmd#sec-models-mpc)
+
 Monte Carlo method
 :   learning values as averages of complete returns. Chapter [08](chapters/08-runs/index.qmd#sec-predict)
+
+Monte Carlo tree search
+:   a search that grows a tree of positions where its simulated games look best. Chapter [33](chapters/33-search/index.qmd#sec-search-tree)
+
+MPPI
+:   model predictive path integral control, planning with an average of plans weighed by their promise. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-weigh)
 
 n-step method
 :   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
@@ -337,6 +397,9 @@ overestimation
 performance difference lemma
 :   the gain of a new policy is the sum of the old advantages along the walks of the new one. Chapter [25](chapters/25-trust/index.qmd#sec-trust-lemma)
 
+planning
+:   learning from moves that a model answers and not the world. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-q)
+
 policy
 :   a rule that gives the action, or its probabilities, for each state. Chapter [06](chapters/06-values/index.qmd#sec-policy)
 
@@ -361,6 +424,12 @@ preference
 prioritised replay
 :   drawing stored steps with a large TD error more often. Chapter [17](chapters/17-replay/index.qmd#sec-replay-surprise)
 
+prioritised sweeping
+:   updating first where the values are most out of date. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-order)
+
+PUCT
+:   the rule of UCT with the bonus multiplied by the prior. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-puct)
+
 Q-learning
 :   a TD method whose target uses the best next action, whatever the agent does next. Chapter [11](chapters/11-q-learning/index.qmd#sec-target)
 
@@ -369,6 +438,9 @@ quantile
 
 Rainbow
 :   DQN with six improvements in one program. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-program)
+
+recurrent state-space model
+:   a model whose state has a memory and a drawn part. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-time)
 
 regret
 :   the reward given away by not always choosing the best action. Chapter [03](chapters/03-bandits/index.qmd#sec-regret)
@@ -400,6 +472,9 @@ rollout
 Sarsa
 :   a TD method for action values whose target uses the action that is really taken next. Chapter [10](chapters/10-sarsa/index.qmd#sec-sarsa-update)
 
+self-play
+:   learning from games of a program against itself. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-loop)
+
 semi-gradient
 :   a gradient that treats the target as fixed, although it depends on the weights too. Chapter [13](chapters/13-features/index.qmd#sec-half)
 
@@ -427,6 +502,9 @@ state
 step size
 :   the fraction of an error that is corrected in one update, also called learning rate. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
 
+straight-through slope
+:   passing the slope through a drawn choice as if nothing had been drawn. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-details)
+
 sum tree
 :   a tree of sums that finds a step in proportion to its priority in a few comparisons. Chapter [17](chapters/17-replay/index.qmd#sec-replay-tree)
 
@@ -447,6 +525,9 @@ TD error
 
 TD fixed point
 :   the weights at which the average TD update is zero. Chapter [13](chapters/13-features/index.qmd#sec-settle)
+
+TD-MPC
+:   a planner with a learned state, a learned model and a learned value at the end of the plan. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
 
 temperature
 :   the price of entropy in units of the reward. Chapter [30](chapters/30-sac/index.qmd#sec-sac-play)
@@ -472,6 +553,9 @@ trust region
 UCB
 :   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)
 
+UCT
+:   the rule that adds a bonus for few visits to the average result, as UCB does in chapter 03. Chapter [33](chapters/33-search/index.qmd#sec-search-tree)
+
 unit
 :   a weighted sum of the inputs plus a bias, bent by a simple function. Networks are built from units. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
 
@@ -486,6 +570,9 @@ value iteration
 
 variance
 :   the expected squared distance from the expectation. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
+
+visit shares
+:   the visits of a move divided by those of all moves. They are the target of the policy. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-improve)
 
 Wasserstein distance
 :   the least work that turns one distribution into the other, as if probability were sand. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-distance)
