@@ -35,8 +35,9 @@ def test_whom_to_thank(browser):
     assert numbers(game)[1::2] == [5, 6, 7, 8, 9, 10]                                     # the sums of rewards of chapter 21
     dial.fill("0.4")
     assert "Praise for the move to G, the move to H and the last move." in game.inner_text()
-    click(game, "From the back, step by step")
-    assert "The last move first." in game.inner_text() and len(numbers(game)) == 6
+    text, drawn = game.evaluate(r"""node => { [...node.querySelectorAll("button")].find(b => b.textContent === "From the back, step by step").click();
+        return [node.innerText, [...node.querySelectorAll("svg text")].filter(t => /^−?\d+(\.\d+)?$/.test(t.textContent)).length]; }""")       # at once, since the next line replaces it
+    assert "The last move first." in text and drawn == 6
     game.get_by_text("H, right: 10, nothing comes after it.").wait_for(timeout=5000)
     game.get_by_text("G, right: −1 + 0.4 × 10 = 3").wait_for(timeout=5000)
     game.get_by_text("Praise for the move to G").wait_for(timeout=10000)

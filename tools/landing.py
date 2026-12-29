@@ -25,16 +25,16 @@ if __name__ == "__main__":
     themes = {"light": dict(ink="#161616", mute="#636363", line="#b3b3ae", wall="#d9d9d6", good="#1c4f80", bad="#b0601a", stairs="#f1d9d3", socket="#e3efe6", charger="#c5e0cf"),
               "dark": dict(ink="#e4e2dd", mute="#9d9a94", line="#4a4a4a", wall="#333333", good="#8eb7e0", bad="#d79458", stairs="#4a2a26", socket="#24372b", charger="#2f5740")}
     for name, c in themes.items():
-        fig, axes = plt.subplots(1, 3, figsize=(10.5, 2.95), layout="constrained")
+        fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.5), layout="constrained")
         for ax, table, k, n in zip(axes, tables, runs, right):
             ax.set(xlim=(-.02, 4.02), ylim=(3.02, -.02), aspect="equal")
             ax.axis("off")
-            ax.set_title(f"after {k} runs, {n} of 8 right", color=c["ink"], fontsize=12)
+            ax.set_title(f"after {k} runs\n{n} of 8 right", color=c["ink"], fontsize=14, linespacing=1.15)
             for row, text in enumerate(s["flat"]["MAP"]):
                 for col, cell in enumerate(text):
                     ax.add_patch(Rectangle((col, row), 1, 1, fc={"#": c["wall"], "x": c["stairs"], "s": c["socket"], "c": c["charger"]}.get(cell, "none"), ec=c["line"], lw=.9))
                     if cell not in ROOMS:
-                        ax.text(col + .5, row + .53, {"s": "+3", "x": "−10", "c": "+10", "#": ""}[cell], ha="center", va="center", color=c["ink"], fontsize=13)
+                        ax.text(col + .5, row + .53, {"s": "+3", "x": "−10", "c": "+10", "#": ""}[cell], ha="center", va="center", color=c["ink"], fontsize=14)
                         continue
                     i = ROOMS.index(cell)
                     dx, dy = step[ACTIONS[table[i].argmax()]]
