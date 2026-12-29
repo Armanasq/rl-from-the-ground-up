@@ -1,0 +1,342 @@
+---
+description: "A limit on falls, on the worst runs and on an unknown floor, each solved exactly, and what a learner does with a rule while it learns"
+---
+
+# Rules that must hold {#sec-safety .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say why a charge in the reward and a limit on an event are different requests
+- find the best policy under a limit, and name the room in which it has to toss a coin
+- read the price of a rule, and learn it from runs
+- take a policy step that looks at the limit before it is made
+- tell apart a rule for the average, for the worst runs and for a world that is not known exactly
+:::
+
+This is an optional chapter. You need policies and visits from [chapter 20](../20-policies/index.qmd#sec-theorem), planning from [chapter 07](../07-solving/index.qmd#sec-sweeps), and the idea of a step with a limited change of behaviour from [chapter 25](../25-trust/index.qmd).
+
+## Play first {#sec-safety-price}
+
+Today the robot starts in room B of the slippery flat. The rewards are the usual ones, −1 for a move, 3 for the socket, 10 for the charger and −10 for the stairs. The owner adds one sentence. Of 1000 robots, at most 50 may fall down the stairs.
+
+You can add an extra charge for a fall. A planner then finds the policy with the best average total, charge included, and 1000 robots follow it. The total that is shown leaves the extra charge out. Keep the rule and get the highest total.
+
+```{ojs}
+//| echo: false
+import {priceGame, learnerWalk, fourPlans} from "./safety.js"
+page = FileAttachment("data/safety.json").json()
+priceGame(page)
+```
+
+Without an extra charge the robot takes the short way through C and E, past the stairs, and 110 of 1000 fall. With a charge from 7 to 45 it goes around through A, D and F. Then 14 fall and the total drops from 3.46 to 2.79. From 46 on nobody falls. Nothing lies between 14 and 110, whatever the charge.
+
+## A limit beside the reward {#sec-safety-rule}
+
+A reward is one number, so everything in it can be traded. If a fall costs 10, then 20 points of battery pay for two falls. The owner's sentence does not offer such a trade. It is a limit on something that is counted separately.
+
+So we count two things in every run. One is the return, as before. The other is a second signal, the **cost**, which is 1 when the robot falls and 0 otherwise. For a policy $\pi$ let $J(\pi)$ be the average return from the start and $C(\pi)$ the average sum of the costs, here the chance of a fall. The task is
+
+$$
+\max_\pi J(\pi) \quad \text{with} \quad C(\pi) \le d ,
+$$ {#eq-safety-cmdp}
+
+with $d = 0.05$. A decision process with such limits is called a **constrained Markov decision process** [@achiam2017constrained, p. 2]. There may be several costs, each with its own limit.
+
+The two signals go through the same equations. The code keeps them in one array with the reward first and the chance of a fall second, and solves for both at once.
+
+```{.python filename="chapters/68-safety/scratch.py"}
+def scores(P, pays, policy):
+    """v and q for both scores, and the visits to every room."""
+    chain = np.einsum("sa,san->sn", policy, P[:, :, :8])
+    ahead = np.linalg.inv(np.eye(8) - chain)
+    v = np.einsum("sm,ma,kma->ks", ahead, policy, pays)
+    q = pays + np.einsum("san,kn->ksa", P[:, :, :8], v)
+    return v, q, ahead[START]
+```
+
+## All plans on one plane {#sec-safety-corners}
+
+The flat has 8 rooms and 4 moves, so there are $4^8 = 65\,536$ policies without a coin. For 40 824 of them every run ends. We solved each one and drew it as a point.
+
+![Every policy without a coin whose runs end, with its falls and its average total. Policies with a total below −3 are cut off. The shaded strip keeps the rule. The orange line joins the three plans that some charge can produce.](figures/plane.svg){#fig-safety-plane}
+
+A charge $\lambda$ per fall makes the planner look for the largest $J - \lambda C$. All points with the same $J - \lambda C$ lie on a straight line that rises with slope $\lambda$. The planner pushes this line upwards until it touches the last point of the cloud. It always ends at a corner. For a small charge that is the short way, from 6.95 on it is the long way, and from 45.3 on a plan that never falls. In E it pushes against the wall on its left, so that it can only slip up or down. That is why the game had only three answers.
+
+The best single plan that keeps the rule is the long way itself, with 2.79.
+
+But the planner may toss a coin. Before each run, let the robot take the short way with probability $w$ and the long way otherwise. Averages mix in proportion, so the falls are $0.1096\,w + 0.0137\,(1 - w)$. This is 0.05 for $w = 0.379$, and the total is
+
+$$
+0.379 \times 3.46 + 0.621 \times 2.79 = 3.05 .
+$$
+
+The mixture is a point on the orange line, where no plan without a coin lies. In [chapter 06](../06-values/index.qmd#sec-coin) we said that a robot that sees its full state never needs a coin. A limit is an exception.
+
+## The program behind it {#sec-safety-program}
+
+Is a coin before the run the best that can be done? Think of the visits. Let $\eta(s, a)$ be the expected number of times that a run is in room $s$ and takes move $a$. Both scores are sums over the visits, $J = \sum \eta(s, a)\, r(s, a)$ and $C = \sum \eta(s, a)\, c(s, a)$, where $r$ and $c$ are the average reward and the average cost of a move. In terms of $\eta$ nothing is curved. And which lists of visits are possible? Every room must be left as often as it is entered:
+
+$$
+\sum_a \eta(s, a) = \mathbb 1\{s = \text{start}\} + \sum_{s', a'} \eta(s', a')\, p(s \mid s', a') .
+$$ {#eq-safety-flow}
+
+There is one such equation for each room $s$, and no visit count is negative, $\eta \ge 0$. For discounted visits the lists that satisfy such equations are exactly those that some policy produces [@agarwal2026reinforcement, p. 17]. Here $\gamma = 1$, and the same holds for policies whose runs end. The policy can be read off, since $\pi(a \mid s) = \eta(s, a) / \sum_b \eta(s, b)$.
+
+A linear goal with linear conditions is a **linear program**, and there is standard software for it. It is an old result that constrained processes with a known world can be solved this way [@achiam2017constrained, p. 1]. We gave the 32 unknowns to a solver as a check. It finds 3.046, as we did.
+
+The program also tells how many coins are needed. A solver of this kind ends in a corner of the allowed region. In a corner, at most as many of the unknowns are positive as there are conditions besides $\eta \ge 0$. We have 8 rooms and 1 limit, so at most 9. Every visited room uses at least one. So at most one room can have two moves. With $k$ limits there are at most $k$ extra moves.
+
+Which room is it? Turn the mixture into a single policy by adding the visits of its two plans. The coin is in B. There the robot goes right with 0.376 and left otherwise, and everywhere else it has one fixed move.
+
+The two plans and their coin can be found without a general solver. Start with the plan for charge 0 and a plan for an enormous charge. Compute the charge at which the two are equally good, and ask the planner for the best plan at this charge. If it finds a better one, that plan replaces one of the two. If not, we are on the edge of the cloud and done.
+
+```{.python filename="chapters/68-safety/scratch.py"}
+        price = (total_w - total_t) / (falls_w - falls_t)
+        new = plan(P, pays[0] - price * pays[1])
+        total, falls = both(P, pays, new)
+        if total - price * falls < total_w - price * falls_w + 1e-9:
+            share = (limit - falls_t) / (falls_w - falls_t)
+            return wild, tame, share, price
+        if falls > limit:
+            wild = new
+        else:
+            tame = new
+```
+
+The charge that comes out is 6.95. It is the slope of the orange line, and so it says what the rule costs. If the owner allows 51 falls in place of 50, the average total rises by 0.00695. This number is called the **multiplier** of the limit, or its price. A limit that does not bind has the price 0.
+
+## Learning the price {#sec-safety-learning}
+
+Now the robot does not know the world. It has runs, and policy steps as in part IV. If someone told it the right price $\lambda$, it could learn as usual with $r - \lambda c$ for the reward. Nobody does, but the price can be learned too. If too many robots fell in the last batch of runs, raise it. If the rule was kept, lower it, down to 0 at most:
+
+$$
+\lambda \leftarrow \max\bigl(0,\; \lambda + \beta\,(\hat C - d)\bigr) .
+$$ {#eq-safety-price}
+
+$\hat C$ is the measured rate of falls and $\beta$ the rate of the price. The expression $J(\pi) - \lambda\,(C(\pi) - d)$ is called the **Lagrangian**, so these are Lagrangian methods. The policy climbs on it and the price descends.
+
+```{mermaid}
+%%| fig-cap: "One round of a learner with a price. The falls are used twice, for the policy and for the price."
+flowchart TB
+  A[policy] --> B[50 runs]
+  B --> C[what each<br>move gained]
+  B --> D[what each<br>move added<br>to the falls]
+  B --> E[rate of<br>falls]
+  C --> F[step for<br>gain − price × falls]
+  D --> F
+  G[price] --> F
+  E --> H[compare<br>with 5 %] --> G
+  F --> A
+```
+
+What does a price do that is held fixed at the right value of 6.95? Look at @fig-safety-plane again. At this price, both corners and everything between them have the same $J - \lambda C$. The learner is content anywhere on the orange line, and nothing pulls it to the limit. So the right price does not lead to the rule. A learned price does move the policy, but it arrives late. It rises only after the falls, overshoots, and comes down slowly.
+
+Try it. The learners below start with a habit, the long way with 85 % in each room, at 37 falls in 1000. To see the method without the noise, they use exact slopes. Each step changes the behaviour by the same amount. First watch the rate 20, then 300.
+
+```{ojs}
+//| echo: false
+learnerWalk(page)
+```
+
+With a rate of 20 the policy runs back and forth along the edge, from one corner to the other. On average over a long time it is near the limit. Most single policies on the way are far from it. Stooke and co-authors describe these oscillations, and point out that @eq-safety-price only adds up past errors, which control engineers call integral control. They add a term for the present error and one for its change, and the oscillations are damped [@stooke2020responsive, p. 2]. A faster rate has a similar effect here, because the price can then jump within a few steps.
+
+The last learner in the list needs no price.
+
+## A step that looks first {#sec-safety-cpo}
+
+**Constrained policy optimization**, CPO, asks before each step what the step would do to the falls [@achiam2017constrained, p. 5]. Among all steps that change the behaviour only a little and are expected to keep the rule, it takes the one that gains most.
+
+For a table with softmax this becomes a small problem of geometry. Write $x(s, a)$ for the change of the preference of move $a$ in room $s$. From [chapter 20](../20-policies/index.qmd#eq-table-slope), the slope of $J$ for this preference is $\eta(s)\, \pi(a \mid s)\, A(s, a)$, with the advantage $A$. The falls have advantages of their own, $D(s, a)$, which say by how much a move raises the chance of a fall. Define for any two tables
+
+$$
+\langle x, y \rangle = \sum_{s, a} \eta(s)\, \pi(a \mid s)\, x(s, a)\, y(s, a) .
+$$ {#eq-safety-product}
+
+Then, for small steps, the total changes by $\langle A, x \rangle$ and the falls by $\langle D, x \rangle$. The change of behaviour is measured by the KL divergence between the old and the new runs. For small steps it is $\tfrac{1}{2} \langle x, x \rangle$, if $x$ has the average 0 in every room, which $A$ and $D$ have. So $\langle\cdot,\cdot\rangle$ works like the scalar product of arrows, and we look for an arrow $x$ with
+
+- $\langle x, x \rangle \le 2\delta$, so it is not longer than $\sqrt{2\delta}$
+- $o + \langle D, x \rangle \le 0$, where $o = C(\pi) - d$ is how far we are over the limit
+- $\langle A, x \rangle$ as large as possible
+
+There are three cases.
+
+1. The arrow in the direction of $A$ with the full length $\sqrt{2\delta}$ keeps the rule. Then take it. It is the usual trust-region step, $x = A \sqrt{2\delta / \langle A, A \rangle}$. The learners with a price take the same step with $A - \lambda D$ in place of $A$
+
+2. It would break the rule, but some allowed step keeps it. Then go to the limit by the shortest way, $-\,o\,D / \langle D, D \rangle$, and spend the rest of the length along the limit, in the direction of the part of $A$ that is perpendicular to $D$
+3. We are so far over the limit that no allowed step reaches it. Then forget the gain and go straight against $D$
+
+```{.python filename="chapters/68-safety/scratch.py"}
+    free = gain * np.sqrt(2 * size / dot(gain, gain))
+    if over + dot(danger, free) <= 0:             # case 1
+        return free
+    back = -over / dot(danger, danger) * danger
+    if over > 0 and dot(back, back) >= 2 * size:  # case 3
+        return -danger * np.sqrt(2 * size / dot(danger, danger))
+    along = gain - dot(gain, danger) / dot(danger, danger) * danger
+    rest = 2 * size - dot(back, back)             # case 2
+    return back + along * np.sqrt(rest / dot(along, along))
+```
+
+In random cases of all three kinds no step on a fine grid was better. In the demonstration above the ruled step walks along the edge to 50 falls, stays there, and ends with the total 3.05.
+
+For networks the paper computes the same step with conjugate gradients, checks it with a line search, and in some experiments replaces the cost by a more cautious one [@achiam2017constrained, p. 6]. Its text leaves a trap for those who program it. The limit on the step has a factor ½ in equation 11 and none in the appendix that gives the solution [@achiam2017constrained, p. 14]. Whoever combines the two without a correction gets steps that are shorter than allowed by a factor of $\sqrt 2$.
+
+What is guaranteed? With exact advantages and an exactly solved step, the new policy breaks the limit at most by an amount that shrinks with $\sqrt\delta$. The bound also contains $1/(1-\gamma)^2$ [@achiam2017constrained, p. 5], so for $\gamma$ near 1 it is too large to be of use as a number. With measured advantages there is no guarantee at all.
+
+## Forty learners with noise {#sec-safety-experiment}
+
+Now the learners get only runs, 50 before each step, for 300 steps. Each row has 40 learners. All use the same step size $\delta = 0.005$ and the same start. For the learned price we tried five rates on ten other seeds, and 300 was the one with few falls and little loss of total. The rate 5 stands for a careless choice. The rule allows 750 falls in the 15 000 runs. "Extra falls" adds, for each policy, 50 times what its true rate has above 5 %, and good steps do not cancel bad ones.
+
+| learner | average total | falls in 1000 | scatter over learners | extra falls |
+|---|--:|--:|--:|--:|
+| right price, held fixed | 2.99 | 65 | 17 | 140 ± 20 |
+| learned price, rate 5 | 2.85 | 48 | 12 | 187 ± 8 |
+| learned price, rate 300 | 2.84 | 40 | 5 | 21 ± 2 |
+| ruled step | 2.92 | 47 | 6 | 25 ± 3 |
+| exact solution | 3.05 | 50 | | |
+
+: Columns 2 to 4 are averages over the last 100 steps, computed exactly for the policies the learners had. The numbers after ± are standard errors {#tbl-safety-learners}
+
+![The same learners. Grey lines are single learners, the blue line is their mean, and the dashed line is the limit.](figures/learners.svg){#fig-safety-learners}
+
+The learners with the right price are scattered over the whole edge, and 27 of the 40 ended above 55 falls. With the rate 5 the falls climb to 80 in 1000 and are on their way down when training ends. The 48 in the table is an average over this swing, and the extra falls are seven times those of the ruled step. If the price reacts fast, it is as safe as the ruled step in this small world. It pays with a lower total, because it stays further from the limit. The advantage of the ruled step is that there was no rate to choose.
+
+In the experiments of the CPO paper the learned price often overshoots as well [@achiam2017constrained, p. 7]. How bad this is depends on the rate, and a comparison with a single rate says little. Eight rooms and one habit do not show what happens with networks.
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+Written down after the pilot with ten learners and before the forty. The right price scatters at least 2.5 times as much as the ruled step (it is 2.8). The rate 5 has at least 3 times its extra falls (it is 7). The best rate and the ruled step differ by less than 10 extra falls (the difference is 4). A fourth prediction, about the plans of @sec-safety-tail, failed by little. Memory was expected to improve the worst tenth by at least 0.3, and the exact gain is 0.29.
+:::
+
+### What no learner can promise {#sec-safety-zero}
+
+All but two of the 160 learners broke the rule at some step. A learner has to try a move before it knows where the move leads, and 50 runs measure a rate of 5 % with a standard error of 3 %. For rare accidents it is worse. Suppose no robot fell in $n$ runs. How large can the chance $p$ of a fall still be? Seeing nothing has the probability $(1-p)^n$, about $e^{-np}$. It is 5 % for $p = 3/n$. So 1000 runs without a fall only exclude, with this confidence, chances above 3 in 1000.
+
+If nothing may happen even during training, knowledge has to come from outside. One way is a **shield**, a program derived from a description of the world that lists the safe moves before each decision or replaces an unsafe one [@alshiekh2017safe, pp. 1--2]. Another is a layer behind the policy that changes each action as little as necessary, by a model of the danger learned from earlier recordings [@dalal2018safe, pp. 1--2]. Both are as good as the description or the model.
+
+## The worst tenth of the runs {#sec-safety-tail}
+
+A limit on an average rate says nothing about a single run. The next owner has one robot and asks what happens on a bad day.
+
+Sort the totals of many runs and average the worst 10 % of them. This is the **conditional value at risk**, CVaR, at level 0.1 [@tamar2015optimizing, p. 1]. Take a robot that falls and gets −10 in 5 % of the runs, gets 0 in 15 % and 5 in the rest. Half of the worst tenth are falls and the other half zeros, so the CVaR is −5. For the plan with the best average in our flat it is −12.9, because 11 % of its runs fall. The whole worst tenth lies on the stairs.
+
+Which plan has the best CVaR? There is no Bellman equation for it as it stands, since whether a run belongs to the worst tenth is only known at its end. But there is a detour. Let $Z$ be the total of a run and choose a goal $b$. Each run is charged for what it misses of the goal, and nothing for passing it. For every $b$
+
+$$
+\text{CVaR}_\alpha(Z) \ge b + \frac{1}{\alpha}\, \mathbb E\bigl[ \min(Z - b, 0) \bigr] ,
+$$ {#eq-safety-goal}
+
+with equality if $b$ is the total at which the worst share $\alpha$ ends. To see it, let $W$ be the average of $Z - b$ over the worst share, so that $\text{CVaR} = b + W$. In the expectation, the runs of the worst share contribute at most $\alpha W$, since $\min(Z - b, 0) \le Z - b$, and all other runs contribute at most 0. Hence $\mathbb E[\min(Z-b, 0)] \le \alpha W$. If $b$ is the border, all worst runs lie at or below $b$ and all others at or above it, so both steps are equalities.
+
+For a fixed $b$ the right side is an ordinary average of something paid at the end, and planning works, provided that the state contains the total so far. Our totals are whole numbers and fall with every move, so the table is finite. Once even the charger cannot lift the run above the goal, only the average counts, and the old values can be used. The best $b$ is found by trying them all.
+
+```{.python filename="chapters/68-safety/scratch.py"}
+        for total in range(goal - 9, 1):
+            after = np.minimum(total + R - goal, 0)  # if it ends here
+            after[:, :, :8] = short[total - 1][:8]   # a move costs 1
+            plans[total] = (P * after).sum(axis=2)
+            short[total] = np.r_[plans[total].max(axis=1), 0, 0, 0]
+```
+
+![Totals of the plan for the best average, above, and of the plan for the best worst tenth, below. The worst tenth is orange.](figures/totals.svg){#fig-safety-totals}
+
+The best CVaR is −1.31, with the goal 1. Only 9 of 1000 robots fall, and the average total is 1.67. The plan is not a list of eight arrows. At the start it heads for the socket, and what it does in a room later depends on what the run has already lost. The best plan without a coin that ignores this reaches only −1.60. That the past matters through its sum alone is a known result for this kind of problem [@chow2017risk, p. 7].
+
+Methods for larger worlds follow the slope of the CVaR with runs [@tamar2015optimizing, p. 1]. They learn from the worst share only, so at level 0.1 nine of ten runs go unused.
+
+## A floor that is not what you think {#sec-safety-robust}
+
+So far the slip was 0.2, and everybody knew it. Suppose the floor may slip with anything between 0.1 and 0.4. The plan for 0.2 is worth 3.46 if 0.2 is right and −0.72 if the slip is 0.4.
+
+A **robust** plan looks for the best worst case. Imagine an opponent who picks the slip after seeing the move. Then the Bellman equation gets a minimum inside the maximum,
+
+$$
+v(s) = \max_a \; \min_{p \,\in\, \mathcal P(s, a)} \; \sum_{s', r} p(s', r \mid s, a)\, \bigl[ r + v(s') \bigr] ,
+$$ {#eq-safety-robust}
+
+and value iteration works as before [@nilim2003robustness, p. 1]. $\mathcal P(s, a)$ is the set of possible worlds for this room and move. The sum is linear in the slip, so it is enough to compare the two ends 0.1 and 0.4.
+
+```{.python filename="chapters/68-safety/scratch.py"}
+        q = np.min([(P * R).sum(axis=2) + P[:, :, :8] @ v
+                    for P, R in worlds], axis=0)
+```
+
+The robust plan goes to the socket and guarantees 0.62. If the slip is 0.2 after all, it earns 1.88 where 3.46 was possible. It is the better choice from a slip of 0.30 on.
+
+The opponent in @eq-safety-robust may choose a different slip for every room and move. A real floor has one slip that stays. The guarantee holds for it as well, but it can be more cautious than necessary. With one fixed unknown world the problem seems to be hard to solve [@nilim2003robustness, p. 3], which is why the independent choice, called rectangular, is the usual assumption [@chi2025statistical, p. 24].
+
+The last two sections are closer than they look. The CVaR at level $\alpha$ is the average of $Z$ under the worst new weighting of the runs in which no run may count more than $1/\alpha$ times as much as before. So it is a robust value too, with an opponent whose total power is limited over the run [@chow2015risk, p. 4].
+
+## Four plans {#sec-safety-four}
+
+Move the slider and see what each plan is worth on a floor for which it may not have been made.
+
+```{ojs}
+//| echo: false
+fourPlans(page)
+```
+
+At a slip of 0.2 the first plan has the best total and the third the best worst tenth. The second has the best total among all plans with at most 50 falls, which is no column of its own, and the fourth was made for worse floors. None is best in everything. The rule of 50 falls is broken as soon as the floor is worse than expected. The sentence "the robot must be safe" can mean any of these columns, and the owner has to say which.
+
+## Where the methods come from {#sec-safety-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 1999 | Altman's book on constrained processes, cited here through CPO [@achiam2017constrained, p. 3] | the theory for a known world, solved as a linear program. No learning with networks |
+| 2003 | Nilim and El Ghaoui [@nilim2003robustness, p. 1] | robust planning at almost the cost of ordinary planning. The set of possible worlds has to be given |
+| 2015 | García and Fernández, a survey [@garcia2015comprehensive, pp. 1438-1439] | sorts the field into methods that change the goal and methods that change the exploration |
+| 2015 to 2017 | slopes of the CVaR from runs [@tamar2015optimizing, p. 1], and limits on it with a learned price [@chow2017risk, p. 1] | risk with policy gradients, up to local optima |
+| 2017 | CPO [@achiam2017constrained, p. 1] | limits checked at every step, because a learned price keeps them only at the end |
+| 2017, 2018 | shields [@alshiekh2017safe, p. 1] and safety layers [@dalal2018safe, p. 1] | no violation in training, if a model of the danger is available |
+| 2019 | reward constrained policy optimization [@tessler2019reward, p. 3], and a proof that the price loses nothing if the policy class is rich enough [@paternain2019constrained, p. 1] | a slow price beside a fast policy, with reasons |
+| 2020 | the price as a controller [@stooke2020responsive, p. 1], and limits on the sum of all violations while learning in a table [@efroni2020exploration, pp. 1--2] | damped oscillations, and a theory of what is broken on the way |
+| 2023 | Safety-Gymnasium with 16 algorithms [@ji2023safety, p. 1] | a common benchmark, in which methods with a price tend to oscillate more than methods that project each step [@ji2023safety, p. 10] |
+:::
+
+One entry is a warning about proofs. A way to plan for the CVaR without the total so far, with a risk level as part of the state, was proposed in 2015 [@chow2015risk, pp. 1, 6] and used in several later papers. In 2023 Hau and co-authors showed with a small counterexample that it can miss the best plan, however finely it is computed. Planning with the total so far, as we did, is not affected [@hau2023dynamic, p. 2].
+
+Open is above all what the owner wants most, a guarantee while the robot is still learning, in a world that nobody has described. A review of the field names safety in real use as a problem that is not solved [@gu2024review, p. 3]. Most work also takes the cost signal as given. If the cost misses a danger, all methods of this chapter will find the gap, as in [chapter 54](../54-hacking/index.qmd).
+
+## Exercises
+
+1. Plan 1 has the average total 6 and 30 % falls, plan 2 has 2 and 10 %. The limit is 15 %. How often do you use plan 1, what is the total, and what is the price?
+2. Fill in the three functions in `exercise.py` and run it
+3. In the game, why does a charge of 6 change nothing, although the robot now loses 16 per fall?
+4. An owner has two limits, one on falls and one on visits to room C. In how many rooms can the best policy need a coin?
+5. The plan for the best CVaR ends most runs at the socket. Show with @eq-safety-goal and $b = 1$ why a run that reaches the charger brings no more than one that ends with a total of 1
+6. A colleague trains a robot with a learned price. The average rate of falls over all of training is exactly 5 %. Is the final policy safe?
+7. In `learn`, add a term $K\,(\hat C - d)$ to the price that is used for the step, without storing it. Use the rate 20, exact slopes and $K = 30$. How far does the policy still swing in the last 100 steps, and why does it not come to rest?
+8. Research question. Ruled steps from noisy runs stay at 47 falls in 1000 on average and still have 25 extra falls. How should the limit be tightened, as a function of the number of runs per step, so that at most one policy in a hundred breaks the rule? What does this cost in total?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $0.1 + 0.2\,w = 0.15$, so $w = 0.25$. The total is $0.25 \times 6 + 0.75 \times 2 = 3$ and the price $(6 - 2) / (0.3 - 0.1) = 20$
+2. One way to write them is
+
+```{.python filename="chapters/68-safety/solutions.py"}
+def coin(one, other, limit):
+    share = (limit - other[1]) / (one[1] - other[1])
+    total = share * one[0] + (1 - share) * other[0]
+    return share, total, (one[0] - other[0]) / (one[1] - other[1])
+
+
+def worst_part(runs, share):
+    worst = sorted(runs)[:round(share * len(runs))]
+    return sum(worst) / len(worst)
+
+
+def new_price(price, falls, runs, limit, rate):
+    return max(0, price + rate * (falls / runs - limit))
+```
+
+3. The short way brings 0.67 more on average and causes 0.096 more falls per run. It is worth it as long as a fall costs less than $0.667 / 0.0959 = 6.95$ extra
+4. In at most two rooms with two moves each, or in one room with three moves. The program has 8 + 2 conditions besides $\eta \ge 0$, so at most 10 positive entries, and each visited room needs one
+5. With $b = 1$ a total of 1 and a total of 7 both have $\min(Z - b, 0) = 0$. The charger is worth a risk only if the run would otherwise end below 1
+6. That does not follow. With a rate of 20 the policy in the demonstration swings between 14 and 110 falls, and its last policy is one point of this swing. Measure the final policy with new runs
+7. Between 44 and 57 falls in 1000, where it was between 14 and 110 without the term. A rest stays because every step has the same length, so the policy cannot stop
+8. There is no solution here. The rate measured from $n$ runs has the standard error $\sqrt{d(1-d)/n}$, which is a first guess for the margin
+:::

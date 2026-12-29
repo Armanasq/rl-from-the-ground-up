@@ -1,0 +1,296 @@
+---
+description: "Old plans that earn under new prices, a start from which one step is enough, and the best learner that a set of jobs allows"
+---
+
+# Learning to learn {#sec-transfer .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- say why one policy for several jobs can be the wrong thing to train
+- reuse old plans when only the prices change, and prove that this never hurts
+- derive the slope of the loss after a step, and say what the short cut leaves out
+- compute the best possible learner for a small set of jobs, and measure others against it
+:::
+
+This is an optional chapter. You need planning from [chapter 07](../07-solving/index.qmd#sec-policy-iteration), slopes of a softmax policy from [chapter 20](../20-policies/index.qmd#sec-whole-run), and Thompson sampling from [chapter 03](../03-bandits/index.qmd#sec-thompson). The belief of [chapter 62](../62-memory/index.qmd#sec-memory-belief) helps in one section.
+
+## Play first {#sec-transfer-dial}
+
+A machine has one dial. Every morning one of two jobs comes in, and each has its own best setting. Job A wants 0 and is steep, so a wrong setting is expensive. Job B wants 10 and is flat. You choose where the dial waits in the night.
+
+First the machine runs with the setting that it finds. Then switch to the second mode, in which it may take one step downhill for the job of the day before it runs. Find the best waiting place in both modes.
+
+```{ojs}
+//| echo: false
+import {waitingDial, oldPlans, starts} from "./transfer.js"
+page = FileAttachment("data/transfer.json").json()
+waitingDial(page)
+```
+
+Without a step the dial waits at 2, near the expensive job. With one step it waits at 8, near the other one. Job A is steep, and a steep job corrects itself with one step. Job B needs help from the start.
+
+So the best start for a machine that learns is not the best setting for a machine that does not. The rest of the chapter is about this difference.
+
+## A start for one step {#sec-transfer-start}
+
+Give job $i$ the loss $L_i(\theta) = \tfrac{a_i}{2} (\theta - c_i)^2$ with the steepness $a_i$ and the best setting $c_i$. A step downhill with step size $\alpha$ goes to
+
+$$
+\theta_i' = \theta - \alpha L_i'(\theta) , \qquad \theta_i' - c_i = (1 - \alpha a_i)(\theta - c_i) .
+$$
+
+With $\alpha = 0.5$, job A has $a = 1.6$ and keeps 0.2 of its distance. Job B has $a = 0.4$ and keeps 0.8. The loss after the step is $\tfrac{a_i}{2} (1 - \alpha a_i)^2 (\theta - c_i)^2$. It is again a parabola in $\theta$, but with a new weight. The best start is the weighted average of the two best settings, and the weights are
+
+| weight of a job | job A, best at 0 | job B, best at 10 | best start | loss of both after a step |
+|----|--:|--:|--:|--:|
+| no step, $a$ | 1.6 | 0.4 | 2 | 8.32 |
+| one step, $a (1 - \alpha a)^2$ | 0.064 | 0.256 | 8 | 2.56 |
+| short cut, $a (1 - \alpha a)$ | 0.32 | 0.32 | 5 | 4.00 |
+
+This is the idea of **MAML**, model-agnostic meta-learning. The start is trained so that a few steps on a new job lead far [@finn2017maml, p. 1]. For any loss, the chain rule gives the slope of the loss after the step with respect to the start,
+
+$$
+\frac{d}{d\theta}\, L_i(\theta_i') = L_i'(\theta_i') \,\bigl( 1 - \alpha L_i''(\theta) \bigr) .
+$$ {#eq-transfer-maml}
+
+With many parameters, $L_i''$ is the matrix of second derivatives. The bracket says how the start moves the end of the step. The short cut leaves the bracket out. It walks down the slope at the end of the step, as if start and end moved together. This is **first-order MAML**, and the table shows what it costs here. In image classification the difference was found to be small [@finn2017maml, p. 7].
+
+```{mermaid}
+flowchart TB
+  S[start θ] --> A[step for<br>job A]
+  S --> B[step for<br>job B]
+  A --> LA[loss of job A<br>after its step]
+  B --> LB[loss of job B<br>after its step]
+  LA --> M[sum]
+  LB --> M
+  M -. "slope, back<br>through<br>the steps" .-> S
+```
+
+## One policy for three jobs {#sec-transfer-multi}
+
+Now the flat. A parcel belongs to one of three places, the socket, the stairs or the charger, each with the same chance. A run that ends at the right place pays 10, the other two ends pay 0, and each move costs 1. The battery is weak. After every move that would go on, it is empty with a chance of 5 %, and the run ends without pay. This keeps bad policies from wandering for hundreds of moves.
+
+A robot that is told the job earns 7.53, 4.78 or 3.08 from room B, on average 5.13. What if it is not told?
+
+The first idea is one policy for all jobs, trained on the average of the totals. The flat depends on the policy alone and not on the job, so this average is the total under averaged prices, 10/3 at each of the three ends. The best policy for them walks to the socket, the end that is close, and earns 1.62. Gradient ascent finds it, too. This is the best that a single policy without memory can do, and it is less than a third of 5.13.
+
+Training such a policy with one network for many jobs has a second problem. The slopes of different jobs can point against each other, and learning gets unstable [@teh2017distral, p. 1]. One remedy keeps a policy for each job and pulls them all towards a shared one. Another removes from each slope the part that goes against the slope of another job [@yu2020gradient, p. 1]. Such methods help when the network can tell the jobs apart. They cannot help here, because the robot does not see which job it has.
+
+## Old plans, new prices {#sec-transfer-features}
+
+Next, the job is told, but it is new. The rooms and the dice are the same as before, and only the prices of the ends have changed. The robot already has plans for old prices. Do they help?
+
+Write the reward of a move as events times prices. Our events are an ordinary move, the socket, the stairs and the charger. Let $\boldsymbol\phi$ be the list of these events, 1 for the one that happens, and $\mathbf w$ the list of prices. The usual flat has $\mathbf w = (-1, 3, -10, 10)$. The value of a policy is then
+
+$$
+Q_\pi(s, a) = \mathbb E_\pi \Bigl[ \sum_{t} \boldsymbol\phi_t^\top \mathbf w \Bigr] = \boldsymbol\psi_\pi(s, a)^\top \mathbf w , \qquad \boldsymbol\psi_\pi(s, a) = \mathbb E_\pi \Bigl[ \sum_t \boldsymbol\phi_t \Bigr] .
+$$ {#eq-transfer-psi}
+
+The list $\boldsymbol\psi$ counts how often each event is expected from now on. These are the **successor features** of the policy [@barreto2016successor, p. 1]. The older successor representation counts visits to states [@dayan1993improving, p. 4]. No price appears in $\boldsymbol\psi$, so it can be stored. When new prices come, one product tells what every old plan would earn.
+
+```{.python filename="chapters/67-transfer/scratch.py"}
+def future_counts(moves):
+    """psi[room, move, k]: how often event k is expected from now on, if `moves` is followed after this move."""
+    rooms = np.arange(8)
+    from_room = np.linalg.solve(np.eye(8) - P[rooms, moves, :8], COUNTS[rooms, moves])
+    return COUNTS + np.einsum("san,nk->sak", P[:, :, :8], from_room)
+```
+
+For the plan that brings a parcel to the charger, $\boldsymbol\psi$ in room B for the move → is $(3.296,\ 0.103,\ 0.095,\ 0.637)$. It makes 3.3 ordinary moves on average and reaches the charger in 64 % of the runs. Under the usual prices this is $-3.30 + 0.31 - 0.95 + 6.37 = 2.43$, or 2.44 without the rounding.
+
+We could take the best old plan. We can do better, and pick in every room the move with the largest promise of any old plan.
+
+```{.python filename="chapters/67-transfer/scratch.py"}
+def best_of_old(library, prices):
+    """In every room the move with the largest promise of any old plan."""
+    q = np.array([psi @ prices for psi in library])      # q[plan, room, move]
+    return q.max(axis=0).argmax(axis=1)
+```
+
+The new policy may follow one plan in one room and another plan in the next. No old plan behaves like this, so the promises are not exact for it. Still, it is never worse than any of them.
+
+Here is why it never hurts. Let $m(s) = \max_i \max_a Q_i(s, a)$ be the largest promise in a room, and suppose we make the chosen move and are then paid $m(s')$ in the next room. Take the plan $i$ and the move $a$ with the largest promise. Then
+
+$$
+\mathbb E \bigl[ r + m(s') \bigr] \;\ge\; \mathbb E \bigl[ r + Q_i(s', \pi_i(s')) \bigr] = Q_i(s, a) = m(s) ,
+$$
+
+because $m(s')$ is at least the value of plan $i$ in the next room. So one move and then $m$ is worth at least $m$. Use this again in the next room, and again. The value of the new policy is at least $m(s)$ everywhere, and this is at least the value of every old plan. The step is called **generalised policy improvement**, and with estimated values the loss grows with their error [@barreto2016successor, p. 5]. With a single old plan it is the policy improvement of [chapter 07](../07-solving/index.qmd#sec-policy-iteration).
+
+```{ojs}
+//| echo: false
+oldPlans(page)
+```
+
+At the first setting the three old plans earn 3.77, −9.34 and 2.75, and the combined plan earns 4.09, which is the best possible. The sliders have 180 settings. In all of them the combined plan is the best one from room B, and in 60 it is better than every old plan. So these three old plans are a good library.
+
+Old plans are usually not chosen so well. How many are enough then? We drew old and new prices at random, between 0 and 10 for the socket and the charger and between −10 and 10 for the stairs. For each number of old plans there are 40 sets of plans with 200 new price lists each. All values are exact.
+
+![Left, how often the combined plan is the best plan from room B. Right, how much the total from room B falls short of the best, for the best single old plan and for the combined one.](figures/library.svg){#fig-transfer-library}
+
+With one old plan the combined plan is the best one in 67 % of the cases, with three in 86 % and with ten in 98 %. With three old plans the best of them loses 0.50 on average, and the combined plan 0.13. The flat has few good plans, so this is an easy case.
+
+The idea has two limits. The rooms and the dice must stay the same, and the events must be known, or be learned as features in which the reward is linear.
+
+## A start for the flat {#sec-transfer-flat}
+
+Back to the robot that is not told the job. It may now try, and learn from the pay. We give it the policy gradient of [chapter 20](../20-policies/index.qmd#sec-whole-run) with the step size 0.5, and ask for the best start.
+
+The rooms are known here, so the average total of a policy is the solution of 8 linear equations. PyTorch can differentiate through the solution, through the step, and through several steps. @eq-transfer-maml needs no code of its own.
+
+```{.python filename="chapters/67-transfer/scratch.py"}
+def adapt(h, alpha, steps):
+    """Steps uphill for every job by itself. The result still depends on h, and so do its slopes."""
+    for _ in range(steps):
+        slope, = torch.autograd.grad(totals(h).sum(), h, create_graph=True)
+        h = h + alpha * slope
+    return h
+```
+
+The argument `create_graph=True` keeps the calculation of the slope, so that it can be differentiated once more. Without it the start would get the slope of the short cut. `find_start` then climbs the average of the three totals after the steps. With 0 steps it finds the best single policy.
+
+```{ojs}
+//| echo: false
+starts(page)
+```
+
+Look at the first pictures of the four starts. The best single policy is sure of itself in all rooms on its way. Its average total is still 1.62 after ten steps. For a softmax the slope of a preference contains the chance of the move, and a move with a chance of almost 0 is almost never tried. A policy that is sure cannot learn.
+
+The start for one step is poor before the step, with an average total of −2.59. In rooms B and C it leaves two moves open. One step brings the average to 2.27. After that it hardly gains. Choose the charger job to see why. This start has given up the charger, and after ten steps the job still earns −1.65 where 3.08 is possible. Within one step two jobs can be rescued, and three cannot.
+
+On average over the eight starts of our runs, the start for three steps is worse before the first step and after it. From the third step on it is better, and after ten steps it earns 4.84 on average. What a start is good for depends on the number of steps it was made for.
+
+A trained policy is judged as it is. A trained start is judged after its steps, and its totals before them say nothing about its quality.
+
+## Starts in a race {#sec-transfer-race}
+
+In the part above, every step used the exact slope. A robot has only its runs. So we let each start learn from 20 runs for a step, for 30 steps, for each job. There are 40 repetitions with 8 different starts of each kind, and the total of the policy reached is computed exactly.
+
+![Average total over the three jobs, for the policy after each step. The bands are two standard errors wide on each side. The dotted line belongs to a robot that is told the job.](figures/race.svg){#fig-transfer-race}
+
+| start | 0 steps | 1 step | 3 steps | 10 steps | 30 steps | moves used in 30 steps |
+|-----|--:|--:|--:|--:|--:|--:|
+| equal chances | −8.24 | −2.25 | 0.92 | 3.14 | 4.13 | 2216 |
+| best single policy | 1.62 | 1.62 | 1.62 | 1.62 | 1.62 | 1438 |
+| made for one step | −2.59 | 1.95 | 2.84 | 3.22 | 3.34 | 1788 |
+| made for three steps | −5.01 | 0.21 | 3.61 | 4.61 | 4.84 | 2165 |
+
+: Average total after the steps, with 20 runs for a step. The largest standard error is 0.28 at 0 steps, where only the starts differ, and 0.20 after the first step {#tbl-transfer-race}
+
+The order changes along the way. The best single policy is ahead at first and never moves. After one and two steps the start made for one step leads, from the third step on the start made for three. The learner with equal chances overtakes the start for one step between 10 and 15 steps, although it is 4.2 behind it after the first. A comparison after a single number of steps would hide this.
+
+With only 5 runs for a step the picture is the same with more noise. After three steps the start for three steps has 2.02 and equal chances −1.13.
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+Written down after a pilot with other seeds and before this run. After one step the start made for one step is at least 3 above equal chances (it was 4.2). After three steps the start made for three is at least 2 above equal chances and 0.3 above the start for one step (2.7 and 0.8). After 30 steps equal chances are at least 0.5 above the start for one step (0.8). The best single policy gains less than 0.1 (0.00). With 5 runs for a step the start for three steps leads by at least 1 after three steps, without a pilot (3.2). With three old plans the combined plan is the best one for at least 80 % of new prices, without a pilot in this world (86 %). None of the six failed. The first four were cautious, because the pilot had shown larger differences.
+:::
+
+The slope from runs is the only noisy part here. The starts themselves were found with exact slopes of a known flat. With a network and sampled jobs, the slope of @eq-transfer-maml has to be estimated from runs before and after the step, and this is far noisier. Even with exact slopes, finding a start took 1500 rounds with three jobs each. This cost is paid once, before the job comes, and it is worth it only if many jobs follow.
+
+## The best learner there is {#sec-transfer-best}
+
+A policy gradient knows nothing about parcels. It needs dozens of runs to find out what a thoughtful robot sees after one. If the parcel was not wanted at the socket, it belongs to the stairs or the charger.
+
+There are only three jobs, so we can compute the best learner. What it knows after some runs is the set of jobs that are still possible. This is a belief, as in [chapter 62](../62-memory/index.qmd#sec-memory-belief). Let $W_n(M)$ be the largest expected sum of the next $n$ runs when the jobs in the set $M$ are possible, all with the same chance. A run that ends at place $e$ gives one of two answers. With the chance $1 / |M|$, if $e$ is in $M$, it pays 10 and the job is known. Otherwise $e$ is crossed out. If the battery is empty before an end is reached, nothing is learned and $W_{n-1}(M)$ remains. An end is worth
+
+
+$$
+\frac{1}{|M|} \bigl( 10 + W_{n-1}(\{e\}) \bigr) + \Bigl( 1 - \frac{1}{|M|} \Bigr)\, W_{n-1}(M \setminus \{e\}) .
+$$ {#eq-transfer-belief}
+
+These numbers are prices, and the best plan for the next run is found by value iteration with them. An end is paid for its parcel and for its news.
+
+```{.python filename="chapters/67-transfer/scratch.py"}
+    for end in range(3):
+        right = 1 / len(open_jobs) if end in open_jobs else 0
+        prices[end] = right * (10 + best_learner((end,), runs - 1)[0])
+        if right < 1:
+            prices[end] += (1 - right) * best_learner(after(open_jobs, end), runs - 1)[0]
+```
+
+With one run this is the best single policy with 1.62. We checked the case of two runs against all 65 536 plans for the first run.
+
+| runs | best learner, sum of all runs | guesser, sum of all runs |
+|--:|--:|--:|
+| 1 | 1.62 | 0.40 |
+| 2 | 4.85 | 2.91 |
+| 3 | 9.46 | 7.32 |
+| 5 | 19.56 | 17.37 |
+
+: Exact expected sums from room B, the job unknown at the start {#tbl-transfer-learners}
+
+The best learner always walks to the socket first, because it is close. If this fails, it does not choose between stairs and charger by lot. It has one plan for both that uses the slips.
+
+The **guesser** in the last column is Thompson sampling. Before each run it draws one of the possible jobs and does the best for it. It never plans for two jobs at once, and this costs about 2 over five runs. Most of it is lost in the first two.
+
+In five runs the best learner collects 3.9 for each run, while it learns. The start for three steps needs 80 runs to reach a policy of this value, and the learner with equal chances 440. The comparison is unfair in one way. The best learner uses the list of jobs, the rooms and the dice, and it breaks down when a fourth job comes. The gradient steps go on working. A meta-learner is good because of what it assumes.
+
+### Networks that learn to learn {#sec-transfer-networks}
+
+The belief recursion needs a small world. For larger ones there are networks, and most follow one of three patterns.
+
+- a start and steps, as in MAML. The rule for learning is fixed and only the start is trained
+- a memory. A recurrent network sees moves and rewards, and its memory is kept from one run to the next within the same job. It is trained by an ordinary RL method on the sum over several runs [@duan2016rl2, p. 3; @wang2016learning, p. 1]. Its goal is then our $W_n$, so at best it becomes the best learner
+- a guess about the job. PEARL trains a network that turns past steps into a distribution over a hidden description of the job, draws one description and acts for it [@rakelly2019efficient, pp. 1, 2]. This is our guesser. VariBAD gives the whole distribution to the policy, so that the policy can plan for its own uncertainty [@zintgraf2019varibad, p. 1]
+
+What do networks learn in MAML? One study froze all layers but the last during the steps for a new task and lost nothing on common tests. Its conclusion is that the start holds features that can be used for all tasks, and the steps change little [@raghu2019rapid, p. 1]. Our table of preferences has no features, so it says nothing about this.
+
+## From 1993 to today {#sec-transfer-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 1993 | successor representation [@dayan1993improving, pp. 4--5] | value as expected visits times rewards. For one policy |
+| 2016 | successor features with generalised policy improvement [@barreto2016successor, p. 1] | many policies, features in place of states, a bound for the loss. The world has to stay the same |
+| 2016 | RL² [@duan2016rl2, p. 1] and learning to reinforcement learn [@wang2016learning, p. 1] | the learner itself is a recurrent network. Long training, and the learner is only as general as its jobs |
+| 2017 | MAML [@finn2017maml, p. 1] | a start trained through the steps. Second derivatives are expensive |
+| 2017, 2020 | Distral [@teh2017distral, p. 1] and gradient surgery [@yu2020gradient, p. 1] | several known jobs at once, with less conflict between them |
+| 2018 | first-order MAML and Reptile [@nichol2018firstorder, p. 1] | starts without second derivatives |
+| 2019 | PEARL [@rakelly2019efficient, p. 1] and VariBAD [@zintgraf2019varibad, p. 1] | a learned belief about the job |
+| 2025 | tutorial on meta-RL [@beck2025tutorial, p. 242] | sorts these methods. The Bayes-optimal learner in it is the best learner of our section |
+:::
+
+Open is above all what happens with jobs that are unlike those of the training. All methods here were trained and tested on the same three jobs. The next question, whether a policy still works in a flat that it has never seen, is the subject of [chapter 69](../69-generalisation/index.qmd).
+
+## Exercises
+
+1. A third job with the best setting 4 and the steepness 2 joins the two of the dial, with the same step size 0.5. Where does the dial wait now, with and without a step? Why does the new job change so little with a step?
+2. Fill in the three functions in `exercise.py` and run it
+3. Take $\alpha = 1.25$ for the dial. What are the factors of the two jobs, and where is the best start for one step? What does the short cut do?
+4. A plan has $\boldsymbol\psi = (4, 0.2, 0.1, 0.5)$ in the first room and another one $(2, 0.6, 0.1, 0)$, both for the same move. For which price of the charger is the first plan better, if a move costs 1, the socket pays 3 and the stairs −10?
+5. Change the slip of the floor and use the old $\boldsymbol\psi$ with the usual prices. Which step of the proof breaks? Find a case in which the combined plan is worse than an old one
+6. The robot has 3 runs in all and is told that the job is the stairs or the charger. Use `best_learner` to find the expected sum of the three runs. How much more is this than for a robot that forgets everything between runs?
+7. Research question. The start for three steps was made with exact slopes and used with slopes from 20 runs. Would a start that knows about the noise look different? Plan the smallest experiment that could show it, and say how many repetitions it needs
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Without a step the weights are 1.6, 0.4 and 2, so the start is $(0 + 4 + 8)/4 = 3$. With a step the third job has the factor $1 - 0.5 \times 2 = 0$. It reaches its best setting from everywhere, its weight is 0, and the start stays at 8
+2. One way to write them is
+
+```{.python filename="chapters/67-transfer/solutions.py"}
+def one_step_losses(start, jobs, alpha):
+    ends = [start - alpha * a * (start - c) for c, a in jobs]
+    return [a / 2 * (end - c) ** 2 for end, (c, a) in zip(ends, jobs)]
+
+
+def best_waiting_place(jobs, alpha):
+    weights = [a * (1 - alpha * a) ** 2 for c, a in jobs]
+    return sum(w * c for w, (c, a) in zip(weights, jobs)) / sum(weights)
+
+
+def combined_move(counts, prices):
+    promise = lambda events: sum(n * p for n, p in zip(events, prices))
+    best = [max(promise(plan[move]) for plan in counts) for move in range(len(counts[0]))]
+    return best.index(max(best)), max(best)
+```
+
+3. The factors are $1 - 2 = -1$ for job A and $1 - 0.5 = 0.5$ for job B. Job A jumps to the other side and keeps its distance. The weights are 1.6 and 0.1, so the start is $1/1.7 = 0.59$. The short cut has the weights −1.6 and 0.2, and their sum is negative. It walks away without end, because it pushes the start towards the far side of job A
+4. The first plan promises $-4 + 0.6 - 1 + 0.5\,w = 0.5\,w - 4.4$ and the second $-2 + 1.8 - 1 = -1.2$. The first is better for $w > 6.4$
+5. The equality in the proof breaks. It needs that $Q_i$ is the true value of plan $i$ in the present world. With old counts in a new world, the promise of a plan can be too large, and the combined plan follows it. With a slip of 0.4 the combined plan gets −1.11 from room B and the old plan for the socket −0.60
+6. The three runs are worth 8.29. A robot that forgets gets $3 \times 1.236 = 3.71$. So the news is worth 4.58
+7. There is no solution here. The race gives the spread between repetitions, and with it the number needed for a given difference
+:::

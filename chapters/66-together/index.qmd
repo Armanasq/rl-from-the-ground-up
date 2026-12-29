@@ -1,0 +1,300 @@
+---
+description: "Games solved by hand, learners that chase each other in circles, and why a team refuses the best job when it judges by the average"
+---
+
+# Several learners {#sec-together .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- solve a small game in which one side pays what the other gets
+- explain why two learners that both improve can move away from the solution together
+- say what self-play against the latest opponent misses, and what helps
+- compute which team plan a sum or a rising mixture of separate values can describe, and test whether a learner finds it
+- decide what a judge should know in training when each robot sees only its own part
+:::
+
+This is an optional chapter. You need slopes of a softmax policy from [chapter 20](../20-policies/index.qmd#sec-theorem), baselines from [chapter 21](../21-reinforce/index.qmd), and for one section the idea of Q-learning with a network from [chapter 15](../15-dqn/index.qmd). Self-play in a game with turns is in [chapter 36](../36-muzero/index.qmd).
+
+## Play first {#sec-together-cat}
+
+The robot wants to leave the room. There are two doors, and a cat sits down behind one of them. The left door is close to the charger and pays 2, the right one pays 1. If the cat sits behind the door you take, you get −1. The cat gets the opposite of your pay, and it chooses at the same moment as you.
+
+Play against the cat that watches first, and find out how it thinks. Then play against the cat with a coin.
+
+```{ojs}
+//| echo: false
+import {catGame, duelWalk, liftTables} from "./together.js"
+page = FileAttachment("data/together.json").json()
+catGame(page)
+```
+
+The first cat is a learner. It gets better against what you did before, and that makes it easy to read. The second cat learns nothing and cannot be beaten.
+
+For your robot the cat is a part of the world. In all chapters so far the world had fixed rules, so an average of old rewards said something about the next one. With the first cat this fails. The left door is good until you have used it, and then it is bad.
+
+## A game as a table {#sec-together-solution}
+
+Write down what the robot gets for each pair of choices. The rows are its doors, the columns those of the cat.
+
+| | cat left | cat right |
+|---|--:|--:|
+| robot left | −1 | 2 |
+| robot right | 1 | −1 |
+
+Call this table $A$. A **plan** is a list of chances. The robot has the plan $x$ and the cat the plan $y$, so the average pay is $x^\top A\, y$. The robot wants it large and the cat wants it small.
+
+A plan is a **best answer** to the plan of the other side if no other plan would do better against it. If each of two plans is a best answer to the other, nobody has a reason to change alone. Such a pair is a **Nash equilibrium** [@zhang2021multiagent, p. 8].
+
+No pair of fixed doors is one here. If the cat always sits left, the robot goes right, then the cat moves right, the robot goes left, and so on. So both have to mix. Suppose the cat sits left with chance $c$. Then
+
+- left brings the robot $-c + 2(1 - c) = 2 - 3c$ on average
+- right brings $c - (1 - c) = 2c - 1$
+
+If one of them were better, the robot would take only that door, and the cat could use it. The cat gives nothing away only if both are equal, $2 - 3c = 2c - 1$, so $c = 0.6$. In the same way, a robot that goes left with chance $p$ costs the cat $1 - 2p$ at the left door and $3p - 1$ at the right one, and these are equal for $p = 0.4$. The average pay is then $2 - 1.8 = 0.2$. This is the **value** of the game.
+
+![Left, what each door brings the robot. It takes the better one, the wide line, and the cat picks the lowest point of this line. Right, the same from the other side. Both sides arrive at 0.2.](figures/indifferent.svg){#fig-together-indifferent}
+
+Note which side each chance belongs to. The left door pays the robot more, and yet it uses it less often than the right one, because the cat watches it.
+
+For larger tables, guess which choices each side uses, and solve the equations that make the used choices of the other side equal. If no chance is negative and no unused choice is better, the guess was right.
+
+```{.python filename="chapters/66-together/scratch.py"}
+            B = A[np.ix_(use_r, use_c)]
+            one = np.ones((size, 1))
+            last = np.r_[np.zeros(size), 1]
+            # every used choice of the other side pays the same, v
+            try:
+                *p, v = np.linalg.solve(np.block([[B.T, -one], [one.T, 0]]), last)
+                *q, v = np.linalg.solve(np.block([[B, -one], [one.T, 0]]), last)
+```
+
+There are too many guesses for a large table. There the problem is given to a solver as a linear program. For random tables with up to 5 choices both ways agree.
+
+### Games with rooms {#sec-together-rooms}
+
+If the choices also lead to other rooms, we have a **Markov game**, also called a stochastic game [@zhang2021multiagent, p. 7]. When one side pays the other, planning works as in [chapter 07](../07-solving/index.qmd#sec-optimality) with one change. The largest number of a row is replaced by the value of a table:
+
+$$
+v(s) = \operatorname{value}_{a,\, o} \Bigl[\, \sum_{s', r} p(s', r \mid s, a, o)\, \bigl( r + \gamma\, v(s') \bigr) \Bigr] ,
+$$ {#eq-together-rooms}
+
+where $o$ is the choice of the opponent. Put a second room in front of ours, with two doors that pay nothing. If the robot is caught there, it gets −1 and the game ends. If it gets through, it is in our room, which is worth 0.2. The table of the new room is $\begin{pmatrix} -1 & 0.2 \\ 0.2 & -1 \end{pmatrix}$. Both sides toss a fair coin, and its value is $(0.2 - 1)/2 = -0.4$. Q-learning with this value in the target is called minimax-Q [@zhang2021multiagent, p. 27].
+
+## Two learners go round {#sec-together-circles}
+
+Now nobody knows the table, and both sides learn. Each has a softmax policy and raises the preference of a choice in proportion to what it would have brought against the present plan of the other,
+
+$$
+h_x \leftarrow h_x + \eta\, A\, y , \qquad h_y \leftarrow h_y - \eta\, A^\top x ,
+$$ {#eq-together-duel}
+
+with the step size $\eta$. This is the natural gradient of [chapter 25](../25-trust/index.qmd) without any noise. Each of the two rules alone, against an opponent who stands still, finds the best answer. What do they do together?
+
+```{ojs}
+//| echo: false
+duelWalk(page)
+```
+
+They circle. When the robot likes the left door, the cat moves left. Then the robot learns to go right, the cat follows, and so on. With a small step the circle widens slowly, with a large one the learners soon run along the walls of the square.
+
+This is no accident of our numbers. Measure the distance to the solution $(x_*, y_*)$ by the KL divergence of both plans together, $D = \mathrm{KL}(x_* \| x) + \mathrm{KL}(y_* \| y)$. For a softmax, $\mathrm{KL}(x_* \| x)$ is a constant minus $x_*^\top h_x$ plus $\ln \sum_a e^{h_x(a)}$. The slope of the last term is $x$. If the preferences move along @eq-together-duel in tiny steps, the distance therefore changes per unit of time by
+
+$$
+(x - x_*)^\top A\, y \;-\; (y - y_*)^\top A^\top x \;=\; x^\top A\, y_* - x_*^\top A\, y .
+$$
+
+In the solution all used choices are equally good. So $x^\top A\, y_*$ is the value of the game for every $x$ that uses the same choices, and so is $x_*^\top A\, y$. The difference is 0. In the limit of small steps the learners keep their distance for ever. Such circles are known for a whole family of learning rules [@mertikopoulos2017cycles, p. 1]. A step of finite size makes it worse. The function $\ln \sum e^h$ is convex, so it lies above its tangent, and every real step ends further out than the slope says. In our runs the distance grew in every single round.
+
+But look at the orange dot. The average of all plans of the past does go to the solution. Learner 1 loses at most $\ln n / \eta + 9\,\eta\, T / 8$ in $T$ rounds against the best fixed choice, where $n$ is the number of choices and 9 the squared width of the pays. This is a standard bound for this rule, and we use it here without its proof. The same holds for learner 2. What the two could win by best answers to the averages is the sum of both losses divided by $T$, so it is at most $2 \ln 2 / (\eta T) + 9\,\eta / 4$. With $\eta = 0.02$ and 4000 rounds the bound is 0.06, and we measured 0.012.
+
+Two learners can also come to rest. The last entry of the menu above looks ahead. It counts the latest change of the gains twice, as if the other side would go on as it did. For learner 1 the step is $h_x \leftarrow h_x + \eta A\,(2 y_t - y_{t-1})$. With this change the plans themselves converge in games with a single solution, for small enough steps and an even start [@daskalakis2018lastiterate, p. 3].
+
+## Self-play {#sec-together-selfplay}
+
+A program that plays against itself always has an opponent of its own strength. The simplest form is a ladder. Train a plan until it beats the latest version, make it the new latest version, and repeat. In the game of the cat this gives, with best answers,
+
+$$
+\text{left, left} \to \text{right, left} \to \text{right, right} \to \text{left, right} \to \text{left, left} \to \dots
+$$
+
+After four steps we are back. Every version of the robot beat the cat before it, and none is better than the first. "It beats its older self" is not evidence of progress in a game with circles. In a game without circles the ladder does climb. Few games are purely one or the other [@balduzzi2019openended, p. 3].
+
+If the opponent is the average of all earlier ones, the circle breaks. This is **fictitious play**, one of the oldest methods for games [@zhang2021multiagent, p. 30].
+
+```{.python filename="chapters/66-together/scratch.py"}
+        if against == "latest":
+            seen_x, seen_y = np.zeros(len(A)), np.zeros(A.shape[1])
+        seen_x[i] += 1
+        seen_y[j] += 1
+        i, j = (A @ seen_y).argmax(), (seen_x @ A).argmin()
+```
+
+To judge a pair of plans, ask what both sides could still win with best answers, $\max_i (A y)_i - \min_j (x^\top A)_j$. This gap is 0 in the solution and nowhere else. For the averages of the ladder it stays at 0.5. With fictitious play it is 0.18 after 100 rounds and 0.017 after 10 000.
+
+Large systems keep a pool of old versions and train new ones against a mixture of the pool. In policy-space response oracles each new member is a best answer, learned by RL, to a mixture that is chosen by solving the small game among the members [@lanctot2017unified, p. 3]. Neural fictitious self-play lets a network imitate its own average behaviour [@heinrich2016deep, pp. 1--2].
+
+## The same goal {#sec-together-same}
+
+Now two robots work together and both get the same pay. There is a heavy table to be moved. Each robot can lift, sweep or dust.
+
+| | lift | sweep | dust |
+|---|--:|--:|--:|
+| **lift** | 8 | −12 | −12 |
+| **sweep** | −12 | 0 | 0 |
+| **dust** | −12 | 0 | 0 |
+
+If only one lifts, the table falls. The numbers are those of a well-known test case [@son2019qtran, p. 6], and the idea behind it is older [@claus1998dynamics, p. 4].
+
+Nobody is against anybody here, and the best plan is plain to see. Can each robot learn on its own and treat the other as a part of the world? Such **independent learners** see only their own choice and the pay. At the start the other robot picks each job with chance 1/3. Lifting then brings $(8 - 24)/3 = -5.3$ and sweeping $-12/3 = -4$. So both learn not to lift. The less one of them lifts, the worse lifting becomes for the other, and they end at 0 for good. That is an equilibrium too, since nobody gains by lifting alone.
+
+In general, lifting is worth it only if the other lifts with a chance above $3/8$. From equal chances both learn to lift only if the pay for it is above 12. This trap, where a job looks bad because it is judged by the average over a partner who has not learned yet, is called **relative overgeneralisation** [@wei2016lenient, p. 6].
+
+## One value for each robot {#sec-together-mix}
+
+The obvious remedy is one learner for the pair. It has a table with 9 entries, tries them all and sees the 8. With 10 robots the table has $3^{10} = 59\,049$ entries, and each robot would have to know what all the others see.
+
+A middle way uses the fact that training often happens in a laboratory. During training one learner sees everything. Afterwards each robot has to act on what it sees itself. So we want a value $Q_{\text{tot}}(a_1, a_2)$ of the pair that is built from one number per robot and choice, $Q_1(a_1)$ and $Q_2(a_2)$, in such a way that the best pair consists of the best choice of each robot. Two constructions are
+
+- the sum $Q_1(a_1) + Q_2(a_2)$, called value decomposition or VDN [@sunehag2017value, p. 4]
+- any function $f(Q_1(a_1), Q_2(a_2))$ that never falls when one of its inputs rises. In **QMIX** $f$ is a small network whose weights are made non-negative by taking absolute values [@rashid2018qmix, p. 4]
+
+In both cases each robot takes the largest of its own numbers, and the pair gets the largest total.
+
+```{.python filename="chapters/66-together/scratch.py"}
+        pair = torch.stack([own[:, 0, i], own[:, 1, j]], dim=2)
+        hidden = torch.nn.functional.elu(pair @ W1.abs() + b1)
+        # no weight is negative, so it rises with both numbers
+        total = (hidden @ W2.abs() + b2)[:, :, 0]
+```
+
+There is only one situation here, so the numbers and the weights are plain parameters. In QMIX proper, each robot has a network for its own numbers, and the weights of $f$ come from further networks that see the full state.
+
+### What can be described {#sec-together-describe}
+
+Neither construction can hold our table. Suppose $f$ rises with both inputs. If lifting is my best choice when you lift, my number for it is the largest, so it is my best choice when you sweep, too. In the table it is not.
+
+So a learner that makes the squared error small has to compromise, and we can compute the best compromise. For the sum it is the row average plus the column average minus the average of all,
+
+$$
+\begin{pmatrix} -6.2 & -4.9 & -4.9 \\ -4.9 & -3.6 & -3.6 \\ -4.9 & -3.6 & -3.6 \end{pmatrix} .
+$$
+
+Lifting gets the lowest number. The sum looks at row averages, like the independent learners, and has the same limit of 12.
+
+For QMIX, sort each robot's choices from the smallest to the largest number. Then the table must rise along the rows and along the columns. With lifting at the lower end, the entry 8 may not be larger than the four entries −12, and the best is to give all five their average, $(8 - 48)/5 = -8$. The squared error is $16^2 + 4 \times 4^2 = 320$. With lifting at the upper end, the 8 can stay, but now the entries −12 may not be smaller than the zeros, and all eight get −6. The error is $8 \times 6^2 = 288$.
+
+This is less. The best rising table for these numbers has lifting on top. You can check that QMIX is able to describe it. Take $Q = 1$ for lifting, $Q = 0$ for the rest, and $f(q_1, q_2) = -6 + 14 \max(0,\, q_1 + q_2 - 1)$.
+
+The exact search tries all orders of the rows and columns. For a fixed order the nearest rising table has a formula. It is a maximum over lower corners of a minimum of averages. A second search with non-negative least squares found the same errors.
+
+Does QMIX find it? With a pay of $a$ for lifting together, the errors are $\tfrac{4}{5}(a + 12)^2$ without and 288 with lifting. So from $a = 6.97$ on, the best rising table says lift. Move the slider before you read on.
+
+```{ojs}
+//| echo: false
+liftTables(page)
+```
+
+## Which table is learned {#sec-together-experiment}
+
+We trained QMIX on the exact pays, all nine pairs in each step, so there is no noise and no lack of exploration. Each row of the test has 100 learners that differ only in their starting numbers.
+
+![Share of learners that lift, for ten pays. The orange line is the exact answer for the best rising table. Small starting numbers have a spread of 0.1, large ones of 1.](figures/lift.svg){#fig-together-lift}
+
+With small starting numbers no learner lifts at a pay of 8 or 10, where the best table says lift. At 12 it is 48 of 100, and from 14 on it is all of them. So the learner changes its mind at 12, the limit of the averages.
+
+The reason is the start. All totals are nearly equal at first, so a choice is pushed up or down by the sum of the errors in its row, and this is the row average again. The averages decide the order of the choices. After that, the two orders are separated by worse tables, and gradient descent does not cross them. We tested this explanation with a table of five jobs. There the best table lifts from a pay of 17.4 on, and the averages say lift from 36 on. At a pay of 27 none of 50 learners lifted, at 45 all of them did.
+
+With large starting numbers the order is partly given by lot. Then 3 of 100 lift at a pay of 8 and 13 at a pay of 10. But at 18, where the averages are right, 8 of 100 still do not.
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+Written down after a pilot with 40 learners and before the full run. At pays of 8 and 10 fewer than 5 % of the learners with small numbers lift (none did). At 12 it is between 30 and 70 % and at 14 at least 95 % (48 % and 100 %). For five jobs, fewer than 5 % at 27 and at least 95 % at 45, without a pilot but after a smoke run with two learners each (0 and 100 %). With large numbers, between 2 and 25 % at a pay of 8 (3 %). With the weights of the next section, at least 95 % (100 %). None of the five failed. The pilot had already shown most of it, so the only bold one was that for five jobs.
+:::
+
+### A table in a paper {#sec-together-paper}
+
+The same game with the pay 8 appears in two papers. The first trained QMIX on it and prints −8.08 for the five entries with lifting and about 0 for the others [@son2019qtran, p. 6]. Our learners with small starting numbers agree within 0.08. The second paper uses the game to show that the best rising table itself is wrong, and prints −12 for the five entries [@rashid2020weighted, p. 4]. That table has the squared error $20^2 = 400$. By our calculation it is not the nearest one, and the nearest one lifts. The argument of the paper is right for pays below 6.97. For a pay of 8 the fault lies in the way down, since gradient descent settles in the worse of two valleys.
+
+The remedy of that paper works for both causes. Entries that are estimated too high count less in the loss than those that are too low [@rashid2020weighted, p. 5]. The large pay of a rare good pair then weighs more than the many bad ones. With the weight 0.1 for entries that are too high, all 100 learners lifted at a pay of 8, and at a pay of 4 as well.
+
+## What the judge may know {#sec-together-judge}
+
+Policies can use the laboratory, too. In an actor-critic method the critic is needed only in training. It may see more than the robots do.
+
+Take two robots and one charger. Each battery is low with chance 1/2, and each robot knows only its own. Driving to the charger alone pays the team 4 with a low battery and 1 with a full one. If both drive, they block each other, and the team gets −2. Both start with a chance of 1/2 for driving. If nobody drives, the pay is 0. We listed all 16 cases and computed the slope for the first robot with five signals. In one case the slope is the signal times 0.5 if the first robot drives and times −0.5 if it does not. The table gives the average of this over the cases, and its variance.
+
+| signal in the slope | slope, full battery | slope, low battery | variance |
+|---|--:|--:|--:|
+| the pay itself | −0.44 | −0.06 | 1.21 |
+| pay − average for my battery | −0.44 | −0.06 | 1.04 |
+| pay − average for both batteries | −0.44 | −0.06 | 1.00 |
+| pay − average for both batteries and the other's move | −0.44 | −0.06 | 0.87 |
+| my own critic's value of my move − average for my battery | −0.44 | −0.06 | 0.00 |
+
+: Exact averages and variances, for critics without errors {#tbl-together-judges}
+
+The slopes are all equal, because nothing that is subtracted depends on the robot's own move. This is the argument for baselines from [chapter 21](../21-reinforce/index.qmd). The more a baseline knows, the less noise is left. The third row is the choice of **MAPPO**, which is PPO from [chapter 26](../26-ppo/index.qmd) for each robot with a critic that gets information about the whole team [@yu2021surprising, p. 3]. The fourth row is the counterfactual baseline of COMA. It asks what the team would have got if only this robot had moved differently [@foerster2017counterfactual, p. 1].
+
+The last row looks like a reason for the opposite. A robot's own critic of its moves has already averaged over what the others do. A critic of the joint moves in its place gives the row three values again, with their noise. That the average slope is the same and the variance larger is a theorem [@lyu2021contrasting, pp. 1, 3]. But the zero in the last row assumes a critic without errors. While the other robot learns, the own critic describes a partner who no longer exists. In practice this is a trade between bias and variance [@lyu2021contrasting, p. 8].
+
+How much does the wider view help? In the study that made MAPPO popular, PPO was as good as or better than methods that learn from replay in most of the environments [@yu2021surprising, p. 4]. Another group found that PPO with purely local critics did as well as the joint methods on a common StarCraft benchmark [@witt2020independent, p. 1]. The authors of MAPPO suspect that few passes over the same data help, since the partners then move less between two updates [@yu2021surprising, p. 9]. None of these changes the trap of the heavy table. With exact slopes and equal chances at the start, robots of this kind do not lift.
+
+## Where the methods come from {#sec-together-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 1951 to 1994 | equilibria, fictitious play, stochastic games and minimax-Q, cited here through a survey [@zhang2021multiagent, pp. 7, 27, 30] | solutions for two sides with opposite goals. For other games an equilibrium may be bad, and there may be many |
+| 1998 | Claus and Boutilier [@claus1998dynamics, p. 1] | independent learners against learners of joint moves, in tables like ours |
+| 2016, 2017 | neural fictitious self-play [@heinrich2016deep, p. 1], policy-space response oracles [@lanctot2017unified, p. 1] | averages and pools of opponents with networks |
+| 2017 | MADDPG [@lowe2017multiagent, p. 2] and COMA [@foerster2017counterfactual, p. 1] | critics that see everything, actors that do not |
+| 2017 | learning with awareness of the opponent's learning, LOLA [@foerster2018learning, p. 1] | a step that takes into account how the other will learn from it. It led to cooperation in the repeated prisoner's dilemma |
+| 2017, 2018 | VDN [@sunehag2017value, p. 1] and QMIX [@rashid2018qmix, p. 1] | one value per robot. Tables in which my best choice depends on yours do not fit |
+| 2019, 2020 | QTRAN [@son2019qtran, p. 1] and weighted QMIX [@rashid2020weighted, pp. 1--2] | ways around this limit, at the price of a second value for the joint moves |
+| 2020 | other-play [@hu2020otherplay, p. 1] | robots trained together invent private habits and fail with strangers. This work trains for strangers |
+| 2020, 2021 | PPO with local [@witt2020independent, p. 1] and with central critics [@yu2021surprising, p. 1] | simple methods with little tuning are strong baselines |
+:::
+
+Games with more than two sides, or with partly shared goals, are the open field. An equilibrium is hard to compute there even for a single table [@zhang2021multiagent, p. 35], and several equilibria with different pays raise the question of which one the learners should agree on. Our examples are single tables, known exactly. Nothing here shows how the methods rank in large games.
+
+## Exercises
+
+1. The right door now pays 3 in place of 1. Which door does the cat prefer now, and how large is the value? Work it out by hand
+2. Fill in the three functions in `exercise.py` and run it
+3. Two robots can share a tool or keep it. Both share, each gets 3. Both keep, each gets 1. If one shares and the other keeps, the one who keeps gets 4 and the other 0. Find the equilibrium. What is wrong with it?
+4. A colleague reports that version 50 of a self-play program beats version 40 in 90 % of the games, and version 40 beats version 30 in 90 %. What would you like to see before you believe that version 50 is stronger than version 30?
+5. Replace the 0 entries of the table game by −12. Can QMIX describe the new table without error? Can the sum?
+6. In a table with 5 jobs instead of 3, all other numbers alike, at which pay does the best rising table lift, and at which pay do independent learners with equal chances?
+7. Research question. The learners with large starting numbers find the better table more often at a pay of 8. Is it enough to start several learners and keep the one with the smallest error? How does the number of starts have to grow with the number of jobs and robots?
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The table is $\begin{pmatrix} -1 & 2 \\ 3 & -1 \end{pmatrix}$. With $c$ for cat left, $2 - 3c = 4c - 1$, so $c = 3/7$. The cat now sits right more often. The value is $2 - 9/7 = 5/7$
+2. One way to write them is
+
+```{.python filename="chapters/66-together/solutions.py"}
+def indifferent(a, b, c, d):
+    total = a - b - c + d
+    return (d - c) / total, (d - b) / total, (a * d - b * c) / total
+
+
+def best_answers(table, i, j):
+    column = [row[j] for row in table]
+    return table[i][j] == max(table[i]) and table[i][j] == max(column)
+
+
+def additive(table):
+    mean = lambda numbers: sum(numbers) / len(numbers)
+    rows, columns = [mean(r) for r in table], [mean(c) for c in zip(*table)]
+    return [[r + c - mean(rows) for c in columns] for r in rows]
+```
+
+3. Whatever the other does, keeping brings 1 more. So both keep and get 1 each, although both sharing would give 3 each. An equilibrium only says that nobody gains by changing alone. This is the prisoner's dilemma
+4. Version 50 against version 30, and against the whole pool. In a game with circles all three statements can hold together with version 30 beating version 50
+5. Yes for QMIX. The table is 8 for the pair that lifts and −12 elsewhere, and $f = -12 + 20 \max(0, q_1 + q_2 - 1)$ does it. No for the sum. It gives $-12 + 20\,(1/3 + 1/3 - 1/9) = -0.9$ for lifting together. Its largest entry is still the right one
+6. Without lifting on top, 9 entries share the average and the error is $\tfrac{8}{9}(a + 12)^2$. With it, 8 entries −12 and 16 zeros share −4, and the error is $8 \times 64 + 16 \times 16 = 768$. They are equal at $a = 17.4$. Independent learners compare $(a - 48)/5$ with $-12/5$ and need $a > 36$
+7. There is no solution here. The error of the learners is known in training, so the choice is honest. Begin with the share of good starts for 3, 4 and 5 jobs
+:::

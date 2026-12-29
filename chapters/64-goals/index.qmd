@@ -1,0 +1,218 @@
+---
+description: "One learner for every goal: values with the goal as an input, lessons from runs that failed, and when these lessons are wrong"
+---
+
+# Any goal {#sec-goals .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write values and policies that take the goal as an input
+- turn a run that failed into lessons for another goal, and put this into DQN
+- compute when these lessons lie, and by how much
+- read a classifier for "comes later in the same run" as a value
+- say why far goals are hard, and what a subgoal changes
+:::
+
+You need Q-learning with a network, a replay memory and a target network from [chapter 15](../15-dqn/index.qmd). This chapter is optional. No later chapter depends on it.
+
+## Five buttons {#sec-goals-lamps}
+
+Each button turns one lamp on or off, but nobody wrote down which. The upper row is the pattern you want. You have five presses, and every press that does not produce the pattern costs 1. Play a few runs with the same wiring. After each run, press "What did this run teach?".
+
+```{ojs}
+//| echo: false
+import {lampGame, gambleTester, farGoal} from "./goals.js"
+lampGame()
+```
+
+Most first runs miss the pattern, and then the rewards are −1 for all five presses. From these numbers alone nothing can be learned, since every action looks equally bad. You learned a lot all the same. Each press showed you which lamp its button turns, whatever you wanted at that moment. And your presses were a perfect way to some pattern, the one you ended with.
+
+This chapter gives both insights to a learner.
+
+## One function for every goal {#sec-goals-uvfa}
+
+So far each task had its own Q-table. With $n$ lamps there are $2^n$ patterns, hence $2^n$ tasks, and what is learned about one button is useful in all of them. So we give the goal $g$ to the network as a second input and learn one function $Q(s, a, g)$. Such a function is called a **universal value function** [@schaul2015universal, p. 1].
+
+The reward depends on the goal too. We use $r = 0$ for a step that arrives at $g$ and $r = -1$ for every other step. A run is over when it has arrived. For the lamps, now called switches, the exact values can be written down. If $d$ switches differ from the goal after the action, the best policy needs $d$ more steps, and
+
+$$
+\begin{aligned}
+Q^*(s, a, g) &= -(1 + \gamma + \dots + \gamma^{d-1}) \\
+&= -\frac{1 - \gamma^d}{1 - \gamma} .
+\end{aligned}
+$$ {#eq-switches}
+
+For $d = 0$ this is 0. The network has to find for each switch whether it differs from the goal, which it can do for all patterns at once.
+
+Q-learning learns about the best policy from the steps of any other. That is worth more here than before. A single step $(s, a, s')$ can be used for *every* goal, since the switches do not know what the robot wants.
+
+## Lessons from failure {#sec-goals-her}
+
+Now to the problem from the game. How often does a robot without any knowledge meet its goal? With random presses only the number of wrong switches matters, and it goes down with chance $d/n$ and up otherwise. This is a small chain, and it gives the chance to meet a random goal within $n$ steps, the start included.
+
+| switches | patterns | goal met by chance |
+|---|--:|--:|
+| 6 | 64 | 9.4 % |
+| 10 | 1024 | 1.0 % |
+| 15 | 32,768 | 0.05 % |
+
+: Random presses, exact {#tbl-chance}
+
+With 15 switches, about 5 of 10,000 runs see a reward other than −1. The bonus of [chapter 63](../63-curiosity/index.qmd) does not solve this. The robot sees plenty of new patterns, and there are more of them than it could ever visit [@andrychowicz2017hindsight, p. 3].
+
+**Hindsight experience replay**, HER, changes the goal after the run [@andrychowicz2017hindsight, p. 4]. A step is taken from the memory. In 4 of 5 cases the goal of its run is replaced by a pattern that the same run reached later. The reward is computed again for the new goal. For this pattern the run was a success.
+
+```{.python filename="chapters/64-goals/scratch.py"}
+def draw(states, actions, goals, batch, relabel, rng):
+    """Some steps of old runs. A share `relabel` of them gets a new goal: a state that the same run reached later."""
+    T, runs = actions.shape
+    t, i = rng.integers(T, size=batch), rng.integers(runs, size=batch)
+    later = rng.integers(t, T) + 1
+    goal = np.where((rng.random(batch) < relabel)[:, None], states[later, i], goals[i])
+    return states[t, i], actions[t, i], states[t + 1, i], goal
+```
+
+The rest is DQN with a longer input.
+
+```{.python filename="chapters/64-goals/scratch.py"}
+            state, action, new, goal = draw(*old, batch, relabel, rng)
+            reward = torch.from_numpy(pay(new, goal)).float()
+            with torch.no_grad():
+                target = reward + GAMMA * (reward < 0) * target_net(both(new, goal)).max(1).values
+            q = net(both(state, goal))[torch.arange(batch), torch.from_numpy(action)]
+            loss = ((target - q) ** 2).mean()
+```
+
+Is it allowed to change the goal? The target of Q-learning for the goal $g$ needs only the step, the reward for $g$ and the values for $g$. All of them are correct for the new goal. We checked this in a table with 4 switches. It learned from random runs with changed goals and ended at the values of @eq-switches in all 1024 entries. Remember for later that these switches always do what they are told.
+
+Then we trained both learners, 10 of each kind. In every round 16 runs with random goals are played and stored, and the network takes 8 steps on 128 examples each. It has two layers of 128 units, $\gamma$ is 0.98, one press in five is random, and the target network is copied every 10 rounds. We test the greedy policy on 2000 new goals. Before you look at @fig-switches, predict for which of the three sizes DQN learns without hindsight.
+
+It learns the 6 switches in 200 rounds. With 10 switches it meets 2.9 % of the goals after 600 rounds, the best learner 8.1 %, and with 15 switches it stays at 0. With hindsight every learner meets at least 99.9 % of the goals at all three sizes. The mean passes 90 % at our test after 50 rounds for 6 switches, after 100 for 10 and after 200 for 15. From 6 to 15 switches there are 512 times as many patterns, and the time grew about 4 times. By then the learners with 15 switches have seen 48,000 steps, while there are $2^{30}$ pairs of a pattern and a goal, about a billion. The network answers for the others from what the pairs have in common.
+
+![Share of goals that the greedy policy meets within $n$ steps, for 10 learners of each kind, thin, and their mean. Every round adds 16 runs. Dotted, random presses.](figures/switches.svg){#fig-switches}
+
+{{< video media/switches.mp4 title="Two trained learners with 10 switches and the same goals. The upper row of each is the goal, the lower row the present pattern. DQN without hindsight is at the left, with hindsight at the right" >}}
+
+The original paper reports a similar picture. There DQN alone solved the task up to 13 switches, with hindsight it did so up to 50 [@andrychowicz2017hindsight, p. 4].
+
+## When hindsight lies {#sec-goals-gamble}
+
+The robot stands at a fork. A jump over the stairs lands at the charger with chance 0.7, and otherwise in a hole. The way around takes 2 steps and is sure. Reaching the charger pays 1 and $\gamma = 0.9$. So the jump is worth 0.7, the way around 0.9, and the best choice is clear.
+
+Now a learner uses hindsight with $k$ new goals for each old one. Consider its lessons about the jump and the goal "charger".
+
+- With the old goal there is one lesson for each jump, and a share $p$ of them is good
+- A new goal is a place that was reached later. After a good jump this is the charger, so there are $k$ more lessons about the charger, all of them good
+- After a bad jump the new goal is the hole. These lessons are about the hole. In the lessons about the charger, the failure is not mentioned $k$ more times
+
+Per jump, $p + kp$ of $1 + kp$ lessons are good, and Q-learning takes their average:
+
+$$
+\hat Q = \frac{p\,(1 + k)}{1 + k p} .
+$$ {#eq-believed}
+
+For $p = 0.7$ and $k = 4$ this is $3.5 / 3.8 = 0.921$. The learner jumps, and falls in 3 of 10 cases. A table that learned from 20,000 runs came to 0.920.
+
+```{ojs}
+//| echo: false
+gambleTester()
+```
+
+Move the chance to 100 %, and the error is gone. If an action always has the same result, $p$ is 1 or 0 and @eq-believed gives $p$ again. This holds in general. Hindsight is unbiased in worlds without chance, and overrates lucky results in the others [@blier2021unbiased, p. 1]. The lamps were the first case and the fork is the second.
+
+There are repairs. One can weight the lessons so that the shares become right again, which needs a model of how likely each goal was to be reached [@schramm2022usher, p. 1], or change the update so that new goals are not needed [@blier2021unbiased, p. 1]. Where the actions mostly do what they should, the simple version is close enough. For $p = 0.95$ and $k = 4$ @eq-believed gives 0.99.
+
+## A classifier that is a value {#sec-goals-contrast}
+
+There is a second way to use what a run reached later, and it needs no reward and no bootstrapping. Take a step $(s, a)$ from the memory. Draw a waiting time, 1 with chance $1 - \gamma$, 2 with $\gamma(1 - \gamma)$ and so on, and look where the same run was after this time. Call this place $g^+$. Take also a place $g^-$ from the pool of all such places, whatever step they belong to. Then train a classifier $\sigma(f(s, a, g))$ to say which of the two it is given. Here $\sigma(x) = 1/(1 + e^{-x})$ turns any number into a chance, as in [chapter 47](../47-preferences/index.qmd). The loss is $-\ln \sigma(f)$ for a $g^+$ and $-\ln(1 - \sigma(f))$ for a $g^-$. This is **contrastive** learning.
+
+What does the best classifier say? Let $p(g \mid s, a)$ be the chance of a true later place and $p(g)$ the chance of the place in the pool. If both kinds are shown equally often, the best answer is the share of true ones,
+
+$$
+\begin{aligned}
+\sigma(f^*) &= \frac{p(g \mid s, a)}{p(g \mid s, a) + p(g)}, \\
+f^*(s, a, g) &= \ln \frac{p(g \mid s, a)}{p(g)} .
+\end{aligned}
+$$ {#eq-contrast}
+
+And $p(g \mid s, a)$ is a value. It is $(1 - \gamma) \sum_t \gamma^t$ times the chance to be at $g$ after $t + 1$ steps, that is, the expected discounted sum of a reward of $1 - \gamma$ for each time at $g$. The division by $p(g)$ does not depend on the action, so the best action for the goal is the one with the largest $f$ [@eysenbach2022contrastive, p. 5].
+
+We tested it in a corridor of 8 rooms, with runs that go left and right by chance. The value can be computed there with a matrix inverse, as in [chapter 06](../06-values/index.qmd). The classifier is a product of two learned vectors, $f = \phi(s, a) \cdot \psi(g)$.
+
+![Chance that a random walk that is in room 2 and steps left or right is later in each of the rooms. Lines are exact, dots come from the classifier.](figures/contrast.svg){#fig-contrast}
+
+To get the chance from $f$, we multiply $e^f$ by the share $p(g)$ of the place in the pool, counted in the same runs. The learned chances differ from the exact ones by at most 0.02, in 5 repetitions. And although the data come from random steps, the action with the larger $f$ goes towards the goal from every room to every goal. This is one step of policy improvement on the policy that collected the data. In a world with longer detours one step is not enough, and the new policy has to collect new runs.
+
+## Goals far away {#sec-goals-far}
+
+In all of this the goal was close. What changes with the distance? Take a line on which the goal is $T$ steps to the right, with $\gamma = 1$ and a cost of 1 per step. The value one step nearer is $-(T - 1)$ and one step farther it is $-(T + 1)$. The policy has to see this difference of 2, while the values themselves grow with $T$. If a learned value is wrong by 10 % of its size, then at $T = 50$ its error is about 5.
+
+With independent normal errors of the relative size $c$, the difference of the two values has the mean 2 and the standard deviation $c\sqrt{(T-1)^2 + (T+1)^2} = c\sqrt{2T^2 + 2}$. The chance of the wrong direction is
+
+$$
+\Phi\!\left(-\frac{\sqrt 2}{c\, \sqrt{T^2 + 1}}\right),
+$$ {#eq-far}
+
+where $\Phi$ is the distribution function of the normal distribution. For $T = 50$ and $c = 0.1$ it is 39 %. That is only a little better than a coin.
+
+The method HIQL uses the same noisy values twice [@park2023hiql, pp. 5--6]. A first policy compares places $k$ steps away and picks one of them as a **subgoal**. Their values differ by $2k$ instead of 2. A second policy takes the step towards the subgoal, which is near, so its values are small and so are their errors. Predict how much this helps, and which $k$ is best for a goal 50 steps away.
+
+```{ojs}
+//| echo: false
+farGoal()
+```
+
+A step is wrong if one of the two decisions is wrong. If both are, the errors cancel. With $k = 7$ the share of wrong steps falls from 39 % to 4.7 %, with the same values and the same errors. For the first policy the goal is $50/7$ of its long steps away, and for the second one it is 7 steps away. The best $k$ makes the two equally hard, $T/k = k$, which gives $k = \sqrt T$. In a real task the errors of neighbouring places are not independent, so the numbers of this toy are not those of a real network.
+
+## From 1993 to today {#sec-goals-literature}
+
+The dates are those of the papers, and the numbers are their authors'.
+
+- 1993 to 2015, many goals in one learner. The question is as old as Kaelbling's work of 1993 on learning to reach goals [@park2025ogbench, p. 22]. An architecture of 2011 learned a list of value functions, one for each goal, from one stream of steps. The universal value function of 2015 made the goal an input, so that values for new goals can be guessed [@schaul2015universal, p. 1]
+- 2017, hindsight. A simulated robot arm learned to push, slide and lift objects with rewards of 0 and −1. Without hindsight, the same method solved none of the three tasks [@andrychowicz2017hindsight, p. 7]
+- 2018 to 2022, its bias. The error in random worlds was suspected early, then proved and repaired [@blier2021unbiased, p. 3; @schramm2022usher, p. 1]
+- 2019, no values at all. GCSL takes the actions of each run as an expert's actions for the goal that was reached, and imitates them [@ghosh2021learning, p. 1]. This is the copying of [chapter 39](../39-imitation/index.qmd) with the robot as its own teacher
+- 2020 to 2022, classifiers. C-learning showed how a classifier for later places becomes a value [@eysenbach2021clearning, p. 1], and contrastive RL made it a simple method on its own [@eysenbach2022contrastive, p. 1]. In 2025 the same idea was the base for networks of up to 1024 layers, in a field that mostly uses 2 to 5 [@wang2025thousand, p. 1]
+- 2023, structure. The steps needed from $a$ to $c$ are never more than those from $a$ to $b$ and from $b$ to $c$. Quasimetric RL builds this rule into the network [@wang2023optimal, p. 1]. HIQL uses subgoals, as above, for data that were collected before [@park2023hiql, p. 1]
+
+What is open? OGBench collects 85 datasets for learning to reach goals without new runs. On older tasks the methods looked alike, and there they differ sharply, each strong in some abilities and weak in others [@park2025ogbench, p. 1]. For every type of task it has at least one on which the best method of its time reached only 20 to 30 % [@park2025ogbench, p. 5]. Its authors name chance in the world, which spoiled our gamble, as an open problem for methods with subgoals [@park2025ogbench, p. 4].
+
+
+## Exercises
+
+1. How many goals does a robot with 20 switches have, and what is the exact value of a wrong press 3 switches away from the goal, for $\gamma = 0.98$?
+2. Fill in the two functions in `exercise.py` and run it
+3. A jump succeeds with chance 0.5 and the sure way takes 3 steps. For which numbers $k$ of new goals does the learner of @sec-goals-gamble jump?
+4. HER replaces the goal by a later place of the same run. What goes wrong if it takes any place from the memory? Is a lesson of this kind false, or only useless?
+5. In @eq-contrast, suppose that $g^-$ is drawn three times as often as $g^+$. What is $f^*$ now, and which action does it choose?
+6. Derive the best $k$ for $T = 100$, and compute the share of wrong steps for $c = 0.1$ with the play part
+7. A colleague uses HER for a robot that throws balls into boxes. One throw in three slips. Which measurement would tell you whether the learned values are too high?
+8. Research question. How large is the bias of hindsight when only a few places are random, for example the switches with one button that fails in 20 % of the presses? Compute the exact values, predict the effect of $k$, and measure it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $2^{20} = 1{,}048{,}576$. A wrong press leaves 4 switches, so the value is $-(1 - 0.98^4)/0.02 = -3.88$
+2. One way to write them is
+
+```{.python filename="chapters/64-goals/solutions.py"}
+def lessons(places, actions, goal):
+    out = []
+    for wanted in (goal, places[-1]):
+        for now, action, new in zip(places, actions, places[1:]):
+            out.append((now, action, 0 if new == wanted else -1, new, wanted))
+    return out
+
+
+def believed(p, new_goals):
+    return p * (1 + new_goals) / (1 + new_goals * p)
+```
+
+3. The sure way is worth 0.81. We need $0.5(1 + k)/(1 + 0.5k) > 0.81$, so $0.5 + 0.5k > 0.81 + 0.405k$ and $k > 3.26$. It jumps for 4 new goals and more
+4. In a world without chance no lesson is false, because the reward is computed for the new goal. But a random place is almost never the one at which the step arrives, so nearly all rewards are −1 again
+5. The best share is $p(g \mid s,a) / (p(g \mid s,a) + 3p(g))$, so $f^*$ is lower by $\ln 3$ for every action. The choice stays the same
+6. $k = 10$. Each decision is wrong with $\Phi(-\sqrt2 / (0.1 \sqrt{101})) = \Phi(-1.407) = 0.080$, together $2 \cdot 0.08 \cdot 0.92 = 14.7$ %. Straight to the goal it is 44.4 %
+7. Let the greedy policy play many runs for given goals, and compare the average return with the value that the network gives to the start of these runs. A bias shows as values above the returns. Compare also with a learner that uses fewer new goals
+8. There is no solution here. The switches with a faulty button are still a small chain in which only the faulty switch and the number of other wrong switches matter
+:::

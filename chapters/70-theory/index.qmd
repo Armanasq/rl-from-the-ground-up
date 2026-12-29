@@ -1,0 +1,349 @@
+---
+description: "Hoeffding's inequality, the regret of UCB, the simulation lemma and optimistic planning, each derived and then held against exact numbers"
+---
+
+# What can be proved {#sec-theory .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- read a theorem about learning and say what it promises, to whom, and at what price
+- derive how many visits are enough to tell two chances apart, and how many are too few for any rule
+- bound the regret of UCB
+- compute what a plan loses when the world differs from the model
+- explain why a robot that plans with hope finds a reward that random moves almost never find
+- say where a proof is far from the truth, and why
+:::
+
+This is an optional chapter. You need bandits from [chapter 03](../03-bandits/index.qmd#sec-ucb), planning from [chapter 07](../07-solving/index.qmd#sec-contraction) and the flat as arrays from [chapter 20](../20-policies/index.qmd).
+
+## Play first {#sec-theory-play}
+
+Two sockets, one works in 60 % of the visits and the other in 50 %. You do not know which is which. Every visit costs 1, and the right answer brings 500.
+
+```{ojs}
+//| echo: false
+import {socketGame, twoBounds, lockWalk} from "./theory.js"
+page = FileAttachment("data/theory.json").json()
+socketGame()
+```
+
+After ten visits to each socket, the choice is still wrong in one of three rounds. So far in this book we have answered questions like "how many visits are enough?" by trying. A proof gives an answer before the first visit. It holds for all sockets, but it costs something, and this chapter measures the cost.
+
+## A promise about an average {#sec-theory-promise}
+
+A socket works with chance $p$. After $n$ visits, how likely is it that the average is too high by $b$ or more? We derive a limit in three steps.
+
+Let $X_i$ be 1 if visit $i$ works and 0 otherwise. First, a trick turns the sum into a product. For any $x > 0$, the average is too high by $b$ exactly if $e^{x \sum (X_i - p)} \ge e^{x n b}$. A positive quantity with the average $m$ can be $t$ or more in at most a share $m/t$ of the cases, for otherwise its average would be larger. The visits are independent, so
+
+$$
+\Pr(\bar X \ge p + b) \;\le\; e^{-xnb} \; \bigl( \mathbb E\, e^{x (X - p)} \bigr)^n .
+$$
+
+Second, a limit for one visit. Let $f(x) = \ln \mathbb E\, e^{x(X-p)} = \ln\bigl(p\, e^{x(1-p)} + (1-p)\, e^{-xp}\bigr)$. At $x = 0$ both $f$ and its slope are 0. Its second derivative has the form $r(1-r)$ with some $r$ between 0 and 1, so it is never above $\tfrac14$. Hence $f(x) \le x^2 / 8$.
+
+Third, choose the best $x$. The exponent $n (x^2/8 - xb)$ is lowest at $x = 4b$, and that gives
+
+$$
+\Pr(\bar X \ge p + b) \;\le\; e^{-2 n b^2} .
+$$ {#eq-theory-hoeffding}
+
+This is **Hoeffding's inequality** for coins. It holds for all rewards between 0 and 1, and for a range of width $w$ the exponent becomes $-2nb^2/w^2$ [@agarwal2026reinforcement, p. 189]. The chance $p$ has disappeared. That is the use of it, since $p$ is what we do not know.
+
+For the game, compare two averages. The worse socket wins if its excess and the shortfall of the better one sum up to the gap $\Delta$. The same three steps with $2n$ visits give at most $e^{-n\Delta^2}$. With $\Delta = 0.1$ and 100 visits to each this is 0.37. The exact chance, from the two binomial distributions, is 0.077.
+
+## What no rule can do {#sec-theory-lower}
+
+Perhaps a cleverer rule needs fewer visits? There is a limit here too, and it follows from how similar the two cases look.
+
+Case one, the left socket is the better one. Case two, the right one is. Let $P(y)$ and $Q(y)$ be the chances of seeing the results $y$ in the two cases. A rule has to answer after $y$. Whatever it says, it is wrong in one of the cases, so its two chances of an error sum up to at least $\sum_y \min(P, Q)$. The average of the two is at least half of this. To get a formula, use the Cauchy-Schwarz inequality, $(\sum ab)^2 \le \sum a^2 \sum b^2$, and $\sum \max(P, Q) \le 2$:
+
+$$
+\begin{aligned}
+\Bigl( \sum_y \sqrt{P\,Q} \Bigr)^2 &= \Bigl( \sum_y \sqrt{\min(P, Q) \, \max(P, Q)} \Bigr)^2 \\
+&\le \sum_y \min(P, Q) \cdot \sum_y \max(P, Q) \;\le\; 2 \sum_y \min(P, Q) .
+\end{aligned}
+$$
+
+The sum of $\sqrt{PQ}$ is easy, because it is a product with one factor for each visit. For chances $p$ and $q$ the factor is $\rho = \sqrt{pq} + \sqrt{(1-p)(1-q)}$, and there are $2n$ visits. So every rule is wrong with a chance of at least
+
+$$
+\tfrac14\, \rho^{\,4n} .
+$$ {#eq-theory-lower}
+
+For 0.5 and 0.6 we have $\rho = 0.99495$. After 100 visits to each, no rule gets below 3.3 %.
+
+```{ojs}
+//| echo: false
+twoBounds()
+```
+
+All three curves become straight lines on this scale, so all three say that the error falls exponentially with the visits. They disagree on the speed. To be wrong in at most 5 % of the cases, the lower bound asks for 80 visits, the truth is 134, and Hoeffding asks for 300. If the gap is halved, $\Delta^2$ is a quarter, and all three numbers grow by about four. That $1/\Delta^2$ is what a theorist takes home. The factor of two or four in front of it is usually given up for a simpler proof.
+
+## The regret of UCB {#sec-theory-ucb}
+
+[Chapter 03](../03-bandits/index.qmd#sec-hoeffding) gave an argument for UCB and left out the proof. We have everything for it now. The score of a socket is its average plus $\sqrt{2 \ln t / N}$ at visit $t$, where $N$ counts its visits so far.
+
+By @eq-theory-hoeffding, the average of $N$ visits is wrong by more than this in one direction with a chance of at most $t^{-4}$. The number $N$ depends on earlier results, so we ask for the promise for every $N$ from 1 to $t$ at once. The chance that one of several events happens is at most the sum of their chances. This is the **union bound**, and here it gives $t \cdot t^{-4} = t^{-3}$.
+
+Suppose that at visit $t$ both promises hold, for the best socket from below and for socket $a$ from above. If the rule takes $a$ all the same, then
+
+$$
+\mu_* \;\le\; \text{score}(*) \;\le\; \text{score}(a) \;\le\; \mu_a + 2 \sqrt{\frac{2 \ln t}{N(a)}} ,
+$$
+
+where $\mu_a$ is the chance of socket $a$. With the gap $\Delta_a = \mu_* - \mu_a$ this means $N(a) \le 8 \ln t / \Delta_a^2$. So after that many visits to $a$, it is taken only when a promise fails, and the chances of that, $2 t^{-3}$ at each visit, sum up to less than 2.41 over all time. One more visit comes from rounding. After $T$ visits
+
+$$
+\text{average regret} \;\le\; \sum_{a:\, \Delta_a > 0} \Bigl( \frac{8 \ln T}{\Delta_a} + 3.41\, \Delta_a \Bigr) .
+$$ {#eq-theory-ucb}
+
+| chances of the sockets | regret, 100 seeds | bound |
+|---|--:|--:|
+| 0.8, 0.55, 0.35, 0.2 | 58 | 440 |
+| 0.9, 0.1 | 14 | 72 |
+| 0.5, 0.6 | 25 | 553 |
+| 0.5, 0.52 | 8 | 2763 |
+
+: Regret of UCB with $c = \sqrt 2$ after 1000 visits {#tbl-theory-ucb}
+
+The last row looks absurd. The bound is 2763, but 1000 visits with a gap of 0.02 cannot lose more than 20. As the gap closes, @eq-theory-ucb explodes, while the true regret is at most $\Delta T$. The smaller of the two is what counts. It is largest where they cross, near $\Delta = \sqrt{8 \ln T / T}$. There the regret is about $\sqrt{8\, T \ln T}$ for each worse socket. So for the worst gaps the regret grows like $\sqrt T$, and for fixed gaps like $\ln T$. Both forms are in the theorem for a close variant [@agarwal2026reinforcement, p. 65].
+
+Nobody can beat $\sqrt T$ for all gaps at once. With $\Delta = 1/\sqrt T$, the bound of @eq-theory-lower stays above a fixed number even after all $T$ visits. Any rule then confuses the sockets in a fixed share of the visits, and loses a fixed share of $\Delta T = \sqrt T$.
+
+## A plan made in the wrong world {#sec-theory-simulation}
+
+Now states. The robot is in the flat, with $\gamma = 0.9$ so that a sum over all time stays finite. It plans with a slip of 0.2, and the real slip is 0.3. What does its plan lose?
+
+Take one plan $\pi$. Its values are $v$ in the world $p$ and $\hat v$ in another world $\hat p$. Here $p$ has the slip 0.2, for which the plan was made, and $\hat p$ the real slip 0.3. Let us see by how much they differ in one room:
+
+$$
+\begin{aligned}
+\hat v(s) - v(s) \;=\;& \underbrace{\sum_{s'} (\hat p - p)(s' \mid s, \pi(s))\, \bigl[ r + \gamma\, v(s') \bigr]}_{e(s)} \\
+&+\; \gamma \sum_{s'} \hat p(s' \mid s, \pi(s))\, \bigl[ \hat v(s') - v(s') \bigr] .
+\end{aligned}
+$$
+
+The first part, $e(s)$, is the error of a single move, judged with the values $v$. The second part is the same difference one step later. Put the formula into itself again and again:
+
+$$
+\hat v(s) - v(s) = \mathbb E_{\hat p, \pi} \Bigl[ \sum_{t \ge 0} \gamma^t\, e(S_t) \;\Big|\; S_0 = s \Bigr] .
+$$ {#eq-theory-simulation}
+
+This is the **simulation lemma** [@agarwal2026reinforcement, p. 22]. The difference of two worlds is the sum of the errors of single moves, met on a walk through $\hat p$. It is an equality, and the two worlds can be exchanged.
+
+```{.python filename="chapters/70-theory/scratch.py"}
+def explain(P, P_wrong, R, plan):
+    """Errors of single moves, and visits in the wrong world."""
+    rooms = np.arange(8)
+    after = R + GAMMA * np.append(judge(P, R, plan), [0, 0, 0])
+    errors = ((P_wrong - P) * after).sum(axis=2)[rooms, plan]
+    step = P_wrong[rooms, plan][:, :8]
+    visits = np.linalg.inv(np.eye(8) - GAMMA * step)
+    return errors, visits
+```
+
+From room A the plan is worth 1.23 with slip 0.2 and −0.09 with slip 0.3. The lemma says where the 1.32 is lost. In E, next to the stairs, a move brings 1.04 less than planned, in the other rooms between 0.12 and 0.46 less. E is visited 0.22 times in a discounted run, so it accounts for 0.23. The rest is lost in many small errors on the way.
+
+If no single error is larger than $b$, no value is wrong by more than $b / (1-\gamma)$. This $1/(1-\gamma)$ is the one of the contraction in [chapter 07](../07-solving/index.qmd#sec-contraction). An error of $b$ in each step can add up over the $1/(1-\gamma) = 10$ steps that count.
+
+## How many tries for a whole flat? {#sec-theory-tries}
+
+The robot does not know the slip. Someone carries it to every room and lets it try every move $N$ times. It writes down where it lands, uses the frequencies as $\hat p$, and plans. How large must $N$ be, so that in 95 of 100 flats the plan loses at most 0.5 in every room?
+
+The pieces are ready.
+
+1. Let $\pi_*$ be the best plan of the real world. In the learned world, the learned plan $\hat\pi$ is at least as good as $\pi_*$. So if every plan is judged with an error of at most 0.25, $\hat\pi$ loses at most 0.5 in the real one
+2. By the lemma, this holds if no single error is above $b = 0.25 \times (1 - 0.9) = 0.025$
+3. A single error is an average of $N$ tries minus its expectation. What a try can bring, $r + \gamma v(s')$, lies between −10 and 10. By Hoeffding the error is above $b$ in one direction with a chance of at most $e^{-2Nb^2/20^2}$
+4. Ask for this in two directions, for 8 rooms, and for all $4^8$ plans. The union bound allows it if $2 \cdot 8 \cdot 4^8 \cdot e^{-2Nb^2/400} \le 0.05$
+
+Solve for $N$. The proof asks for 5&nbsp;394 777 tries of every move in every room. Step 4 costs little. Half a million plans in rooms enter only through a logarithm, which is 16.9.
+
+![The loss that 95 of 100 measured plans stay below, for 1000 measured worlds at each number of tries.](figures/tries.svg){#fig-theory-tries}
+
+In a simulation, 40 tries are enough. The promise is true and too large by a factor of a hundred thousand. Where does this factor go?
+
+| what is used | tries per move |
+|---|--:|
+| the proof | 5 394 777 |
+| the real spread of the value of each plan, in place of a range of 20 in each of 10 steps | 134 000 |
+| each plan is only compared with the best one | 53 |
+| simulation | 40 |
+
+: Rows 2 and 3 use a normal approximation and the true world, so they explain the gap and are no promises {#tbl-theory-gap}
+
+A bad plan does not have to be judged well. It only has to look worse than the best one, and most plans are much worse. Both also share their errors in the rooms where they make the same moves. The proof does not know which plans are bad. If you know nothing about the world, you pay for the worst one.
+
+Sharper proofs exist. For $S$ states and $A$ actions the number of tries in total can be brought down to about $SA / \bigl((1-\gamma)^3 \varepsilon^2\bigr)$ for a loss of $\varepsilon$, up to logarithms, and there are worlds in which no method needs less [@agarwal2026reinforcement, pp. 26-27]. Our simple proof pays $1/(1-\gamma)^4$.
+
+## Hope as a strategy {#sec-theory-hope}
+
+Usually nobody carries the robot around. It has to go where the information is. Take a row of 8 doors with two buttons each. The right button opens the door in 90 % of the presses. In the other 10 %, and always with the wrong button, the robot is back at the first door. It has 16 presses in a run, and only opening the last door pays 1.
+
+The robot knows this rule about the pay, and nothing about the buttons. It counts, and plans with its frequencies. As long as it has never opened the last door, all plans look equally worthless, so it presses at random. A random run opens the lock with a chance of 1 in 110. With 16 doors and 32 presses it is 1 in 36&nbsp;089. Each further door makes the wait about twice as long.
+
+UCB suggests a cure. Judge every button as good as it may still be. **Optimistic value iteration** adds a bonus to each action value while it plans [@azar2017minimax, p. 4]:
+
+$$
+\begin{aligned}
+\hat q(s, a) &= \min\Bigl( 1,\; \sum_{s'} \hat p(s' \mid s, a)\, \hat v(s') + b(s, a) \Bigr) , \\
+b(s, a) &= \sqrt{\frac{L}{2 N(s, a)}} ,
+\end{aligned}
+$$ {#eq-theory-hope}
+
+with $\hat v(s) = \max_a \hat q(s, a)$ one press later, and $\hat q = 1$ for a button that was never pressed. The pay is in $\hat v$. It is 1 at the open lock, and 0 at every door after the last press. $L$ is a logarithm that comes out of the proof.
+
+```{.python filename="chapters/70-theory/scratch.py"}
+    for h in reversed(range(2 * n)):
+        q = np.minimum(1, P @ v + bonus)
+        q[n] = 1
+        v = q.max(axis=1)
+        good = q >= v[:, None] - 1e-12
+        plan[h] = good / good.sum(axis=1, keepdims=True)
+    return plan, v[0]
+```
+
+The bonus sits in the action value, so it travels backwards through the planning. A button with much doubt at door 7 makes door 6 attractive, and door 5, and so on to the first. The robot goes there on purpose.
+
+```{ojs}
+//| echo: false
+lockWalk(page)
+```
+
+Watch the bonus of the proof first. The robot hopes for 1 and presses at random for a few hundred runs. Later it is better, but its hope is still 1 after 20&nbsp;000 runs. Then try a tenth of the bonus.
+
+### Why it works {#sec-theory-regret}
+
+The proof has three parts, and you know all of them.
+
+```{mermaid}
+%%| fig-cap: "What the regret bound is built from."
+flowchart TD
+  A[Hoeffding for<br>each count and<br>a union bound] --> B[the bonus is<br>larger than<br>the error]
+  B --> C[hope is never<br>below the<br>best value]
+  D[simulation lemma] --> E[hope minus truth<br>is a sum of bonuses<br>and errors]
+  C --> F[a run loses<br>at most its<br>doubts]
+  E --> F
+  G[each press makes<br>a doubt smaller] --> H[the losses of all<br>runs are limited]
+  F --> H
+```
+
+First, hope is never too low. Suppose that $\hat v \ge v_*$ holds one press later. Then
+
+$$
+\hat q(s, a) - q_*(s, a) \;\ge\; \sum_{s'} (\hat p - p)(s' \mid s, a)\, v_*(s') + b(s, a) .
+$$
+
+The sum is an average of $N$ values between 0 and 1 minus its expectation. By Hoeffding it is below $-b$ with a chance of at most $e^{-2Nb^2} = e^{-L}$. We need this for 2 buttons at $n$ doors, $2n$ numbers of remaining presses and every count $N$. For $K$ runs $L = \ln (2n \cdot 2n \cdot 2nK / 0.05)$ is enough, 21.2 for 8 doors and 20&nbsp;000 runs. So with 95 % certainty $\hat v \ge v_*$ holds in all runs.
+
+Second, a run loses at most its doubts. Since the best value is below the hope, the loss $v_* - v_\pi$ of a run is at most $\hat v - v_\pi$. This is the difference of one plan in two worlds, the imagined one with bonuses and the real one. The simulation lemma turns it into a sum over the real walk of $b$ and the errors $(\hat p - p)\hat v$. If the plan is bad, the robot must meet buttons with much doubt on its way.
+
+Third, doubts run out. The $k$-th press of a button costs a bonus of about $\sqrt{L / 2k}$. Since $\sum_{k \le N} 1/\sqrt k \le 2 \sqrt N$, and $T$ presses are best spread evenly over $SA$ buttons, all bonuses together are at most
+
+$$
+\sqrt{L/2} \cdot 2 \sqrt{S A\, T} .
+$$ {#eq-theory-count}
+
+The errors $(\hat p - p)\hat v$ take more work, because $\hat v$ depends on the same data. The simplest way costs another factor $\sqrt S$ [@agarwal2026reinforcement, p. 76], and a more careful one removes it [@azar2017minimax, p. 1]. In both cases the regret grows like $\sqrt T$, with polynomials of the size of the world in front. There is no $2^n$.
+
+### The experiment {#sec-theory-experiment}
+
+Four learners, locks of 4 to 20 doors. We count the runs before the first plan that opens the lock with at least 90 % of the chance of the best one. All plans are judged exactly. For speed, a new plan is made after each of the first 100 runs and later after every hundredth part of the runs so far. Buttons that look equally good are pressed with equal chance.
+
+The fourth learner has no bonus. It draws one world from what it believes and makes the best plan for it. For each button it believes a Dirichlet distribution, which is the Beta distribution for more than two results. Its numbers are the counts plus $1/(n+1)$ for each of the $n + 1$ places of a lock with $n$ doors. The idea is that of Thompson sampling in [chapter 03](../03-bandits/index.qmd#sec-thompson). This is called **posterior sampling** [@osband2017posterior, p. 1].
+
+| doors | no bonus | bonus of the proof | a tenth of the bonus | a drawn world |
+|--:|--:|--:|--:|--:|
+| 4 | 8 | 5896 | 53 | 4 |
+| 8 | 110 | 11 244 | 107 | 10 |
+| 12 | 1908 | 16 150 | 155 | 23 |
+| 16 | 36 089 | 19 752 | 205 | 38 |
+| 20 | 718 734 | 24 781 | 239 | 70 |
+
+: Runs before the first good plan, means of 20 seeds. The column without a bonus is computed, and simulations of up to 12 doors agree with it {#tbl-theory-lock}
+
+![Left, the runs before the first good plan. The dashed line is the calculation for random presses. Right, the value of the plans for 8 doors.](figures/lock.svg){#fig-theory-lock}
+
+Both sides of the theorem show. Without a bonus the wait doubles with each door. With the bonus of the proof it grows by about 1200 runs for each door, almost a straight line. The price is the start of that line. For 4 doors random presses need 8 runs and the learner with the guarantee 5896. It overtakes between 12 and 16 doors.
+
+Why so slow? As long as the bonuses are large, the hope is cut at 1 for both buttons, and the robot cannot prefer one of them. It has to wait until its doubt about a button is smaller than what is at stake. The doubt shrinks with the root of the number of presses, so a bonus ten times smaller needs a hundred times fewer runs. That is the factor in the table, 96 to 112. @fig-theory-lock shows on the right that the start is not the slow part. With 8 doors the plans reach 59 % of the best value after 1000 runs. The next ten thousand runs are spent on the rest.
+
+With a tenth of the bonus, the proof no longer holds. In this world nothing went wrong with it. Drawing a world is faster still, and apart from the prior belief there is nothing to choose. A theorem about its average regret exists, for worlds that are themselves drawn from that belief [@osband2017posterior, p. 1].
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+A first version of the program broke ties by lot when it made the plan. Then a lucky draw counted as a good plan, and the bonus of the proof seemed to need 87 runs for 4 doors in place of 5896. We noticed it because the counts jumped between seeds, corrected the program, and threw away these numbers with two predictions that were based on them.
+
+The predictions for the corrected program were written after a pilot with up to 16 doors, and they held. With 20 doors the bonus of the proof needs less than 40&nbsp;000 runs. It loses to random presses with 12 doors and wins with 16. A tenth of the bonus is at least 20 times faster (it is about 100 times), and the drawn world at least 3 times faster again (3.4 times with 20 doors, 14 times with 4). In the flat, 100 tries per move are enough.
+:::
+
+## What the words mean {#sec-theory-words}
+
+Theorems about learning count different things.
+
+- **Regret** adds up what all runs lose, as in @eq-theory-ucb. It says nothing about any single run
+- **PAC**, probably approximately correct, counts the time steps at which the policy is worse than the best by more than $\varepsilon$. With probability $1 - \delta$ there are at most so many of them, but it is not said when they come [@strehl2009reinforcement, p. 2418]
+- **Sample complexity with a simulator** counts tries when every move can be tried anywhere, as in @sec-theory-tries
+
+One does not follow from the other. A learner with small regret may still make bad mistakes infinitely often [@dann2017unifying, p. 1]. If you read "provably efficient", ask which of these is meant, for which class of worlds, and whether the bound is below the trivial one for the numbers of runs that you can pay.
+
+Take our own @eq-theory-count. For 8 doors the best value is 0.77, so $K$ runs cannot lose more than $0.77 K$. The bonuses alone promise less than that only from $K = 18\,100$ on. Before that, the theorem is true and says nothing.
+
+## Where the results come from {#sec-theory-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 1998 to 2002 | E³ by Kearns and Singh, and R-max [@brafman2002rmax, pp. 213-214] | the first polynomial guarantees for exploration. R-max treats unknown moves as if they brought the largest reward |
+| 2009 | Strehl, Li and Littman [@strehl2009reinforcement, p. 2413] | upper and lower PAC bounds in one framework |
+| 2010 | UCRL2 [@jaksch2010near, p. 1565] | regret of order $D S \sqrt{A T}$ for a world of diameter $D$, and a lower bound of $\sqrt{D S A T}$ |
+| 2017 | UCBVI [@azar2017minimax, p. 1] | bonuses on values in place of sets of worlds. Matches the lower bound $\sqrt{H S A T}$ for runs of $H$ steps, up to logarithms, once $T$ is very large |
+| 2017 | posterior sampling, analysed again [@osband2017posterior, p. 8] | plans in a drawn world. Many times faster than UCRL2 in experiments, with weaker theorems |
+| 2018 | Q-learning with bonuses [@jin2018qlearning, p. 1] | $\sqrt T$ regret without a model |
+| 2019 | bounds that depend on the world [@zanette2019tighter, p. 1] | explain in part why practice is better than the worst case |
+| 2021, 2023 | a full proof of the lower bound for moves that change over time [@domingues2021episodic, p. 1], and a method that reaches it from the first run [@zhang2023settling, p. 1] | the question of the best regret in tables is closed, up to logarithms |
+:::
+
+Tables are the easy case. With features the story is less complete. If rewards and transitions are both linear in known features, optimism works, and the regret does not depend on the number of states [@jin2020provably, p. 1]. If only the best action values are linear, even planning with a simulator can need a number of tries that is exponential in the number of features or in the length of the run [@weisz2021exponential, p. 1]. Between the two lie conditions such as a low Bellman rank, under which learning is possible in principle [@jiang2017contextual, p. 1].
+
+None of this explains why PPO or DQN work as well as they do. Their networks satisfy none of the conditions, and their exploration is the random kind that fails in our row of doors. What makes a practical problem easy, and how one could tell before training, is open.
+
+## Exercises
+
+1. How many visits are needed so that the average of a socket is within 0.05 of its chance, above or below, except in 1 % of the cases?
+2. Fill in the three functions in `exercise.py` and run it
+3. Someone tests 100 sockets with 50 visits each and reports the best average, 0.72. Every socket works with 0.5. Compute with @eq-theory-hoeffding and the union bound how surprising an average of 0.72 is
+4. For which gap is @eq-theory-ucb worst after 1000 visits to two sockets, if you also use that the regret is at most $\Delta T$? How large is the regret there at most?
+5. Two worlds have the same transitions, but in one every move brings 0.01 more. What does @eq-theory-simulation say about the values of any plan, if the flat has no place where a run ends?
+6. Set the bonus to 0 after the first press of a button, and keep the hope of 1 before it. Does the robot open a lock with 8 doors? Why does it not get stuck when a right button slips on its first press?
+7. In the proof of step one of @sec-theory-tries, where is it used that the learned plan is the best plan of the learned world?
+8. Research question. The proof for the flat asks for 5.4 million tries and 40 are enough. Find a way to compute from the measured world alone a number that the loss stays below in 95 of 100 cases, and that is less than ten times the true one. Test it on worlds that were not used to design it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. Two directions, so $2 e^{-2n \cdot 0.0025} \le 0.01$. This gives $n \ge \ln 200 / 0.005 = 1059.7$, thus 1060
+2. One way to write them is
+
+```{.python filename="chapters/70-theory/solutions.py"}
+def visits_needed(width, doubt):
+    return ceil(log(2 / doubt) / (2 * width**2))
+
+
+def value_error(errors, visits):
+    return sum(e * n for e, n in zip(errors, visits))
+
+
+def doubt_left(tried, log_term):
+    return 1 if tried == 0 else min(1, sqrt(log_term / (2 * tried)))
+```
+
+3. One socket is 0.22 too high with a chance of at most $e^{-2 \cdot 50 \cdot 0.0484} = 0.0079$. For one of 100 sockets the bound is 0.79, so it does not call 0.72 surprising. The exact chance is 0.12. Such a result happens in one test of eight, and the report should have said how many were tested
+4. Without the small term, $\Delta T = 8 \ln T / \Delta$ gives $\Delta = \sqrt{8 \cdot 6.91 / 1000} = 0.235$ and a regret of at most 235
+5. Every error is 0.01, so the values differ by $0.01 / (1 - 0.9) = 0.1$ everywhere
+6. Yes, after about 7 runs in the mean of 100 seeds, fewer than with any of the bonuses. When a right button slips on its first press, it looks like the wrong one, since both have only led back to the first door. The planner then sees two equal buttons and presses one of them at random, until the right one works once
+7. In $\hat v_{\hat\pi} \ge \hat v_{\pi_*}$. The loss is $v_{\pi_*} - v_{\hat\pi} \le (\hat v_{\pi_*} + 0.25) - (\hat v_{\hat\pi} - 0.25) \le 0.5$
+8. There is no solution here. Drawing new worlds from the measured counts and planning in each of them is a natural start. Check what it does when a rare slip was never seen
+:::

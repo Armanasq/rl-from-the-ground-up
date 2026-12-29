@@ -1,0 +1,233 @@
+---
+description: "Robots that are perfect in the flats they know and lost in the next one, measured on all 4320 flats there are, and a floor that slips more than the simulator said"
+---
+
+# Another flat {#sec-generalisation .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- measure how much of a policy is skill and how much is memory of the training worlds
+- say how many worlds a learner has to see, and which kinds it must see
+- find a clue that the learner should not use, and take it away
+- split the loss between a simulator and the real world into two parts
+- choose the range of simulators to train in, and say what a wide range costs
+:::
+
+This is an optional chapter. You need the policy gradient of [chapter 20](../20-policies/index.qmd#sec-whole-run), networks from [chapter 14](../14-networks/index.qmd), and planning from [chapter 07](../07-solving/index.qmd#sec-sweeps). The slip that nobody knows was first met in [chapter 68](../68-safety/index.qmd#sec-safety-robust).
+
+## Play first {#sec-generalisation-play}
+
+A robot has learned to walk to the charger and to avoid the stairs. It sees a full map of the flat. Its network was trained in some flats, and now it stands in a flat that may be one of them or not. The arrows show what it does. Wide arrows are likely moves.
+
+Look at the arrows and guess whether the network knows this flat. Start with the network that was trained on 10 flats, then try the one with 1000.
+
+```{ojs}
+//| echo: false
+import {oldOrNew, moreFlats, floors} from "./flats.js"
+page = FileAttachment("data/flats.json").json()
+oldOrNew(page)
+```
+
+With 10 training flats the guess is easy. In a known flat the arrows lead to the charger, in a new one many of them make no sense. With 1000 flats both look alike. The two networks have the same size and the same training. Only the number of flats differs.
+
+In all chapters so far, a robot was tested in the world in which it was trained. Such a test cannot tell a robot that reads the map from one that has learned the map by heart.
+
+## All flats there are {#sec-generalisation-all}
+
+For a clean test we need many worlds of the same kind, and we have to know what is possible in each of them. We make them by rule, which is called **procedural generation**. A flat has 12 places in 3 rows. One place is the charger, one the stairs, and two are walls. The robot starts in any of the other 8. The rest is as in [chapter 67](../67-transfer/index.qmd#sec-transfer-multi). A move costs 1, the charger pays 10 and the stairs −10, the floor slips with a chance of 20 %, and a weak battery ends the run after a move with a chance of 5 %.
+
+There are $12 \times 11 \times 45 = 5940$ such arrangements. In some of them a wall or the stairs shut off a part of the flat. We drop these, and 4320 remain. This is all there is, so a test on new flats can use every one of them, and there is no sampling error in it.
+
+For each flat, value iteration gives the best possible total. It is 6.00 on average over all flats and places to start. A robot that moves at random gets −6.85.
+
+In the literature a family of worlds like this is called a contextual Markov decision process, and one of its worlds a level [@kirk2023survey, pp. 207--208]. The difference between the total in training levels and in new levels is the **generalisation gap**. New levels can come from the same source as the training levels or from another one [@kirk2023survey, p. 202]. Values beyond the trained range are harder than values between trained ones [@kirk2023survey, p. 225]. We look at both.
+
+## A robot that reads the map {#sec-generalisation-network}
+
+The network gets four pictures of 12 places each. They show the charger, the stairs, the walls and the robot. Two hidden layers with 64 units turn them into chances for the four moves.
+
+We want to measure what the number of flats does and nothing else, so we remove all other noise. The average total of a policy in a known flat is the solution of 12 linear equations. PyTorch can differentiate through it, and each training step climbs the exact average over 64 training flats.
+
+```{.python filename="chapters/69-generalisation/scratch.py"}
+def totals(chances, P, R, free):
+    """The exact average total of every flat, over all free places as a start."""
+    chain = torch.einsum("...sa,...san->...sn", chances, P)
+    v = torch.linalg.solve(torch.eye(PLACES) - chain, (chances * R).sum(-1, keepdim=True))[..., 0]
+    return (v * free).sum(-1) / free.sum(-1)
+```
+
+So the learner knows its training flats perfectly, with all rewards and all slips. A robot that learns from runs has the same problem as ours, and noise on top of it.
+
+## How many flats are enough? {#sec-generalisation-number}
+
+We trained networks on 1 to 3000 flats, always with 1000 steps of Adam on 64 flats each and a learning rate of 0.002. There are 10 networks for each number, each with its own flats and its own starting weights.
+
+![Average total in the training flats and in all other flats. The bars are two standard errors on each side, and often smaller than the dots. The dotted lines are the best possible total and that of random moves.](figures/number.svg){#fig-generalisation-number}
+
+With 1 flat the network is perfect there and gets −8.68 in new flats, less than random moves. It has learned a way by heart, and in another flat this way leads into a corner. With 10 flats it gets −5.61, with 100 it gets 2.59, and with 3000 it gets 5.19, which is 0.10 below its total in the known flats.
+
+```{ojs}
+//| echo: false
+moreFlats(page)
+```
+
+The curve in known flats alone tells the opposite story. The network that has seen one flat loses nothing there, and the one that has seen 3000 loses 0.71 against the best plans. A report with only this curve would recommend the worst of the eight.
+
+The 0.71 is not a matter of new flats. The network with 3000 flats makes mistakes in known and new flats alike, and more training hardly removes them. In a pilot with 300 flats, 6000 steps in place of 1000 gained 0.11 in the known flats and 0.06 in the new ones.
+
+The same picture has been found in large systems. In a benchmark of 16 games with generated levels, agents overfitted strongly to small sets, and needed up to 10 000 levels to close the gap [@cobbe2020leveraging, p. 4]. Agents in mazes learned even random rewards of their training mazes by heart [@zhang2018study, p. 6].
+
+### Doubt is useful {#sec-generalisation-doubt}
+
+The policy gives chances for its moves. Would it be better to always take the likeliest one? In a known world a fixed plan is as good as any. In new flats the networks earn less if they always take the likeliest move, 0.63 less with 30 training flats, 0.35 with 100 and 0.21 with 300. With 3000 flats there is no loss.
+
+A robot that is wrong about a new flat may push against the same wall until the battery is empty. If it sometimes does something else, it gets free. The deeper reason is that a new flat is a world the robot is not certain about. To the learner this is the same as a hidden state, even if the camera shows everything, and the best policy without memory may then need chances [@ghosh2021why, pp. 1, 6]. With memory it could do better still, and learn from the first blocked move. This leads back to [chapter 62](../62-memory/index.qmd) and to the best learner of [chapter 67](../67-transfer/index.qmd#sec-transfer-best).
+
+## A clue that means nothing {#sec-generalisation-paper}
+
+Now each flat gets a wallpaper, a pattern of 12 dark or light spots drawn at random. The network sees it. It has nothing to do with the charger, the stairs or the walls.
+
+```{mermaid}
+flowchart TB
+  M[charger, stairs,<br>walls, robot] --> N[network]
+  W[wallpaper,<br>12 random spots] --> N
+  N --> C[chances of the four moves]
+  M -. decides .-> B[best move]
+  W -. "no influence" .-> B
+```
+
+Within the training flats the wallpaper is a perfect clue. Whoever knows the wallpaper knows the flat, and with it the way. In a new flat it says nothing. Does the network use it?
+
+![Average total in new flats, with and without a wallpaper, with two standard errors on each side.](figures/paper.svg){#fig-generalisation-paper}
+
+It does. With 100 training flats the wallpaper costs 2.66 in new flats, although the full map is still there. With 300 flats it costs 1.43. In the training flats nothing looks wrong. With 100 flats the total there is 5.09, against 5.18 without wallpaper.
+
+There is a direct test for the clue. We hang another wallpaper in the training flats. The map is the one the network knows, and its total falls from 5.09 to 1.84. It has recognised the flats partly by their wallpaper.
+
+The cure is to break the link in training. When we draw a new wallpaper for the same flat every time it is used, the wallpaper stops being a clue. The network has to look at the rest. The cost in new flats falls to 0.09 with 100 flats and 0.14 with 300.
+
+This is **data augmentation**. In RL from images, one shifts, crops or recolours the pictures at random in training. It was found to help on several games with generated levels [@laskin2020reinforcement, p. 1]. We have to know which changes leave the best move alone. The network cannot find this out from the training flats.
+
+### Knowledge about the world {#sec-generalisation-mirror}
+
+There is a stronger kind of augmentation for flats. If left and right are swapped in the map, they are swapped in the best plan as well. So every training flat gives three more, by swapping left and right, up and down, or both.
+
+With 100 flats and their mirror images, the networks get 4.23 in new flats, against 2.59 without the images. This is a little more than with 300 real flats, which gave 4.03. No new flat was needed for this. The images would be wrong in a world in which left and right differ, for example if the robot pulled to one side.
+
+## A kind that was never seen {#sec-generalisation-far}
+
+In the test so far, new flats came from the same rule as the old ones. For the next test we leave a gap in the rule. The networks see 2000 flats, but never one with the charger in the last column.
+
+In new flats of the kinds they know, the networks get 5.55 where 6.20 is possible. In flats with the charger in the last column they get −16.09. Random moves get −8.25 there, and the best plans 5.39.
+
+A run that never ends at the charger or the stairs costs 20 on average, because the battery lasts for 20 moves on average. So −16.09 means that most robots never arrive. The inputs that say "the charger is here" for the last column were 0 in all training flats, so their weights were never changed. The network cannot know what these inputs mean.
+
+With mirror images the same training flats include chargers in the last column. The networks now get 4.18 in the flats of this kind that are still new.
+
+A large number of levels does not help if a kind of level is missing. Before, 1000 flats were almost enough, and here 2000 are not. Benchmarks with generated levels such as Procgen make only the easier test, with levels from the same source [@kirk2023survey, p. 239].
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+Written down after a pilot with 4 networks for each case and before the full run. With 10 flats the total in new flats is between −7 and −4.5 (it was −5.61), and with 1 flat it is below random moves (−8.68 against −6.85). The gap is at least 2 with 100 flats and less than 0.2 with 3000 (2.60 and 0.10). A fixed wallpaper costs at least 2 with 100 flats and 1 with 300, a changing one less than 0.4 (2.66, 1.43, and 0.14 at most). Known flats with another wallpaper lose at least 1, seen before only in a short smoke run (3.25). The likeliest moves earn at least 0.1 less with 30, 100 and 300 flats (0.21 at least). Flats of the missing kind bring less than random moves (−16.09 against −8.25). Without a pilot, 100 flats with mirror images bring at least 3.3 (4.23), and the missing kind with mirror images at least 4 (4.18). None of the eight failed. The last was the closest.
+:::
+
+## A floor that slips more than promised {#sec-generalisation-gap}
+
+The most expensive new world is the real one. Robots are often trained in a simulator, because a fall costs nothing there. The simulator is never quite right. We can compute what this means in the flat of [chapter 67](../67-transfer/index.qmd#sec-transfer-multi), with its weak battery, the start in room B and a slip that is wrong.
+
+Suppose the simulator says that the floor does not slip at all, and the real slip is 35 %. The plan from the simulator goes past the stairs to the charger. The simulator promises a total of 5.72. On the real floor the plan gets −0.22. The best plan for the real floor goes to the socket and gets 0.79. So the loss has two parts,
+
+$$
+\begin{aligned}
+\underbrace{5.72 - (-0.22)}_{\text{promised} \;-\; \text{real}} \;=\; & \underbrace{5.72 - 0.79}_{\text{the floor is harder}} \\
+\;+\; & \underbrace{0.79 - (-0.22)}_{\text{the plan is wrong}} \\
+\;=\; & 4.93 + 1.01 .
+\end{aligned}
+$$ {#eq-generalisation-split}
+
+Only the second part can be saved by better training. The first part is a promise that was wrong from the start. In practice one sees only the sum, since the best plan for the real floor is unknown. Then a large loss is easily blamed on the training.
+
+### Many simulators {#sec-generalisation-random}
+
+**Domain randomisation** trains in many simulators at once, each with other settings. The hope is that the real world looks like one more variation [@tobin2017domain, p. 1]. It was first shown for camera pictures with random colours and textures. Here we randomise the slip. For a range of slips we take the plan with the best average total, found among all $4^8$ plans.
+
+Prepare for a real floor of which you know only that it slips. Choose the range, look at the plan, then try the real floor.
+
+```{ojs}
+//| echo: false
+floors(page)
+```
+
+Three ranges show what can happen.
+
+- with all slips from 0 to 60 % the plan is the same as with no slip at all. On easy floors there is much to win with the charger, and this dominates the average. A wide range is not the same as a careful plan
+- with 20 to 50 % the plan goes to the socket, and on a floor with 35 % it is the best there is
+- with 60 % alone the plan turns away from the stairs in room E, and it earns less than the one before on every floor with a slip below 40 %
+
+What the range does depends on where it lies and on what can be won there, and not only on whether it contains the real floor. The robust plan of [chapter 68](../68-safety/index.qmd#sec-safety-robust) asks for the best worst case and is the careful extreme. For slips of 10 to 40 %, the three kinds of training give
+
+| plan for a slip of 10 to 40 % | average total | total at 40 % |
+|----|--:|--:|
+| best average, domain randomisation | 1.54 | −1.11 |
+| best worst case, robust | 0.90 | 0.38 |
+| told the slip, a plan for each floor | 1.96 | 0.38 |
+
+: Exact values for the seven slips from 10 to 40 % in steps of 5 % {#tbl-generalisation-plans}
+
+The last row is the reward for knowing the floor. A robot with memory can get some of it, because it can count how often it slips. Policies with a recurrent network, trained with random dynamics, adapted to a real robot arm and did better than policies without memory [@peng2018sim, p. 2]. A hand that turned a Rubik's cube was trained in simulators whose ranges were widened automatically whenever the policy could cope. Its authors describe signs of learning during the test, inside the memory of the network [@openai2019solving, pp. 1, 10]. This is again the learner of [chapter 67](../67-transfer/index.qmd#sec-transfer-networks).
+
+## Which worlds to train in {#sec-generalisation-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 2017 | domain randomisation for pictures [@tobin2017domain, p. 1], robust adversarial RL [@pinto2017robust, p. 1] | random simulators, and simulators that work against the robot. The ranges are chosen by hand |
+| 2018 | random dynamics with memory [@peng2018sim, p. 1], studies of overfitting [@zhang2018study, p. 1], other modes of Atari games as a test [@farebrother2018generalization, p. 1] | training and test worlds are kept apart |
+| 2019, 2020 | CoinRun [@cobbe2019quantifying, p. 1] and Procgen [@cobbe2020leveraging, p. 1] | generated games as a standard test. Usual regularisation helps |
+| 2019 | automatic domain randomisation [@openai2019solving, p. 1] | ranges that grow with the skill of the policy |
+| 2020 | augmented pictures [@laskin2020reinforcement, p. 1; @kostrikov2020image, p. 1] | knowledge about what does not matter, put into the data |
+| 2020 | levels chosen by what can be learned from them [@jiang2021prioritized, p. 1], levels designed by a second learner [@dennis2020emergent, p. 1] | a curriculum in place of equal chances |
+| 2021 | generalisation as a hidden state [@ghosh2021why, p. 1] | why it is harder in RL than in supervised learning |
+| 2023 | survey [@kirk2023survey, p. 201] | a common language for the many tests |
+:::
+
+Open is what to do when the kinds of worlds to come are not known. Augmentation, ranges and generators all contain somebody's knowledge about them.
+
+## Exercises
+
+1. A flat has 6 places in 2 rows, one charger, one stairs and one wall. How many arrangements are there? How many of them have the charger in a corner?
+2. Fill in the three functions in `exercise.py` and run it
+3. A colleague trains on 500 generated levels and reports the score on the same 500. What do you ask for? Would a score on 500 new levels from the same generator answer all questions?
+4. The simulator promises 4, the real robot gets 1. You learn that the best plan for the real floor would get 1.5. How should the next month be spent?
+5. The network with the fixed wallpaper gets the wallpaper of another training flat. Before you try it, say what it will do in the simplest case of a network that looks only at the wallpaper. Then test it with `show` and `score`
+6. Give the network a wallpaper that is not random but shows the number of steps to the charger from the first room. Is it a clue that should be taken away?
+7. Research question. The mirror images were given by us. Could a learner find out from its training flats alone which changes of the map change the best plan in a simple way? Plan an experiment on the 4320 flats, with a test that would show that it failed
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $6 \times 5 \times 4 = 120$. Four of the six places are corners, and by symmetry the charger is there in $4/6$ of the cases, so 80. Some of the 120 are closed and would be dropped
+2. One way to write them is
+
+```{.python filename="chapters/69-generalisation/solutions.py"}
+def count_flats(places, walls):
+    return places * (places - 1) * comb(places - 2, walls)
+
+
+def split_loss(promised, real, best_real):
+    return promised - best_real, best_real - real
+
+
+def randomised_plan(table, slips, low, high):
+    inside = [k for k, slip in enumerate(slips) if low <= slip <= high]
+    return max(range(len(table)), key=lambda plan: sum(table[plan][k] for k in inside))
+```
+
+3. The score on new levels, with the number of training levels and several seeds. Even this tests only levels of the same generator. Ask also for levels of a kind that the generator did not make
+4. The loss is 3. Of this, 2.5 belong to the floor and 0.5 to the plan. Better training can win at most 0.5. A better floor, better wheels or an honest simulator are worth more
+5. A network that looks only at the wallpaper and at its own place would do what is right in the other flat, and push against walls that are not there in that one. The networks of the experiment look at both, so expect a mixture
+6. It helps in known and in new flats alike, because it stays true. A clue is harmful only if its link to the best move holds in the training flats and not in the new ones
+7. There is no solution here. A test that can fail is to hide one symmetry, for example with walls that make left and right different, and to see whether the learner still claims it
+:::

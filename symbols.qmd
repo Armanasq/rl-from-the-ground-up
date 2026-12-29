@@ -12,6 +12,8 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $P$ | the transition matrix, one row per state | [04](chapters/04-markov/index.qmd#sec-matrix) |
 | $\gamma$ | the discount, between 0 and 1 | [06](chapters/06-values/index.qmd#sec-discount) |
 | $G_t$ | the return, everything earned after time $t$, discounted if $\gamma < 1$ | [00](chapters/00-the-problem/index.qmd#sec-return) |
+| $o$, $O(o \mid s)$ | an observation, and the chance to see it in state $s$ | [62](chapters/62-memory/index.qmd#sec-memory-alias) |
+| $A$, $x$, $y$ in chapter 66 | the table of pays of a game, and the plans of its two sides | [66](chapters/66-together/index.qmd#sec-together-solution) |
 
 ## Behaviour and its worth {.unnumbered}
 
@@ -57,6 +59,13 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $P$, $P_n$ in chapter 50 | the share of right answers to a question, and the chance that one of $n$ answers is right | [50](chapters/50-verifiable/index.qmd#sec-verifiable-best) |
 | $a$, $c$, $f$ in chapter 53 | the chance to be right alone, the price of a call, and the chance that the tool fails | [53](chapters/53-agents/index.qmd#sec-agents-best) |
 | $c$, $q$ in chapter 54 | the leaked share of a test, and the true ability | [54](chapters/54-hacking/index.qmd#sec-hacking-number) |
+| $b(s)$ in chapter 62 | the belief, the chance of the hidden state $s$ given everything seen and done | [62](chapters/62-memory/index.qmd#sec-memory-belief) |
+| $Q(s, a, g)$ | the value of an action for the goal $g$ | [64](chapters/64-goals/index.qmd#sec-goals-uvfa) |
+| $o$, $m(s' \mid s, o)$ in chapter 65 | a plan, and the expected discount on arrival in $s'$ | [65](chapters/65-skills/index.qmd#sec-skills-model) |
+| $Q_{\text{tot}}$, $Q_i$ | the value of the joint moves, and the number of one robot | [66](chapters/66-together/index.qmd#sec-together-mix) |
+| $\boldsymbol\phi$, $\mathbf w$, $\boldsymbol\psi_\pi$ | the events of a move, their prices, and the expected counts of the events from now on | [67](chapters/67-transfer/index.qmd#sec-transfer-features) |
+| $C(\pi)$, $d$, $\lambda$ in chapter 68 | the average cost of a policy, the limit on it, and the price that enforces the limit | [68](chapters/68-safety/index.qmd#sec-safety-rule) |
+| $\text{CVaR}_\alpha$ | the average of the worst share $\alpha$ of the runs | [68](chapters/68-safety/index.qmd#sec-safety-tail) |
 
 ## Learning {.unnumbered}
 
@@ -92,6 +101,11 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $b$ in chapter 43 | how strongly a weighted copy prefers good actions | [43](chapters/43-offline-actors/index.qmd#sec-offline-actors-weights) |
 | $D$, $W$, $B$ in chapter 51 | three parts of the noise of a slope, between questions, within a question, and the price of the baseline | [51](chapters/51-grpo/index.qmd#sec-grpo-noise) |
 | $G$ in chapter 51 | the number of answers in a group | [51](chapters/51-grpo/index.qmd#sec-grpo-baseline) |
+| $\mathbf h$ in chapter 62 | the memory of a recurrent network, a vector that changes at every step | [62](chapters/62-memory/index.qmd#sec-memory-recurrent) |
+| $n(s, a)$ | the number of times that $a$ was tried in $s$ | [63](chapters/63-curiosity/index.qmd#sec-curiosity-bonus) |
+| $\hat N$ | the pseudo-count of a picture. In that section $\rho$ is the probability that a model gives to the picture | [63](chapters/63-curiosity/index.qmd#sec-curiosity-pseudo) |
+| $b(s, a)$ in chapter 70 | the bonus for doubt | [70](chapters/70-theory/index.qmd#sec-theory-hope) |
+| $\varepsilon$, $\delta$ in chapter 70 | the allowed loss and the allowed doubt of a promise | [70](chapters/70-theory/index.qmd#sec-theory-words) |
 
 ## Mathematics {.unnumbered}
 
@@ -104,6 +118,7 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\mathbf F$ | the Fisher information matrix, the second derivatives of the KL divergence at a step of 0 | [25](chapters/25-trust/index.qmd#eq-trust-bowl) |
 | $\Phi(x)$ | the share of a normal distribution with mean 0 and spread 1 below $x$ | [31](chapters/31-efficient/index.qmd#sec-efficient-networks) |
 | $\sigma(x)$ | the logistic function $1/(1+e^{-x})$. Without an argument $\sigma$ is a standard deviation | [47](chapters/47-preferences/index.qmd#sec-preferences-scores) |
+| $I(S; Z)$ | the mutual information of two random quantities | [65](chapters/65-skills/index.qmd#sec-skills-diayn) |
 
 ## Terms {.unnumbered}
 
@@ -164,6 +179,9 @@ behaviour policy
 behavioural cloning
 :   training a classifier on the states and actions of an expert. Chapter [39](chapters/39-imitation/index.qmd#sec-imitation-cloning)
 
+belief
+:   the probabilities of the hidden states given everything seen and done. Chapter [62](chapters/62-memory/index.qmd#sec-memory-belief)
+
 Bellman equation
 :   the value of a state written as the next reward plus the value of the next state, averaged over the policy. Chapter [07](chapters/07-solving/index.qmd#sec-bellman)
 
@@ -215,6 +233,9 @@ compounding error
 condition number
 :   the largest eigenvalue divided by the smallest. Large numbers make gradient descent slow. Chapter [02](chapters/02-descent/index.qmd#sec-valley)
 
+conditional value at risk (CVaR)
+:   the average of the worst share of the runs. Chapter [68](chapters/68-safety/index.qmd#sec-safety-tail)
+
 conjugate gradient
 :   a way to solve a system of equations with nothing but products of its matrix with vectors. Chapter [25](chapters/25-trust/index.qmd#sec-trust-conjugate)
 
@@ -224,6 +245,9 @@ conservative Q-learning (CQL)
 consistency
 :   training an imagined state to be the one that looking gives. Chapter [38](chapters/38-latent-planning/index.qmd#sec-latent-state)
 
+constrained Markov decision process
+:   a decision process with a limit on an average cost. Chapter [68](chapters/68-safety/index.qmd#sec-safety-rule)
+
 contamination
 :   questions of the test in the training data. Chapter [54](chapters/54-hacking/index.qmd#sec-hacking-leak)
 
@@ -232,6 +256,9 @@ continuing task
 
 contraction
 :   an instruction that brings any two inputs closer by at least a fixed factor below 1. It is the reason why sweeping settles. Chapter [07](chapters/07-solving/index.qmd#sec-contraction)
+
+contrastive learning
+:   training a classifier to tell pairs that belong together from pairs put together at random. Chapter [64](chapters/64-goals/index.qmd#sec-goals-contrast)
 
 covariance
 :   a measure of whether two random variables tend to be large together. Chapter [01](chapters/01-probability/index.qmd#sec-luck)
@@ -280,6 +307,9 @@ discount
 
 distribution
 :   the list of outcomes with their probabilities. Chapter [01](chapters/01-probability/index.qmd#sec-move)
+
+domain randomisation
+:   training in many versions of a simulator, so that the real world is one more of them. Chapter [69](chapters/69-generalisation/index.qmd#sec-generalisation-random)
 
 Double DQN
 :   DQN in which the network chooses the next action and the target network gives its value. Chapter [16](chapters/16-double/index.qmd#sec-double-second)
@@ -362,6 +392,9 @@ extrapolation error
 features
 :   the numbers that describe a state to a function. Chapter [13](chapters/13-features/index.qmd#sec-shared)
 
+fictitious play
+:   learning in which each side answers the average of all earlier plans of the other. Chapter [66](chapters/66-together/index.qmd#sec-together-selfplay)
+
 filter
 :   a unit that looks at a small window of a picture and is used at every place with the same weights. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-filters)
 
@@ -377,8 +410,14 @@ GAE
 GAIL
 :   imitation with a classifier that tells copy and expert apart, whose answer is used as a reward. Chapter [40](chapters/40-motives/index.qmd#sec-motives-gail)
 
+gate
+:   a number between 0 and 1, computed by the network, that says how much of something passes. Chapter [62](chapters/62-memory/index.qmd#sec-memory-recurrent)
+
 generalisation
 :   an update in one state changes the values of similar states. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+generalisation gap
+:   the difference between the score in the training levels and in new ones. Chapter [69](chapters/69-generalisation/index.qmd#sec-generalisation-all)
 
 generalised policy iteration
 :   judging and improving a policy in turns, neither of them completely. Chapter [07](chapters/07-solving/index.qmd#sec-which)
@@ -407,6 +446,12 @@ GSPO
 headroom
 :   what an idea would bring if everything in it worked perfectly. Chapter [61](chapters/61-project/index.qmd#sec-project-first)
 
+hindsight experience replay (HER)
+:   learning from stored steps with a new goal, a state that the same run reached later. Chapter [64](chapters/64-goals/index.qmd#sec-goals-her)
+
+Hoeffding's inequality
+:   a limit for the chance that an average is far from the truth. Chapter [70](chapters/70-theory/index.qmd#sec-theory-promise)
+
 imagination
 :   practice of a policy in a learned model. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-practice)
 
@@ -424,6 +469,9 @@ interaction
 
 interquartile mean
 :   the mean of the middle half of all results. Short IQM. Chapter [57](chapters/57-statistics/index.qmd#sec-statistics-average)
+
+intrinsic reward
+:   a bonus that the agent pays itself for something rare or badly predicted. Chapter [63](chapters/63-curiosity/index.qmd#sec-curiosity-bonus)
 
 inverse reinforcement learning
 :   the search for rewards that explain a behaviour. Chapter [40](chapters/40-motives/index.qmd#sec-motives)
@@ -455,8 +503,14 @@ loss
 loss mask
 :   leaving out of the loss the tokens that the model did not write. Chapter [53](chapters/53-agents/index.qmd#sec-agents-slope)
 
+MAML
+:   model-agnostic meta-learning, a start from which a few steps lead to a good policy for each job. Chapter [67](chapters/67-transfer/index.qmd#sec-transfer-start)
+
 Markov decision process
 :   states, actions, rewards and the table of probabilities that connects them. Short: MDP. Chapter [05](chapters/05-decisions/index.qmd#sec-parts)
+
+Markov game
+:   a decision process with several agents. Chapter [66](chapters/66-together/index.qmd#sec-together-rooms)
 
 Markov property
 :   the present state tells as much about the future as the whole past does. Chapter [04](chapters/04-markov/index.qmd#sec-memory)
@@ -497,8 +551,14 @@ mutant
 mutation score
 :   the share of the mutants that a set of tests finds. Chapter [59](chapters/59-debugging/index.qmd#sec-debugging-mutants)
 
+mutual information
+:   how much one random quantity tells about another. Chapter [65](chapters/65-skills/index.qmd#sec-skills-diayn)
+
 n-step method
 :   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
+
+Nash equilibrium
+:   a set of plans in which nobody gains by changing only their own. Chapter [66](chapters/66-together/index.qmd#sec-together-solution)
 
 natural gradient
 :   the direction that gains most for a given small change of behaviour, not of the weights. Chapter [25](chapters/25-trust/index.qmd#sec-trust-natural)
@@ -511,6 +571,9 @@ noise of an estimate
 
 noisy network
 :   a network with learned noise in its weights, which takes the place of random moves. Chapter [17](chapters/17-replay/index.qmd#sec-replay-noisy)
+
+noisy television
+:   something in the world that stays unpredictable and holds a curious agent for ever. Chapter [63](chapters/63-curiosity/index.qmd#sec-curiosity-television)
 
 normal distribution
 :   the bell-shaped distribution, given by its mean and its spread. Chapter [27](chapters/27-continuous/index.qmd#sec-continuous-density)
@@ -530,11 +593,17 @@ off-policy, on-policy
 offline reinforcement learning
 :   learning from a fixed list of moves without acting. Chapter [41](chapters/41-offline/index.qmd#sec-offline)
 
+option
+:   a plan for several moves, with a rule for its end. The chapter calls it a plan. Chapter [65](chapters/65-skills/index.qmd#sec-skills-options)
+
 over-optimisation
 :   following a learned reward so far that the true one falls. Chapter [48](chapters/48-rlhf/index.qmd#sec-rlhf-play)
 
 overestimation
 :   the promise of a critic minus the true value, at the actions that the policy takes. Chapter [29](chapters/29-td3/index.qmd#sec-td3-measure)
+
+PAC
+:   probably approximately correct, a promise with an allowed loss and an allowed doubt. Chapter [70](chapters/70-theory/index.qmd#sec-theory-words)
 
 performance difference lemma
 :   the gain of a new policy is the sum of the old advantages along the walks of the new one. Chapter [25](chapters/25-trust/index.qmd#sec-trust-lemma)
@@ -563,6 +632,9 @@ policy gradient theorem
 policy iteration
 :   evaluating a policy, making it greedy, and repeating until nothing changes. Chapter [07](chapters/07-solving/index.qmd#sec-policy-iteration)
 
+POMDP
+:   partially observable Markov decision process, in which the agent sees an observation and not the state. Chapter [62](chapters/62-memory/index.qmd#sec-memory-alias)
+
 potential-based shaping
 :   an extra reward from the difference of two potentials, which leaves the best policy as it was. Chapter [05](chapters/05-decisions/index.qmd#sec-shaping)
 
@@ -581,8 +653,14 @@ prioritised replay
 prioritised sweeping
 :   updating first where the values are most out of date. Chapter [32](chapters/32-dyna/index.qmd#sec-dyna-order)
 
+procedural generation
+:   making the levels of a game by a program. Chapter [69](chapters/69-generalisation/index.qmd#sec-generalisation-all)
+
 process supervision
 :   a reward for the steps of an answer. A reward for the result alone is called outcome supervision. Chapter [50](chapters/50-verifiable/index.qmd#sec-verifiable-way)
+
+pseudo-count
+:   the number of visits that would explain by how much a model's probability changes. Chapter [63](chapters/63-curiosity/index.qmd#sec-curiosity-pseudo)
 
 PUCT
 :   the rule of UCT with the bonus multiplied by the prior. Chapter [36](chapters/36-muzero/index.qmd#sec-muzero-puct)
@@ -595,6 +673,12 @@ quantile
 
 Rainbow
 :   DQN with six improvements in one program. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-program)
+
+random network distillation (RND)
+:   a bonus from the error of a network that imitates another one drawn at random. Chapter [63](chapters/63-curiosity/index.qmd#sec-curiosity-rnd)
+
+recurrent network
+:   a network that computes a new memory from the old one and the input. Chapter [62](chapters/62-memory/index.qmd#sec-memory-recurrent)
 
 recurrent state-space model
 :   a model whose state has a memory and a drawn part. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-time)
@@ -650,6 +734,15 @@ self-play
 semi-gradient
 :   a gradient that treats the target as fixed, although it depends on the weights too. Chapter [13](chapters/13-features/index.qmd#sec-half)
 
+semi-Markov decision process
+:   a decision process in which an action can take several steps. Chapter [65](chapters/65-skills/index.qmd#sec-skills-model)
+
+shield
+:   a list of forbidden moves that keeps a robot out of danger while it learns. Chapter [68](chapters/68-safety/index.qmd#sec-safety-zero)
+
+simulation lemma
+:   a limit for the error of a value that was computed in a slightly wrong world. Chapter [70](chapters/70-theory/index.qmd#sec-theory-simulation)
+
 slow copy
 :   a target network that follows by a small share at every step. Chapter [28](chapters/28-ddpg/index.qmd#sec-ddpg-copies)
 
@@ -679,6 +772,9 @@ stitching
 
 straight-through slope
 :   passing the slope through a drawn choice as if nothing had been drawn. Chapter [37](chapters/37-dreams/index.qmd#sec-dreams-details)
+
+successor features
+:   the expected counts of events under a policy. With prices they give its value for any job. Chapter [67](chapters/67-transfer/index.qmd#sec-transfer-features)
 
 sum tree
 :   a tree of sums that finds a step in proportion to its priority in a few comparisons. Chapter [17](chapters/17-replay/index.qmd#sec-replay-tree)
@@ -740,11 +836,17 @@ turn
 UCB
 :   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)
 
+UCBVI
+:   value iteration in the measured world with a bonus for doubt. Chapter [70](chapters/70-theory/index.qmd#sec-theory-hope)
+
 UCT
 :   the rule that adds a bonus for few visits to the average result, as UCB does in chapter 03. Chapter [33](chapters/33-search/index.qmd#sec-search-tree)
 
 unit
 :   a weighted sum of the inputs plus a bias, bent by a simple function. Networks are built from units. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
+
+universal value function
+:   a value function with the goal as an input. Chapter [64](chapters/64-goals/index.qmd#sec-goals-uvfa)
 
 update-to-data ratio
 :   the number of updates per move. Chapter 19 calls it replay ratio. Chapter [31](chapters/31-efficient/index.qmd#sec-efficient-play)
@@ -752,8 +854,14 @@ update-to-data ratio
 value
 :   the expected return from a state, or from an action in a state. Chapter [06](chapters/06-values/index.qmd#sec-price)
 
+value decomposition
+:   writing the value of joint moves with one number for each agent. Chapter [66](chapters/66-together/index.qmd#sec-together-mix)
+
 value iteration
 :   sweeping with the Bellman optimality equation until nothing changes. Chapter [07](chapters/07-solving/index.qmd#sec-sweeps)
+
+vanishing slope
+:   the slope of a late error with respect to an early input goes to 0 as the steps between them grow. Chapter [62](chapters/62-memory/index.qmd#sec-memory-time)
 
 variance
 :   the expected squared distance from the expectation. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
@@ -766,3 +874,6 @@ visit shares
 
 Wasserstein distance
 :   the least work that turns one distribution into the other, as if probability were sand. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-distance)
+
+window
+:   the last few observations, used as a state. Chapter [62](chapters/62-memory/index.qmd#sec-memory-window)

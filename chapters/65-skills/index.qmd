@@ -1,0 +1,300 @@
+---
+description: "Plans that take many moves, turned exactly into single moves, learned with one small change to Q-learning, and discovered without a reward"
+---
+
+# Plans made of plans {#sec-skills .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- write down a plan with a beginning and an end, and treat it as one move
+- compute what such a plan does, and use it in value iteration
+- learn with plans of different lengths, and say what goes wrong if the length is forgotten
+- separate two benefits of plans, better exploration and simpler learning, in an experiment
+- let a robot invent plans that differ from one another, and judge what they are good for
+:::
+
+This is an optional chapter. You need Q-learning from [chapter 11](../11-q-learning/index.qmd#sec-q-learning) and value iteration from [chapter 07](../07-solving/index.qmd#sec-sweeps). The part on invented plans also uses entropy.
+
+## Play first {#sec-skills-play}
+
+The robot has moved to a house with four rooms of 16 places. Four doors connect them. The only reward is 1 for reaching a goal, and with $\gamma = 0.95$ the value of a place is the expected discount until arrival. You can steer every move or let the robot run to a door.
+
+```{ojs}
+//| echo: false
+import {driveGame, sweepWalk, skillWalk} from "./skills.js"
+page = FileAttachment("data/skills.json").json()
+driveGame(page)
+```
+
+For the first goal two choices are enough, in place of about 13. For the second goal the plans bring you to the last room, and then they are of no use. Both facts will return in the experiment.
+
+## A plan with an end {#sec-skills-options}
+
+You did not decide to lift your left foot today. You decided to go to the kitchen. Such a course of action has a policy that says what to do on the way, and a rule for when it ends. The pair is called an **option** [@sutton2018reinforcement, p. 461]. Some options can start only in certain places, and ours are of this kind. We simply say plan.
+
+Our plan "go to the left door" can start anywhere in the first room and in the room's other door. It takes the best move towards the door in every place, computed with value iteration inside the room. It ends in the door, or when a slip pushes the robot out of the room. Each room has two doors, so there are eight plans.
+
+A single move is a plan too, one that ends after one step. So a policy may choose freely between moves and plans. When it has chosen a plan, it waits until the plan ends.
+
+## One long move {#sec-skills-model}
+
+To plan with a move, we need to know where it leads. For a plan we also need to know when. Let $T$ be the number of moves until it ends, and define
+
+$$
+m(s' \mid s, o) = \mathbb E\bigl[ \gamma^{T}\, \mathbb 1\{S_T = s'\} \mid S_0 = s, \text{plan } o \bigr] .
+$$ {#eq-skills-model}
+
+This is a chance and a discount in one number [@sutton2018reinforcement, p. 462]. Ordinary moves have $m = \gamma\, p$. For a plan, sum over the time until the end. Let $K$ be the table of one discounted move of the plan, split into the part $K_{\text{on}}$ that leads to places where it goes on and the part $K_{\text{end}}$ that leads to places where it ends. Then
+
+$$
+m = K_{\text{end}} + K_{\text{on}} K_{\text{end}} + K_{\text{on}}^2 K_{\text{end}} + \dots = (I - K_{\text{on}})^{-1} K_{\text{end}} .
+$$ {#eq-skills-sum}
+
+```{.python filename="chapters/65-skills/scratch.py"}
+    inside, moves, _ = plan
+    step = GAMMA * P[np.arange(N), moves]
+    on = inside.copy()
+    on[goal] = False
+    M = np.linalg.inv(np.eye(N) - step * on) @ (step * ~on)
+    return M * inside[:, None]
+```
+
+From the top left corner to the left door, the plan takes 6.5 moves on average, and its row of $m$ sums up to 0.72. A row of $\gamma p$ would sum up to 0.95. The missing part is the price of time.
+
+In general the rewards on the way are needed as well, as $r(s, o) = \mathbb E[R_1 + \gamma R_2 + \dots + \gamma^{T-1} R_T]$. With these two tables the Bellman equation looks as always:
+
+$$
+v(s) = \max_o \Bigl[ r(s, o) + \sum_{s'} m(s' \mid s, o)\, v(s') \Bigr] .
+$$ {#eq-skills-bellman}
+
+There is no $\gamma$ in it, since the discount is inside $m$. A decision process whose moves take different times is called a **semi-Markov decision process**. Everything we know about value iteration carries over.
+
+In our house the only reward is given at the goal. So we set $v(\text{goal}) = 1$, let every plan end there, and leave $r$ out.
+
+## Planning in jumps {#sec-skills-sweeps}
+
+In value iteration the news of a goal travels one move per sweep. With plans it travels a room per sweep.
+
+```{ojs}
+//| echo: false
+sweepWalk(page)
+```
+
+| goal | choices | value of the start | sweeps until within 0.01 |
+|---|---|--:|--:|
+| bottom door | single moves | 0.515 | 20 |
+| bottom door | moves and plans | 0.515 | 2 |
+| bottom door | plans only | 0.515 | 2 |
+| far corner | single moves | 0.352 | 27 |
+| far corner | moves and plans | 0.352 | 14 |
+| far corner | plans only | 0.000 | 1 |
+
+: Value iteration for two goals {#tbl-skills-sweeps}
+
+Plans in addition to moves never change the best values. Every plan is made of moves, so nothing new becomes possible, and nothing is taken away. We checked this for all 68 goals. If the moves are taken away, the values can only fall. The best policy made of plans is all that is left [@sutton2018reinforcement, p. 463], and for the far corner it is worthless.
+
+So plans do not make a better robot in the end. They can only make it faster in getting there. A sweep with plans is not free either. It looks at 6 choices per place in place of 4, and the tables of the plans have to be computed once.
+
+## Learning when to run a plan {#sec-skills-learning}
+
+Q-learning needs one change. Suppose plan $o$ started in $s$, took $k$ moves with the rewards $R_1, \dots, R_k$, and ended in $s'$. By @eq-skills-model and @eq-skills-bellman, an unbiased sample of the right side is
+
+$$
+R_1 + \gamma R_2 + \dots + \gamma^{k-1} R_k + \gamma^k \max_{o'} q(s', o') ,
+$$ {#eq-skills-target}
+
+and $q(s, o)$ moves towards it. This is Q-learning for semi-Markov processes [@bradtke1994reinforcement, p. 1]. For $k = 1$ it is the old rule.
+
+```{.python filename="chapters/65-skills/scratch.py"}
+            future = 1 if s == goal else q[s].max()
+            discount = GAMMA if forget else GAMMA ** length
+            old = q[first, choice]
+            q[first, choice] = old + alpha * (discount * future - old)
+```
+
+It is easy to write $\gamma$ in place of $\gamma^k$ here, and the program will run without complaint. Then every plan seems to take one move. The learner converges, to the wrong numbers. It believes that the start is worth 0.90 for the bottom door, where 0.515 is right. That is $0.95^2$, two moves. In this house the resulting policy is still almost as good as the best one, because all plans go straight to a door. A slow plan among them would look as cheap as the others. Compare a learned value with a run that you can count by hand, and you will find this error.
+
+## Which benefit is it? {#sec-skills-experiment}
+
+Let us see whether plans help a learner that starts from nothing. It gets 0 in every move until it finds the goal for the first time. All learners use the step size 0.2 and choose at random in 10 % of the choices. Equal values are chosen by lot.
+
+Plans can help in two ways. They carry the robot further when it tries things at random, and they shorten the chain of values that has to be learned. To separate the two we compare four learners.
+
+- *Moves* knows only single moves
+- *Look* may start a plan when it chooses at random, but it learns only the values of single moves, at every step on the way
+- *Plans* chooses between moves and plans, and learns a value for each when it ends
+- *Both* does the same and also learns the single moves at every step
+
+After every 100 moves we stop the learner and compute exactly what its present policy is worth from the start. We note when this is 80 % of the best value for the first time. A run that never gets there within 40&nbsp;000 moves counts as 40&nbsp;000.
+
+| goal | learner | moves until 80 %, median | mean | average value, best = 1 |
+|---|---|--:|--:|--:|
+| bottom door | moves | 3900 | 6100 ± 1500 | 0.86 |
+| bottom door | look | 1800 | 2000 ± 300 | 0.94 |
+| bottom door | plans | 200 | 5500 ± 2200 | 0.94 |
+| bottom door | both | 200 | 5000 ± 2000 | 0.95 |
+| far corner | moves | 6400 | 7800 ± 700 | 0.77 |
+| far corner | look | 4450 | 5500 ± 700 | 0.83 |
+| far corner | plans | 22 350 | 22 900 ± 2200 | 0.51 |
+| far corner | both | 14 550 | 16 700 ± 1600 | 0.57 |
+
+: Learning with and without plans, 30 seeds. The last column is the average over all 40&nbsp;000 moves {#tbl-skills-learners}
+
+![The value of the policy during learning, mean of 30 seeds with one standard error.](figures/learners.svg){#fig-skills-learners fig-alt="Two charts of value against moves. For the bottom door the learners with plans rise almost at once and then level off below the best value, while look overtakes them. For the far corner look is best, single moves follow, and the two learners with plans stay far below."}
+
+For the corner, plans make learning three times slower. The reason lies in the first phase. At the start all values are 0, and all choices are made by lot. The mean time until such a robot finds the goal follows from a linear system like the one for $m$.
+
+| goal | single moves | 10 % of the choices with plans, as in *look* | moves and plans |
+|---|--:|--:|--:|
+| bottom door | 420 | 173 | 42 |
+| far corner | 682 | 549 | 8679 |
+
+: Mean number of moves until a robot without values finds the goal {#tbl-skills-search}
+
+Plans carry the robot from door to door. That is ideal for a goal in a door. A corner is found only by a longer series of single moves, and with six choices the lot soon picks a plan that leads out of the room again. In this house plans find the goal faster for 35 of the 67 possible goals.
+
+For the door, the median falls from 3900 to 200 moves. The search saves less than 400 of them. The rest is the second benefit, since the news of the goal has to travel back over two choices and not over 13 moves. But look at the means. They hardly differ, because 9 of the 30 runs with plans take more than 2000 moves, and 3 never get there. All of these runs first follow the way through the top and the right door, which is worth 67 % of the best value. The robot repeats what is good so far. Only one choice in ten is random, and a success closes only a fifth of the gap for the left door.
+
+*Look* is the only learner that is better than single moves for both goals. It uses plans to get around, but only now and then, and forgets that they exist when it comes to values. A study with networks for walking, finding the way and handling objects also took the benefits apart, and there most of the gain came from exploration [@nachum2019hierarchy, p. 1]. In our house the effect of plans on exploration helps with one goal and does harm with the other.
+
+::: {.callout-note appearance="simple"}
+## What was predicted, and what failed
+
+The predictions were written after a pilot with 10 other seeds. For the door, plans need at most a fifth of the moves in the median (they need a twentieth). For the corner, plans are worse than single moves on average. *Look* is better than *moves* by a factor of at least 1.3 in the mean for both goals (3.0 and 1.4). In the corner *both* is worse than *look*, though it learns the values of moves at every step too. All of this held.
+
+One prediction concerns the skills of the next sections, with 32 skills, which the pilot did not contain. The information stays below 2.6 nats (the highest of 10 seeds is 2.42). This held. We also expected that at least a tenth of the places is still served badly for each seed. This failed. It is 17 % on average, but only 9 % for the best seed.
+:::
+
+## Who writes the plans? {#sec-skills-discovery}
+
+So far we wrote the plans, and we knew that doors matter. Three families of methods try to do without us.
+
+One family learns everything from the task. Option-critic describes the policy of each plan and its chance to end with parameters and follows the slope of the total reward for all of them [@bacon2017option, p. 1]. The slope says that a plan should end more often where another choice would be better [@bacon2017option, p. 3]. By @tbl-skills-sweeps that is the case nearly everywhere, since free choice in each step never loses. From the point of view of the best value, plans are not needed at all [@harb2018waiting, p. 1]. So something has to be added that makes long plans attractive. One proposal is a cost for every new decision [@harb2018waiting, p. 3].
+
+A second family gives orders. In feudal learning a manager sets a goal, and a worker is paid for reaching it, whether or not this helps the manager [@dayan1992feudal, p. 2]. HIRO does this with networks. The upper level proposes a state to reach every few steps, and the lower level is rewarded for approaching it. As the lower level learns, the same order leads to other behaviour, so old experience of the upper level becomes wrong. HIRO relabels it with the order that would best explain what the lower level did [@nachum2018data, p. 2].
+
+The third family uses no task at all and looks for differences. We build it now.
+
+## Skills without a reward {#sec-skills-diayn}
+
+A robot has a week in the house before anybody gives it a task. What should it practise? One answer is to learn a set of skills that do different things. "Diversity is all you need", DIAYN, makes this precise [@eysenbach2019diversity, p. 3]. Draw a number $z$ at random and let skill $z$ run. An observer sees a place where the robot is, and guesses $z$. The skills are good if the guess is easy.
+
+How much the place $S$ tells about the skill $Z$ is measured by the **mutual information**, the entropy of $Z$ that disappears when $S$ is seen:
+
+$$
+I(S; Z) = H(Z) - H(Z \mid S) = \mathbb E\bigl[ \ln p(Z \mid S) - \ln p(Z) \bigr] .
+$$ {#eq-skills-information}
+
+It is 0 if all skills do the same, and $\ln k$ if each of $k$ skills has its own places. The observer does not know $p(z \mid s)$, so it uses a guess $q(z \mid s)$. For any guess
+
+$$
+I(S; Z) \;\ge\; \mathbb E\bigl[ \ln q(Z \mid S) - \ln p(Z) \bigr] ,
+$$ {#eq-skills-bound}
+
+because the difference of the two sides is an average KL divergence, which is never negative. Now improve the right side in turns.
+
+- Keep the skills. The best guess is $q = p(z \mid s)$, the share of skill $z$ among the visits to $s$. Then both sides are equal
+- Keep the guess. The right side is the average of $\ln q(z \mid s) - \ln p(z)$ over the places that skill $z$ visits. So this is the reward of skill $z$, and any method of this book can raise it
+
+Neither turn can lower the right side. DIAYN also rewards skills for being random in their moves, with a weight of 0.1 [@eysenbach2019diversity, p. 4]. This keeps a skill from squeezing into one place when it could safely fill a whole room.
+
+```{mermaid}
+%%| fig-cap: "One round. The reward of a skill is made of the observer's guess."
+flowchart TD
+  A[skills] --> B[places each<br>skill visits]
+  B --> C[observer: which skill<br>is it, seen from here]
+  C --> D["reward ln q(z | s) − ln p(z)"]
+  D --> E[each skill learns<br>with its own reward]
+  E --> A
+```
+
+In a table both turns can be done exactly. The places come from the discounted visits, and the skills from value iteration with the soft value of [chapter 30](../30-sac/index.qmd), $v(s) = 0.1 \ln \sum_a e^{q(s, a)/0.1}$. Each move then has a chance in proportion to $e^{q(s, a)/0.1}$. So a skill stays a little random where moves are equally good.
+
+```{.python filename="chapters/65-skills/scratch.py"}
+        seen = np.array([presence(P, skill, start) for skill in skills])
+        guess = seen / seen.sum(axis=0)
+        reward = np.log(count * guess + 1e-12)
+        history.append(((seen * reward).sum() / count, seen))
+        skills = np.array([practise(P, r, noise) for r in reward])
+```
+
+All skills start in the top door, with random moves.
+
+```{ojs}
+//| echo: false
+skillWalk(page)
+```
+
+One round is enough for most of it. The small differences of the random start are amplified, because a place that is visited slightly more by skill 3 pays skill 3 for coming back. Nobody told the robot about rooms. With four skills it still divides the house mostly along the walls, since places behind a door are hard to confuse with places on this side.
+
+### What are they good for? {#sec-skills-useful}
+
+Now the task arrives. Somebody names a place, and the robot picks the skill that gets there fastest. How good is this, compared with the best policy for the place?
+
+![How well the best skill for a place serves it, mean over all places and 10 seeds.](figures/useful.svg){#fig-skills-useful fig-alt="Two curves that rise with the number of skills from 2 to 32. The value of the best skill for a place goes from 0.27 to 0.92 of the best value, and the share of places that are served well goes from 3 to 83 percent."}
+
+With four skills, the best one for a place reaches 46 % of the best value on average. Random moves reach 12 %. Only 17 % of the places are served with at least 90 % of the best value. With 16 skills it is 66 % of the places. Each skill walks to its own area and stays there, and a place in the middle of an area is passed only by chance.
+
+The information cannot keep up with the number of skills. 16 skills could give 2.77 nats and reach 2.20, as much as 9 skills with separate places. This has been studied in general. Skills from mutual information are not the best policies for every task [@eysenbach2022information, p. 1]. Each is the best one for some reward, there is a limit to the number of different ones, and further skills are copies [@eysenbach2022information, p. 2]. With 32 skills our information is 2.37 nats, little more than with 16. Yet the share of the places that are served well grows from 66 % to 83 %. So the information does not measure how useful the skills are.
+
+## Where the methods come from {#sec-skills-literature}
+
+::: {.cb-rows}
+| year | work | what it added, and what it left open |
+|-----|----------------|------------------|
+| 1992 | feudal learning [@dayan1992feudal, p. 2] | managers and workers with separate rewards. The levels are given by hand |
+| 1994 | learning with moves of different length [@bradtke1994reinforcement, p. 1] | the update of this chapter, first for queues |
+| 1997 | hierarchies of machines [@parr1997reinforcement, p. 1], and models of long plans [@precup1997multi, p. 1] | plans as constraints on the policy, and plans as single moves for planning |
+| 2000 | MAXQ [@dietterich2000hierarchical, p. 1] | values split along a tree of subtasks. The tree is given, and the result can be the best only within each subtask |
+| 2014 | a PAC analysis of learning with options [@brunskill2014pac, p. 1] | when options save samples over a series of tasks |
+| 2016, 2017 | variational intrinsic control [@gregor2016variational, p. 1], options from the shape of the state space [@machado2017laplacian, p. 1], FeUdal networks [@vezhnevets2017feudal, p. 1], option-critic [@bacon2017option, p. 1] | four ways to find plans without writing them down |
+| 2018, 2019 | HIRO [@nachum2018data, p. 1] and DIAYN [@eysenbach2019diversity, p. 1] | orders from old experience, and skills without any reward |
+| 2019 | "Why does hierarchy (sometimes) work so well?" [@nachum2019hierarchy, p. 1] | in the tasks they studied, mostly because of exploration |
+| 2022 | the geometry of skill learning [@eysenbach2022information, pp. 1--2] | skills from mutual information are not the best ones for every task, and some are copies of others |
+| 2024 | METRA [@park2024metra, p. 1] | information does not ask for distance. Skills that move far in time cover much more in worlds with pictures |
+:::
+
+What makes a plan good is still not settled. A long review from 2025 says that it is not clear what good structure is, or for which problems it helps to look for it [@klissarov2025discovering, p. 1]. Our house shows why the question is hard. The same eight plans are a great help for one goal and a burden for another, and a robot that has to invent them does not know the goal yet.
+
+## Exercises
+
+1. A plan takes 3 moves with the rewards −1, −1 and 3, and ends in a place worth 8. What is its target for $\gamma = 0.5$? What would it be with $\gamma$ in place of $\gamma^k$ for the last term?
+2. Fill in the three functions in `exercise.py` and run it
+3. A plan waits in front of a door that opens in each move with chance 0.5. Compute $\mathbb E[\gamma^T]$ for $\gamma = 0.8$, and compare it with $\gamma^{\mathbb E[T]}$. Which is larger, and is it always?
+4. In @tbl-skills-sweeps, moves and plans need 14 sweeps for the far corner, not 2. Where does the news travel slowly?
+5. Why does DIAYN look at places and not at moves to tell skills apart?
+6. All skills start as exact copies of each other. What happens in the rounds of DIAYN?
+7. The learner *plans* finishes every plan that it has started. Change `learn` so that a plan is interrupted in a place where another choice has a higher value. Predict first whether this helps
+8. Research question. Find a number that can be computed from a set of plans and a set of possible goals, before any learning, and that predicts whether the plans will make learning faster or slower. Test it with goals in all 68 places
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. $-1 - 0.5 + 0.75 + 0.125 \cdot 8 = 0.25$. With $\gamma$ for the last term it would be 3.25
+2. One way to write them is
+
+```{.python filename="chapters/65-skills/solutions.py"}
+def long_target(rewards, value_after, gamma):
+    total = value_after
+    for reward in reversed(rewards):
+        total = reward + gamma * total
+    return total
+
+
+def arrival(chance, gamma):
+    return gamma * chance / (1 - gamma * (1 - chance))
+
+
+def skill_reward(presences):
+    share = [p / sum(presences) for p in presences]
+    return [log(q * len(presences)) for q in share]
+```
+
+3. With $x = 0.8\,(0.5 + 0.5\,x)$ we get $x = 2/3$. The mean time is 2, and $0.8^2 = 0.64$. The first is always at least as large, because $\gamma^T$ is a convex function of $T$. So the mean duration of a plan is not enough to compute its discount
+4. In the last room. No plan ends in the corner, so from the doors of this room on only single moves carry the value
+5. Moves that change nothing outside can differ without any use. A robot that pushes against a wall in four ways would have four skills. What an observer can see from the outside is where it is
+6. Nothing. The guess is $1/k$ everywhere, every reward is 0, and only the bonus for random moves is left, so the skills stay equal. The objective has a resting point there, and the random start is needed to leave it
+7. It did not help here. Over 10 seeds the average value fell from 0.97 to 0.68 for the door and from 0.50 to 0.45 for the corner. If all values were right, cutting a plan short could only improve the policy. But a robot that is on its way to a door comes through places where it has never started this plan. There the plan still has the value 0, so any other choice with some value stops it, and the long moves fall apart into short ones. If only a plan with a learned value may be cut, the average for the door is 0.92, still no better than whole plans
+8. There is no solution here. The time in @tbl-skills-search is a first candidate. It covers the search, and says nothing about the time after the goal was found
+:::

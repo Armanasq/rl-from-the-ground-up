@@ -108,6 +108,15 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [59](chapters/59-debugging/index.qmd) | Of 65 runs with a planted error the score shows 38. Five tests of 5.5 seconds together find all 13 errors | 10&nbsp;of&nbsp;10 | 3&nbsp;of&nbsp;5 | 16 min |
 | [60](chapters/60-reproduction/index.qmd) | Figure 3 of a paper from 1988 does not come out of the experiment it describes, 0.121 against 0.189. With 5 walks in a training set in place of 10, all 44 readable dots fit | 8&nbsp;of&nbsp;8 | 2&nbsp;of&nbsp;3 | 11 min |
 | [61](chapters/61-project/index.qmd) | The mean of the last tables scores 0.059 more than the last table. A step size that goes to 0 does the same up to 0.004 | 7&nbsp;of&nbsp;7 | 3&nbsp;of&nbsp;4 | 4 min |
+| [62](chapters/62-memory/index.qmd) | At two doors, where 0.50 is the most without a memory and 3.85 with the last three observations, Q-learning with a memory earns 4.44 of 4.60 | 10&nbsp;of&nbsp;10 | 3&nbsp;of&nbsp;5 | 25&nbsp;min on a busy machine |
+| [63](chapters/63-curiosity/index.qmd) | In a lock with 24 doors a bonus needs 18 600 presses and a high start 542, where chance needs 33 million. In front of a television prediction errors hold the robot for 96 % of the time, RND for 49 % and ICM for 4 % | 10&nbsp;of&nbsp;10 | 7&nbsp;of&nbsp;8 | 14&nbsp;min |
+| [64](chapters/64-goals/index.qmd) | With 15 switches DQN meets less than 1 goal in 1000, and with lessons for other goals all 10 learners do in 600 rounds. Where actions fail by chance the same trick values a gamble worth 0.7 at 0.92 | 9&nbsp;of&nbsp;9 | 4&nbsp;of&nbsp;4 | 22&nbsp;min |
+| [65](chapters/65-skills/index.qmd) | With plans to the doors, Q-learning finds the way to a door in 200 moves in place of 3900 (medians), but its mean is no better, and for a goal in a corner it takes 22 900 moves in place of 7800 | 10&nbsp;of&nbsp;10 | 4&nbsp;of&nbsp;5 | 13 min |
+| [66](chapters/66-together/index.qmd) | In the table game QMIX with small starting numbers lifts from a pay of 12 on, like plain averages. The nearest rising table lifts from 6.97 on | 14&nbsp;of&nbsp;14 | 5&nbsp;of&nbsp;5 | 15 min |
+| [67](chapters/67-transfer/index.qmd) | A start made for three steps earns 3.61 after three steps from 20 runs each, equal chances 0.92, the best single policy 1.62. The best possible learner needs two or three runs in all | 13&nbsp;of&nbsp;13 | 6&nbsp;of&nbsp;6 | 5 min |
+| [68](chapters/68-safety/index.qmd) | With at most 5 % falls the best average total is 3.05, by a coin in one room. A step that looks at the limit has 25 extra falls in training, a slowly learned price 187 | 13&nbsp;of&nbsp;13 | 3&nbsp;of&nbsp;4 | 5 min |
+| [69](chapters/69-generalisation/index.qmd) | A network trained on 100 flats gets 5.18 there and 2.59 in the other 4220. With a wallpaper as a false clue it gets −0.08, with mirror images 4.23 | 9&nbsp;of&nbsp;9 | 8&nbsp;of&nbsp;8 | 13 min |
+| [70](chapters/70-theory/index.qmd) | The proof asks for 5.4 million tries of each move in the flat, and 40 are enough. A robot with the bonus of the proof opens 20 doors after 25 000 runs, random presses need 719 000. With 4 doors it is 5896 against 8 | 11&nbsp;of&nbsp;11 | 5&nbsp;of&nbsp;5 | 11 min |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -115,7 +124,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Of 313 predictions 77 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 363 predictions 82 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -197,6 +206,11 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [59](chapters/59-debugging/index.qmd#sec-debugging-mutants) | The five tests miss at most 20 of 85 small changes | 26 |
 | [60](chapters/60-reproduction/index.qmd#sec-reproduction-result) | Figure 5 agrees with the described experiment | printed 0.105 at λ = 0.3, allowed 0.080 to 0.098 |
 | [61](chapters/61-project/index.qmd#sec-project-result) | The best step size is larger with averaging | 0.5 with and without |
+| [62](chapters/62-memory/index.qmd#sec-memory-results) | Learners with a memory do what the best rule does in at least 95 % of the histories | 94 % on average, 86 % for the worst, since 5 of 10 wait for one hum more |
+| [62](chapters/62-memory/index.qmd#sec-memory-note) | With 40 steps between note and fork at least 8 of 10 GRU learners turn right | 2 of 10, because the gates of a new network are half open. With gates that start near 1 it is 10 of 10 |
+| [63](chapters/63-curiosity/index.qmd#sec-curiosity-television) | RND spends less than half as much time at the screen in the last quarter as in the first | it nearly triples, 17.7 to 48.6 %, since the bonus falls faster in all other rooms |
+| [65](chapters/65-skills/index.qmd#sec-skills-useful) | 32 skills keep their information below 2.6 nats, and more than a tenth of the places is still reached at less than 90 % of the best value | the first half held. The second fails for one of 10 seeds, where 9 % of the places are left |
+| [68](chapters/68-safety/index.qmd#sec-safety-tail) | The best of all plans without memory has a worst tenth at least 0.3 below the best plan with memory | 0.289 below |
 
 : The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

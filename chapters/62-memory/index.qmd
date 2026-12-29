@@ -1,0 +1,292 @@
+---
+description: "Decisions when one picture does not tell where you are: beliefs, windows and networks that remember"
+---
+
+# What the camera does not show {#sec-memory .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- recognise a task in which the last observation is not a state, and say what goes wrong there
+- compute a belief by hand and use it as a state
+- say what a window of the last observations can achieve at most, and when it is enough
+- build Q-learning with a memory and train it on whole runs
+- explain why it is hard to learn from something that happened long ago
+:::
+
+You need Q-learning with a network, a replay memory and a target network from [chapter 15](../15-dqn/index.qmd), and backpropagation from [chapter 14](../14-networks/index.qmd#sec-networks-backward). This chapter is optional. No later chapter depends on it.
+
+## Two doors {#sec-memory-play}
+
+The robot stands in front of two doors that look the same. The charger is behind one of them and brings 10. Behind the other are the stairs, and they cost 20. The charger hums. If the robot listens, it hears from which side the hum comes, but the hall echoes, and only 7 of 10 hums come from the right side. Listening costs 0.5. Play at least five rounds before you read on.
+
+```{ojs}
+//| echo: false
+import {doorsGame, whereGame, ruleTester} from "./memory.js"
+world = FileAttachment("data/memory.json").json()
+doorsGame(world)
+```
+
+The camera shows the same two doors at every step. What changes from step to step is what you have heard, and you had to keep that in your head. The agents of the chapters before decide by the present state alone. Give one of them the last observation as its state, and it has no place to keep anything.
+
+## The observation is not the state {#sec-memory-alias}
+
+In the chapters before, the agent saw the state $s$. Here the world has a state, the side of the charger, and the agent receives only an **observation** $o$ that depends on it by chance. A decision problem of this kind is called a **partially observable** Markov decision process, or POMDP [@sutton2018reinforcement, p. 467]. Chapter [09](../09-errors/index.qmd#sec-alias) had a small one, a room M whose future depended on the past.
+
+What is the best that a rule can do if it sees only the last hum? There are 27 such rules, since each of the observations "nothing yet", "left" and "right" gets one of three actions. We computed all of them. The best one listens once and then opens the door on that side. It is right in 7 of 10 rounds and earns $0.7 \cdot 10 - 0.3 \cdot 20 - 0.5 = 0.5$ per round.
+
+One of the other 26 is worth a look, because Q-learning can end there. Its rule is to listen until the hum comes from the right, and then to open the right door. That sounds reasonable, since a hum on the right means "right" in 70 % of the cases. But under this rule *every* round ends with a hum on the right, wherever the charger is. The last hum says nothing any more, and the rule wins half of its rounds. It earns −6.19.
+
+So what an observation means depends on how the agent acts. A state in the sense of [chapter 04](../04-markov/index.qmd) does not have this problem, because the future depends on it alone. Q-learning assumes such a state, and with aliased observations its table entries have no fixed goal. Even the best rule may be a random one. There are POMDPs in which a rule that draws its action earns much more than any fixed rule from observations to actions [@jaakkola1994reinforcement, p. 347].
+
+## The belief {#sec-memory-belief}
+
+What should the robot keep? The full list of hums is enough, but it grows. We want something shorter that is just as good.
+
+Before the first hum both sides have the chance $\tfrac12$. After a hum on the left, compare the two explanations. "The charger is on the left and the hum was right" has the chance $\tfrac12 \cdot 0.7$, "it is on the right and the hum was wrong" has $\tfrac12 \cdot 0.3$. One of the two happened, so we divide by their sum:
+
+$$
+b(\text{left}) = \frac{0.5 \cdot 0.7}{0.5 \cdot 0.7 + 0.5 \cdot 0.3} = 0.7 .
+$$
+
+A second hum on the left gives $0.7 \cdot 0.7$ against $0.3 \cdot 0.3$, which is $0.49 / 0.58 = 0.845$. If the second hum comes from the right, both explanations get $0.7 \cdot 0.3$, and the chance is back at one half.
+
+The list of chances of all hidden states, given everything seen and done so far, is called the **belief** $b$. When the hidden state can change too, there are two steps. First the action moves the belief, as the matrix $P$ moved a distribution in [chapter 04](../04-markov/index.qmd#sec-matrix). Then the observation weighs it:
+
+$$
+b'(s') \;=\; \frac{O(o \mid s') \sum_s b(s)\, p(s' \mid s, a)}{\sum_{x} O(o \mid x) \sum_s b(s)\, p(x \mid s, a)} .
+$$ {#eq-belief}
+
+$O(o \mid s')$ is the chance to see $o$ in state $s'$. The denominator is the sum of the numerators over all states, so that the new belief adds up to 1 [@sutton2018reinforcement, p. 467].
+
+```{.python filename="chapters/62-memory/scratch.py"}
+def belief_step(belief, move, see):
+    """belief[s] before the step, move[s][s2] for the action, see[s2] the chance of the observation in s2."""
+    after = (belief @ move) * see
+    return after / after.sum()
+```
+
+### Where am I? {#sec-memory-ring}
+
+Here is a task in which both steps matter. Eight rooms form a ring. Rooms 0, 1 and 4 have a lamp. The robot wakes up in an unknown room. Its camera only reports "lamp" or "no lamp", and one report in ten is wrong. When it drives on, it goes to the room with the next number, and from 7 to 0. In one case out of five the wheels slip and it stays where it is. The shade of a room is the belief. Drive until you are sure, then say where the robot is.
+
+```{ojs}
+//| echo: false
+whereGame(world)
+```
+
+No single picture can answer the question. There are three rooms with a lamp and five without. The order of the lamps can, since the gaps between them are 1, 3 and 4 rooms long.
+
+{{< video media/ring.mp4 title="Fifteen moves in the ring. Each move of the robot spreads the belief over neighbouring rooms, and each report of the camera takes weight away from the rooms that do not fit. The orange bar is the room where the robot really is" >}}
+
+We compared `belief_step` with a sum over all possible hidden paths for 200 random recordings. The two agree to 15 digits, although the function forgets the recording after every step. That is the point. Nothing in the recording that matters for the future is lost.
+
+## The belief is a state {#sec-memory-solve}
+
+The next belief depends only on the present one, the action and the new observation. So beliefs have the Markov property, and we have an ordinary decision problem again, whose states are beliefs. This idea is from 1965 [@hauskrecht2000value, p. 38]. Everything from [chapter 07](../07-solving/index.qmd) applies, with
+
+$$
+V(b) = \max_a \Bigl[ \sum_s b(s)\, r(s, a) + \sum_{o} P(o \mid b, a)\, V(b') \Bigr] .
+$$ {#eq-belief-bellman}
+
+At the two doors each hum multiplies the odds of its side by $0.7 / 0.3$. A hum on the left and one on the right cancel, whatever their order. So the belief depends only on the **lead**, the number of hums on the left minus the number on the right, and value iteration needs one entry for each lead.
+
+| lead of one side | 0 | 1 | 2 | 3 | 4 |
+|---|--:|--:|--:|--:|--:|
+| chance of that side | 0.500 | 0.700 | 0.845 | 0.927 | 0.967 |
+| value of opening there | −5.00 | 1.00 | 5.34 | 7.81 | 9.02 |
+| value of listening once more, then the best | 4.61 | 5.11 | 6.33 | 7.64 | 8.52 |
+
+: The best rule opens at a lead of 3 {#tbl-leads}
+
+![The value of a belief. Dashed, what opening brings at once. The dots are the beliefs that hums can lead to from the start. Between the two outer branches the robot listens.](figures/value.svg){#fig-value}
+
+The value is lowest where the robot knows least. Listening never brings a reward. It is worth its price because a better belief leads to a better decision, and @eq-belief-bellman counts this without any extra rule.
+
+You can check the 4.61 by hand. The robot stops with a lead of 3 for the side of the charger with chance 0.927, and with a lead of 3 for the other side with 0.073. At the end the charger's side is ahead by $3 \cdot 0.927 - 3 \cdot 0.073 = 2.56$ hums on average. Each hum brings $0.7 - 0.3 = 0.4$ of this, so there are $2.56 / 0.4 = 6.4$ hums. In total this is $0.927 \cdot 10 - 0.073 \cdot 20 - 6.4 \cdot 0.5 = 4.61$.
+
+How sure is sure enough? It depends on the prices. Predict the best lead before you move a slider, for a hum that is right in 95 % of the cases, and for listening without a price.
+
+```{ojs}
+//| echo: false
+ruleTester(world)
+```
+
+The belief has two drawbacks. It needs the tables $p$ and $O$, which a learner does not have. And in general there are infinitely many beliefs. Here the lead saved us. With many hidden states, finding the best rule for a fixed number of steps is PSPACE-hard [@hauskrecht2000value, p. 42], which means that no method is known, or expected, that stays fast as the problem grows.
+
+## Remember without knowing the world {#sec-memory-window}
+
+If the tables are missing, the agent can still keep what it saw. The simplest way is a **window**, the last $k$ observations side by side as the input of the network. The first DQN used the last 4 pictures of the game [@mnih2013playing, p. 5]. One picture of a ball does not show where it flies, and two do.
+
+What can a window achieve at the two doors? For each $k$ we searched for the best rule, for $k = 3$ among those that treat left and right alike.
+
+| what the rule sees | best total | what the best rule does |
+|---|--:|---|
+| the last observation | 0.50 | opens after the first hum |
+| the last 2 | 2.79 | opens when both agree |
+| the last 3 | 3.85 | opens when all three agree |
+| everything | 4.61 | opens at a lead of 3 |
+
+: The most that each memory allows {#tbl-windows}
+
+After left, left, right, left, left the lead is 3, but a window of three sees right, left, left and goes on listening. A longer window comes closer. Its input grows with every step, though, and somebody has to choose $k$ before the training.
+
+## One unit that counts {#sec-memory-recurrent}
+
+A belief is updated from the last belief and the new observation. A network can do the same. It keeps a vector $\mathbf h$, its **memory**, and computes a new one at each step from the old one and the input. Such a network is called **recurrent**.
+
+One unit is enough for the doors. Let it start at 0 and add up its inputs, $h \leftarrow h + x$, where the input is $\ln(0.7 / 0.3) = 0.847$ for a hum on the left and −0.847 for one on the right. Then $h$ is the logarithm of the odds, and $1/(1 + e^{-h})$ is the belief. After left, left, right we get $h = 0.847$ and a belief of 0.7. This agrees with the products of chances in every one of 500 random recordings. Nobody would find these weights by hand in a larger world, but they show what a learner can aim for.
+
+In practice units with **gates** are used. We take the gated recurrent unit, GRU [@cho2014learning, p. 3]. A gate is a number between 0 and 1, computed from the input and the memory. The keep gate says how much of the old memory stays. The reset gate says how much of it is used for the proposal of a new one.
+
+```{.python filename="chapters/62-memory/scratch.py"}
+def gru_step(x, h, W, U, b):
+    """W, U and b hold three blocks: reset gate, keep gate, proposal."""
+    reset = sigmoid(W[0] @ x + U[0] @ h + b[0])
+    keep = sigmoid(W[1] @ x + U[1] @ h + b[1])
+    new = np.tanh(W[2] @ x + reset * (U[2] @ h) + b[2])
+    return keep * h + (1 - keep) * new
+```
+
+If a keep gate is 1, its unit does not change at all. This is why gates help to remember for a long time. PyTorch has the same formula as `nn.GRU`, with a second vector of biases. If that one is 0 and all other weights are equal, both give the same numbers.
+
+The agent is the memory followed by one layer for the Q-values. It takes a whole run at once, and gives the Q-values for every step of it.
+
+```{.python filename="chapters/62-memory/scratch.py"}
+class Recurrent(nn.Module):
+    """Remembers a vector h that it changes at every step."""
+
+    def __init__(self, inputs, actions, hidden=32, cell=nn.GRU):
+        super().__init__()
+        self.memory, self.out = cell(inputs, hidden), nn.Linear(hidden, actions)
+
+    def forward(self, x, h=None):
+        all_h, h = self.memory(x, h)
+        return self.out(all_h), h
+```
+
+## Blame that travels back {#sec-memory-time}
+
+If the robot opens the wrong door, perhaps the memory was changed badly ten steps before. Backpropagation reaches that step without a new idea. Write the run as one long computation, in which every step uses the same weights, and go backwards through it. A weight that is used at every step receives the sum of the slopes of all steps, as with any number that is used more than once.
+
+The way back can be long. Take a unit $h \leftarrow w h + x$. If the first input changes by a little, the memory after $t$ more steps changes by $w^t$ times as much. For $w = 0.9$ and 50 steps this is 0.005, and for $w = 1.1$ it is 117. In the first case the last step tells the first almost nothing, in the second one the slopes explode. For a whole network, the largest factor by which the memory's matrix stretches a vector plays the role of $w$. With tanh units, a factor below 1 is sufficient for the slopes to vanish [@pascanu2013difficulty, p. 3]. A common remedy for the other case, which we use too, is to shorten the gradient when its length exceeds a limit.
+
+## Q-learning on whole runs {#sec-memory-drqn}
+
+The first DQN with a memory is the deep recurrent Q-network, DRQN [@hausknecht2015deep, p. 2]. It changes little. The replay memory now has to return steps in their order, because the memory vector at a step is computed from the steps before it. We store whole runs and go through them from the start, where the memory is 0.
+
+```{mermaid}
+flowchart TB
+  A["world"] -- "observation" --> B["memory h"]
+  B --> C["Q-values"]
+  C -- "action" --> A
+  A -- "whole runs" --> D["replay memory"]
+  D -- "some runs, from their first step" --> E["loss, summed over the steps"]
+  E -- "slopes, back through time" --> B
+```
+
+```{.python filename="chapters/62-memory/scratch.py"}
+    q = net(x)[0][:-1].gather(-1, torch.from_numpy(act)[..., None])[..., 0]
+    with torch.no_grad():
+        later = target_net(x)[0][1:].max(-1).values
+    target = torch.from_numpy(pay) * scale + gamma * (1 - torch.from_numpy(end)) * later
+    real = torch.from_numpy(real)
+    return (real * (target - q) ** 2).sum() / real.sum()
+```
+
+`x` holds the observations of 64 runs, one more than there are actions. The Q-values of steps 1 to $T$ are the predictions and those of steps 2 to $T + 1$ give the targets, so each network is run only once. `scale` makes the rewards smaller, here 0.1, so that the network does not have to give large numbers. Runs have different lengths. `real` is 0 for the places after the end of a run, and these places do not count.
+
+Storing whole runs is possible here since they are short. For games with thousands of steps, pieces are cut from the recording. Then the memory at the start of a piece is unknown. DRQN sets it to 0, and its authors note that this makes it harder to learn anything that lies further back than the piece is long [@hausknecht2015deep, p. 3].
+
+## What the learners reach {#sec-memory-results}
+
+We trained three kinds of agents at the two doors, ten of each with different random numbers, on the same number of runs and steps of Adam. In each of 1500 rounds the agent plays 16 runs with its present network and memory, stores them, and takes one step on 64 runs from the last 2000. $\gamma$ is 1 and the learning rate starts at 0.005 and falls to 0. The share of random moves falls from 1 to 0.2, and the target network is copied every 100 rounds. A round ends when a door is opened, or after 30 steps when the battery is empty. With this limit the best rule earns 4.60. Nobody told the agents the rules of the world.
+
+![Ten learners of each kind. The black marks are the exact limits, 0.50, 3.85 and 4.60. The right side shows the best part enlarged.](figures/learners.svg){#fig-learners}
+
+- With the last observation, 6 of 10 found the best rule for this memory. Two listen for ever, until the battery is empty. The other two ended in the trap of @sec-memory-alias, at exactly −6.19
+- With the last three observations, they earn 3.74 on average, between 3.67 and 3.85. None can get past the limit, however long it trains
+- With the memory they earn 4.44 on average, between 4.24 and 4.60. All ten are above the limit of the window
+
+We had predicted the last result, and also that the learners with a memory would do what the best rule does in at least 95 % of the histories that can occur. It was 94 %, and 86 % for the worst. The difference sits in one place. Nobody opens at a lead of 1, but 5 of the 10 still listen at a lead of 3 on at least one side, and open one hum later. That costs little, as @tbl-leads and the last play part show. A rule that waits for a lead of 4 earns 4.35.
+
+Does the memory hold the belief? We played hums to the trained networks and tried to compute the lead as a weighted sum of the 32 numbers in $\mathbf h$. It works almost perfectly. Less than 0.1 % of the variation of the lead stays unexplained, and from the last hum alone 48 % does. That looks like a discovery, until one does the same with networks that were never trained. There it is less than 0.1 % too. A random recurrent network with 32 units already keeps enough of a short past. So this test says nothing about what was learned. What the training added here is mainly how to use the memory. If you read that a network "has learned to represent" something, ask for the number before the training.
+
+### The clock again {#sec-memory-clock}
+
+In our first program there was no battery. A clock stopped each run after 20 steps, and the target of the last step used the network's own value for what would have followed, as [chapter 09](../09-errors/index.qmd#sec-clock) demands. One of three learners then listened for ever whenever the charger was on one side.
+
+The rule of chapter 09 was right for a table of rooms. With a memory it has a hole. The history of 21 observations occurs only in targets. No action is ever taken there, so nothing corrects its value, and an error that is too high travels back along the whole run. With the battery the last step is a true end, and its target is known. In ten repetitions with a clock at 30 steps, the worst learner earned −1.41 and the next 3.96. With the battery the worst earned 4.24. Our tests do not prove that this is the only reason for the bad learner, but the change removed the failure.
+
+## A note at the entrance {#sec-memory-note}
+
+How far back can such a memory learn to look? In the next world there is a note at the entrance that says "left" or "right". Then comes a corridor in which all places look the same, and at its end a fork. The right turn brings 1, the wrong one −1. A window needs to be as long as the corridor. A memory needs to keep a single bit. The task is a simplified form of the T-maze [@bakker2001reinforcement, p. 5], here without any choice on the way.
+
+![Left, what reaches the first step from an error at the last one, for a unit $h \leftarrow wh + x$. Right, how many of ten learners turn as the note says after 600 rounds of training. The third colour is explained below.](figures/time.svg){#fig-time}
+
+The published experiment found a perfect result up to 50 steps for a gated memory of another type, the LSTM, and failures of the plain memory much earlier [@bakker2001reinforcement, p. 6]. So we predicted that at least 8 of 10 GRU learners would succeed at 40 steps. Only 2 did, and 4 at 20 steps. Our training is short, and gates do not help if they start half open. A new network has weights near 0, so its keep gates are near $\tfrac12$, and what was noted at the entrance is roughly halved at every step. We measured how much the last memory changes with the first input. In new networks this slope is about $6 \cdot 10^{-9}$ after 40 steps, the median of 20.
+
+Knowing this, the repair is one line. We add 3 to the bias of the keep gates before the training. They then start near $1/(1 + e^{-3}) = 0.95$, and the slope is 0.010.
+
+```{.python filename="chapters/62-memory/scratch.py"}
+def keep_first(net, bias=3.0):
+    """Start with keep gates near 1 (0.95), so that a new network forgets slowly."""
+    hidden = net.memory.hidden_size
+    with torch.no_grad():
+        net.memory.bias_ih_l0[hidden:2 * hidden] += bias
+    return net
+```
+
+With this start all ten learners succeed at 40 steps. Nothing else was changed. The learner could always *represent* the solution. What was missing was a slope that led to it.
+
+## From 1965 to today {#sec-memory-literature}
+
+The question is older than reinforcement learning. The dates below are those of the papers, and the numbers are their authors'.
+
+- 1965 to 1990s, planning with known tables. Åström showed that beliefs are sufficient for good decisions, and later work computed best rules for small problems, with the limits mentioned above [@hauskrecht2000value, pp. 34--42]
+- 1994, learning without tables. If the agent has no memory, Jaakkola, Singh and Jordan search among random policies and improve them step by step, with a guarantee for a local best [@jaakkola1994reinforcement, p. 345]
+- 2001, gated memory. Bakker trained an LSTM with a method close to Q-learning in the T-maze [@bakker2001reinforcement, p. 1]
+- 2015, memory in deep Q-learning. DRQN replaced a layer of DQN by an LSTM. It could play Pong although half of the pictures were blacked out [@hausknecht2015deep, p. 3]. Over ten games with missing pictures there was no systematic gain over a window of the same length [@hausknecht2015deep, p. 6]
+- 2018, a learned belief. DVRL trains a model of the world together with the policy, so that the memory has to act like a belief [@igl2018deep, p. 1]
+- 2019 to 2020, larger memories. If only pieces of long runs are stored, the memory at the start of a piece has to come from somewhere. The agent R2D2 compared several ways, as the paper on Agent57 reports [@badia2020agent57, p. 19]. Transformers, which look at all past steps at once, were hard to train by reinforcement learning until their layers got gates too [@parisotto2020stabilizing, p. 2]
+- 2022, a sober comparison. A plain recurrent learner with well-chosen settings was better than specialised methods in 18 of 21 tasks [@ni2022recurrent, p. 1]
+- 2023, what a larger memory buys. Transformers remembered an observation from 1500 steps ago, and they did not get better at finding out which old *action* was to blame [@ni2023transformers, p. 1]. In a benchmark of 13 kinds of memory, the plain recurrent network did as well as the LSTM [@morad2023popgym, p. 8]
+
+What is open? Learning what to remember is still hard when the reward comes long after the observation, and our corridor shows the reason in its simplest form. No kind of memory is best everywhere. And a good result can hide that a task needs no memory. In that benchmark, agents without any memory did about as well in several games [@morad2023popgym, p. 9]. So measure the memoryless learner first, and compute what it can reach if the world is small enough.
+
+## Exercises
+
+1. Compute the belief after the hums left, right, right, right. How does it change if the first two are swapped?
+2. Fill in the two functions in `exercise.py` and run it
+3. In the ring, the robot is in room 3 with certainty. It drives on, and the camera reports a lamp. Compute the new belief
+4. The hum becomes better, 95 % from the right side. Use the formula of the check in @sec-memory-solve to compute the values of the leads 1 and 2. Which rule is best?
+5. Why does a window of 2 open only when both hums agree, though it has seen more than two hums by then?
+6. A unit $h \leftarrow w h + x$ should give a note that lies 100 steps back at least half of its first weight. How large must $w$ be?
+7. A colleague reports that a recurrent agent beats DQN with one picture in a new game, and concludes that the recurrent network has learned to remember. Which two comparisons are missing?
+8. Research question. In @sec-memory-results half of the learners wait for a lead of 4. Is it a lack of training, or do the learners overrate what they have not yet settled? Write down what each explanation predicts for longer training and for a larger price of listening, then test it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. The lead is 2 for the right side, so the chance of the right side is 0.845. The order makes no difference
+2. One way to write them is
+
+```{.python filename="chapters/62-memory/solutions.py"}
+def new_belief(belief, move, see):
+    rooms = range(len(belief))
+    after = [see[new] * sum(belief[old] * move[old][new] for old in rooms) for new in rooms]
+    return [x / sum(after) for x in after]
+
+
+def window(observations, k):
+    padded = [0] * (k - 1) + list(observations)
+    return [tuple(padded[t:t + k]) for t in range(len(observations))]
+```
+
+3. After the move the belief is 0.2 for room 3 and 0.8 for room 4. The report has the chance 0.1 in room 3, which has no lamp, and 0.9 in room 4. The products are 0.02 and 0.72, so the belief is $0.02/0.74 = 0.027$ for room 3 and 0.973 for room 4
+4. A lead of 1 is right with 0.95 after one hum and earns $9.5 - 1 - 0.5 = 8$. A lead of 2 is right with $0.9025/0.905 = 0.9972$, takes $2 \cdot (2 \cdot 0.9972 - 1)/0.9 = 2.21$ hums and earns $9.972 - 0.055 - 1.105 = 8.81$. A lead of 2 is best
+5. Older hums are lost. All it knows is the last two, and that it did not open before. If these two disagree, the right door is behind the last hum with a chance of 0.57. That is a little more than one half, since the number of hums may have been odd, and far too little to open
+6. $w^{100} \ge \tfrac12$ gives $w \ge 0.5^{1/100} = 0.9931$
+7. A window with the same amount of past, and the exact limit of a memoryless agent or at least a memoryless network of the same size with the same training. Better still, a test in which the needed observation is moved further back
+8. There is no solution here. Plot the gap between the Q-values of opening and listening at a lead of 3 during training
+:::

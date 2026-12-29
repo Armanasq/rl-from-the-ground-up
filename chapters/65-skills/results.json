@@ -1,0 +1,386 @@
+{
+ "checks": [
+  {
+   "id": "65-long-move",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "largest difference 0.6 standard errors over 4 plans"
+  },
+  {
+   "id": "65-planning",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "largest change by adding plans 1e-10, plans alone better by at most 1e-10; start 0.3522, simulated 0.3524, 0.5 standard errors"
+  },
+  {
+   "id": "65-fixed-point",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "values of the two plans at the start, learned [0.344 0.514], exact [0.343 0.515]"
+  },
+  {
+   "id": "65-forgotten",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "learned [0.857 0.902], predicted [0.857 0.902]; believed and true value of the start {'door': [0.902, 0.515], 'corner': [0.652, 0.347]}"
+  },
+  {
+   "id": "65-search",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "moves until the goal with single moves, 10 % plans, all choices: {'door': [420, 173, 42], 'corner': [682, 549, 8679]}; largest of 6 differences 1.8 standard errors; plans find 35 of 67 goals faster"
+  },
+  {
+   "id": "65-P1",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "median 200 against 3900 moves"
+  },
+  {
+   "id": "65-P2",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "0.51 against 0.77, standard errors 0.03 and 0.01"
+  },
+  {
+   "id": "65-P3",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "factors 3.0 and 1.4"
+  },
+  {
+   "id": "65-P4",
+   "kind": "prediction",
+   "pass": true,
+   "detail": "quality 0.57 against 0.83, standard errors 0.03 and 0.01"
+  },
+  {
+   "id": "65-presence",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "largest of 68 differences 2.0 standard errors"
+  },
+  {
+   "id": "65-climbing",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "largest fall 9e-16, largest information minus ln(count) -0.011, two ways to compute it differ by 1e-12"
+  },
+  {
+   "id": "65-practise",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "objective 12.8422, best of 300 changes 12.8360"
+  },
+  {
+   "id": "65-solutions",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "problems found: []"
+  },
+  {
+   "id": "65-P5",
+   "kind": "prediction",
+   "pass": false,
+   "detail": "largest information 2.42 of 3.47 nats, at most 91 % of the places at 90 % or more"
+  },
+  {
+   "id": "65-text",
+   "kind": "correctness",
+   "pass": true,
+   "detail": "14 entries agree"
+  }
+ ],
+ "learners": {
+  "door steps": {
+   "median": 3900.0,
+   "mean": 6146.666666666667,
+   "mean se": 1542.1192563372924,
+   "quality": 0.8608185189602561,
+   "quality se": 0.01379173149745165,
+   "never": 1,
+   "slow": 27
+  },
+  "door look": {
+   "median": 1800.0,
+   "mean": 2030.0,
+   "mean se": 264.0598155852127,
+   "quality": 0.9399843960981187,
+   "quality se": 0.003170863339223887,
+   "never": 0,
+   "slow": 11
+  },
+  "door plans": {
+   "median": 200.0,
+   "mean": 5546.666666666667,
+   "mean se": 2201.8839025494767,
+   "quality": 0.9414953268278766,
+   "quality se": 0.018218729302955008,
+   "never": 3,
+   "slow": 9
+  },
+  "door both": {
+   "median": 200.0,
+   "mean": 4950.0,
+   "mean se": 1952.5329849893096,
+   "quality": 0.9543701346754789,
+   "quality se": 0.016230452881242946,
+   "never": 1,
+   "slow": 9
+  },
+  "corner steps": {
+   "median": 6400.0,
+   "mean": 7816.666666666667,
+   "mean se": 650.5008385822177,
+   "quality": 0.7711463988962467,
+   "quality se": 0.0077157823287094295,
+   "never": 0,
+   "slow": 30
+  },
+  "corner look": {
+   "median": 4450.0,
+   "mean": 5520.0,
+   "mean se": 660.7623601202812,
+   "quality": 0.827889370808774,
+   "quality se": 0.006889558945450175,
+   "never": 0,
+   "slow": 30
+  },
+  "corner plans": {
+   "median": 22350.0,
+   "mean": 22933.333333333332,
+   "mean se": 2157.1870430487284,
+   "quality": 0.5099732130545278,
+   "quality se": 0.03432749637219255,
+   "never": 6,
+   "slow": 30
+  },
+  "corner both": {
+   "median": 14550.0,
+   "mean": 16666.666666666668,
+   "mean se": 1561.7653828636076,
+   "quality": 0.5690703653791945,
+   "quality se": 0.03314498424881098,
+   "never": 1,
+   "slow": 30
+  },
+  "door cut": {
+   "quality": 0.6801661695835977,
+   "whole": 0.9687472289865573,
+   "difference se": 0.07360639258438993
+  },
+  "door cut where learned": {
+   "quality": 0.9160831491511843,
+   "whole": 0.9687472289865573,
+   "difference se": 0.009519520688311947
+  },
+  "corner cut": {
+   "quality": 0.45017090601964754,
+   "whole": 0.4966870103165886,
+   "difference se": 0.02444785023858038
+  }
+ },
+ "useful": {
+  "2": [
+   0.682,
+   0.2695,
+   0.0299,
+   0.004,
+   0.6820332938865871,
+   0.029850746268656716
+  ],
+  "4": [
+   1.2931,
+   0.4583,
+   0.1687,
+   0.0194,
+   1.3111651226997965,
+   0.1791044776119403
+  ],
+  "8": [
+   1.8226,
+   0.6289,
+   0.3612,
+   0.0775,
+   1.8510231680358538,
+   0.40298507462686567
+  ],
+  "16": [
+   2.2023,
+   0.837,
+   0.6567,
+   0.1624,
+   2.23516675072294,
+   0.7910447761194029
+  ],
+  "32": [
+   2.3728,
+   0.9235,
+   0.8343,
+   0.3012,
+   2.417909624344828,
+   0.9104477611940298
+  ]
+ },
+ "numbers": {
+  "table": {
+   "door steps": [
+    0.515,
+    20
+   ],
+   "door both": [
+    0.515,
+    2
+   ],
+   "door plans": [
+    0.515,
+    2
+   ],
+   "corner steps": [
+    0.352,
+    27
+   ],
+   "corner both": [
+    0.352,
+    14
+   ],
+   "corner plans": [
+    0.0,
+    1
+   ]
+  },
+  "belief": {
+   "door": [
+    0.902,
+    0.515
+   ],
+   "corner": [
+    0.652,
+    0.347
+   ]
+  },
+  "aimless": 0.12,
+  "found": {
+   "door": [
+    420,
+    173,
+    42
+   ],
+   "corner": [
+    682,
+    549,
+    8679
+   ]
+  },
+  "faster": 35,
+  "lengths": {
+   "door": 13.1,
+   "corner": 20.6
+  },
+  "one door": 0.72,
+  "one door moves": 6.5,
+  "learners": {
+   "door steps": [
+    3900,
+    6100,
+    1500,
+    0.86
+   ],
+   "door look": [
+    1800,
+    2000,
+    300,
+    0.94
+   ],
+   "door plans": [
+    200,
+    5500,
+    2200,
+    0.94
+   ],
+   "door both": [
+    200,
+    5000,
+    2000,
+    0.95
+   ],
+   "corner steps": [
+    6400,
+    7800,
+    700,
+    0.77
+   ],
+   "corner look": [
+    4450,
+    5500,
+    700,
+    0.83
+   ],
+   "corner plans": [
+    22350,
+    22900,
+    2200,
+    0.51
+   ],
+   "corner both": [
+    14550,
+    16700,
+    1600,
+    0.57
+   ]
+  },
+  "slow": [
+   9,
+   3
+  ],
+  "detour": [
+   0.67,
+   0.67,
+   0.67,
+   0.67,
+   0.67,
+   0.67,
+   0.67,
+   0.67,
+   0.67
+  ],
+  "cut": [
+   0.68,
+   0.97,
+   0.92,
+   0.45,
+   0.5
+  ],
+  "skills": {
+   "2": [
+    0.68,
+    0.27,
+    3
+   ],
+   "4": [
+    1.29,
+    0.46,
+    17
+   ],
+   "8": [
+    1.82,
+    0.63,
+    36
+   ],
+   "16": [
+    2.2,
+    0.84,
+    66
+   ],
+   "32": [
+    2.37,
+    0.92,
+    83
+   ]
+  },
+  "best seed": [
+   2.42,
+   91
+  ]
+ }
+}
