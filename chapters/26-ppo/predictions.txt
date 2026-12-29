@@ -1,0 +1,20 @@
+Written on 2026-12-29 before the full run of runs.py. What had been seen before is said with each of them.
+
+The pilot (python runs.py --pilot): 13 variants, step sizes from 0.0001 to 0.01, three seeds that are not used again. The best size was at the upper edge for many variants, so the full run goes from 0.0003 to 0.03.
+The measure is the average return over ten windows of a training of 102 400 moves. Every variant takes the best of its own five step sizes (five seeds each) and is then judged with 20 new seeds.
+The scatter between seeds in the pilot was about 16 for most variants on CartPole, 83 without clipping, and about 20 on Acrobot.
+There are twelve comparisons per task, so we speak of a difference only above three standard errors. With 20 seeds each, a true difference of 3.84 standard errors is then found with a chance of 80 %: 19 on CartPole, 73 without clipping, 24 on Acrobot. Smaller differences will probably be missed.
+
+P1  CartPole: without clipping the measure is at least 60 lower than with all details. Pilot: 311 against 455.
+P2  CartPole, step size 0.01: with clipping the measure is above 400, without it below 50. Pilot: 455 and 15.
+P3  CartPole: with ten passes instead of four, leaving out the clipping costs at least 60. Pilot: 345 against 456.
+P4  Of the six details normalised advantages, falling step size, orthogonal start, limit on the slope, entropy bonus and unclipped critic, at most two make a difference above three standard errors on CartPole, and at most two on Acrobot. Pilot: the largest changes were -43 (critic clipped) and -34 (no normalising) on CartPole.
+P5  CartPole: a learner that takes a stop by the clock for an end, and learns from the new starts, is at least 20 worse. Pilot: 406 against 455.
+P6  Clipping does not keep the ratio in its range. With the best step size on CartPole, more than 10 % of the moves have a ratio outside of 0.8 to 1.2 after an update, on average over the training. Nothing of this kind had been measured.
+P7  With the settings of ppo.py in CleanRL (500 000 moves), the average of the last 100 runs lies between 478 and 500 on CartPole and between -90 and -82 on Acrobot. These are the published numbers with a margin of two to three times their given scatter. Seen before: nothing with these settings.
+P8  The game with the three buttons, payments normal around 1, 2 and 0.5 with a scatter of 1, 4000 robots. After one batch of 12 tries and 200 passes, the robots without clipping earn more on average than those with it, by at least 0.2. The unlucky batch on the page was chosen by us. Not computed before.
+P9  The same robots after 20 batches of 12 new tries each, with 200 passes over each batch: now the robots with clipping earn more on average, by at least 0.05, because without it some give up button B for good. Not computed before.
+
+Written after the full run, before the runs of "runs.py --after".
+P10 The learners that take a stop for an end failed on Acrobot, 285 moves on average, with the step size 0.03 that five seeds had chosen (-101 there). With 0.003, the second best, 20 seeds average above -140.
+P11 CleanRL reports 490 on CartPole, our ten learners all reach 500. If the reason is that CleanRL takes a stop for an end, our learner with this change and no other gets an average between 480 and 497.

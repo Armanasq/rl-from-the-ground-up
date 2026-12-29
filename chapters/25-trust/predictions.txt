@@ -1,0 +1,14 @@
+Written on 2026-12-29 before the full runs they speak about. What had been seen before is said with each of them.
+
+P1  Flat, the policy after 300 exact steps of chapter 20 (worth 3.64). The slope is estimated from 10 runs with the exact values as the baseline, and one natural step is made from it.
+    If the quadratic forecast of the KL divergence is 0.001, fewer than 25 % of the steps lower the value. If it is 1, at least 40 % do, and the average change is below -1.
+    Seen before: a pilot with 400 batches and other random numbers, with 19 % and 54 %. With 2000 batches the standard error of a share is 1.1 %.
+P2  CartPole, ten learners after 8000 moves, one natural step without a line search, estimated from 1000 moves, judged with 100 runs.
+    A forecast of 0.01 makes the runs longer by at least 20 moves on average. A forecast of 1 makes them at least 80 moves shorter on average. With 10 no learner keeps a third of its length.
+    Seen before: a pilot with four other learners, +53 and -170 on average, with a scatter of about 130 at 1. Ten learners find a change of about 115 with a chance of 80 %.
+P3  CartPole, 30 000 moves, one step of the policy per 1000 moves. TRPO and a step of Adam each get five sizes. In both cases neighbouring sizes make steps that differ by a factor of about 3, and the best size of the pilot is in the middle.
+    The average over the five sizes, a measure of how much the choice matters, differs by less than 56 moves between the two methods. This is the smallest difference that five seeds per size find with a chance of 80 %, so we expect to be unable to tell them apart.
+    Seen before: a pilot with three seeds and other sizes. On the sizes that both had, neither was ahead.
+P4  The same task, ten new seeds. TRPO with 0.01 and Adam with 0.03, the best sizes of the pilot, end less than 50 moves apart. Seen before: 473 and 500 with three seeds.
+P5  The same task, ten new seeds, KL divergence of 0.1 per step. Without the line search the runs end at least 100 moves LONGER than with it.
+    Seen before: 371 against 166 with three seeds. We have no explanation for this, and it may be chance. With a scatter of 80 ten seeds find a difference of 100.

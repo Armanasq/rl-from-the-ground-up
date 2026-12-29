@@ -62,6 +62,13 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 | [17](chapters/17-replay/index.qmd) | In a corridor of 10 rooms a table needs 30 600 replayed steps by chance and 4800 by priority. A network needs 1015 updates and 705 | 10&nbsp;of&nbsp;10 | 6&nbsp;of&nbsp;6 | 6 min |
 | [18](chapters/18-distributions/index.qmd) | 51 bins come within 0.24 of the exact distributions, 32 quantiles within 0.26. Without a discount the lowest quantile of a network runs away to between −20 and −41, exact is −15 | 13&nbsp;of&nbsp;13 | 3&nbsp;of&nbsp;4 | 45 min |
 | [19](chapters/19-rainbow/index.qmd) | A network that sees two pictures catches 83.6 % of the balls, best possible is 84.7 %. Taking Priority out of six parts slows learning, the other five removals stay below the visible size | 10&nbsp;of&nbsp;10 | 4&nbsp;of&nbsp;6 | 25 min, graphics card |
+| [20](chapters/20-policies/index.qmd) | From the even policy, exact slopes reach a value of 4.0 after 1776 steps. From a habit of 97 % they are at 3.94 after 60 000 | 12&nbsp;of&nbsp;12 | 3&nbsp;of&nbsp;3 | 30 s |
+| [21](chapters/21-reinforce/index.qmd) | CartPole, 50 000 moves: runs of 264 ± 34 moves without a baseline, 454 ± 16 with a learned value | 13&nbsp;of&nbsp;13 | 2&nbsp;of&nbsp;4 | 25 min of processor time, two processes |
+| [22](chapters/22-actor-critic/index.qmd) | Flat, 6000 moves: average value 1.10 ± 0.16 for one-step actor-critic, −0.80 ± 0.17 for REINFORCE with a table. A critic that knows nothing leaves a squared bias of 0.905 and a noise of 0.22, returns have 0 and 86.9 | 11&nbsp;of&nbsp;11 | 3&nbsp;of&nbsp;4 | 24 min of processor time, two processes |
+| [23](chapters/23-parallel/index.qmd) | 64 moves in a row are worth 19.9 independent ones when rooms are counted, but 80 in a row are worth 70 for the slope. CartPole with the same step and 60 seeds: 332 ± 12 for one robot, 288 ± 11 for 16 | 12&nbsp;of&nbsp;12 | 6&nbsp;of&nbsp;6 | 15 min with two processes on a busy machine |
+| [24](chapters/24-gae/index.qmd) | Learning in the flat: 1.68 ± 0.04 with $\lambda$ = 0.5, 1.30 ± 0.04 with 0, 0.49 ± 0.07 with 1. CartPole: 409 ± 14 with 0.95, 429 ± 18 with 1 | 10&nbsp;of&nbsp;10 | 4&nbsp;of&nbsp;4 | 6 min with two processes on a busy machine |
+| [25](chapters/25-trust/index.qmd) | CartPole, 30 000 moves, ten new seeds: runs of 457 ± 11 moves at the end for TRPO with δ = 0.01, 465 ± 16 for one step of Adam per batch. In the flat, a step with a divergence of 0.1 from 10 runs loses 1.08 on average, with the exact slope it gains 0.29 | 16&nbsp;of&nbsp;16 | 3&nbsp;of&nbsp;5 | 12 min with two processes, 20 min on a busy machine |
+| [26](chapters/26-ppo/index.qmd) | CartPole, 102 400 moves, 20 new seeds, each variant with its own step size: average return during the training 429 ± 2 with all details, 323 ± 9 without clipping. With the settings of CleanRL and ten seeds 500.0 ± 0.0 on CartPole and −85.0 ± 3.6 on Acrobot, published are 490.0 ± 6.1 and −86.4 ± 1.3 | 16&nbsp;of&nbsp;16 | 9&nbsp;of&nbsp;11 | 2 min, after 42 min for `runs.py` with a graphics card |
 
 : What the full run gives, and how long it takes. "Checks" compares the code with exact, published or hand-computed answers, and "guesses" counts the predictions that held {#tbl-run}
 :::
@@ -69,7 +76,7 @@ one thread on an Intel i9-13980HX, while two other chapters ran beside it.
 ## Predictions that failed {#sec-failed .unnumbered}
 
 The predictions stand at the top of each `validate.py` and were written before the experiment ran. In chapters
-03 and 04 some smaller results were already known, which is noted there. Of 61 predictions 17 were wrong.
+03 and 04 some smaller results were already known, which is noted there. Of 98 predictions 24 were wrong.
 
 ::: {.cb-rows}
 | Chapter | Predicted | Came out |
@@ -91,6 +98,13 @@ The predictions stand at the top of each `validate.py` and were written before t
 | [18](chapters/18-distributions/index.qmd#sec-distributions-runaway) | Without a discount the lowest quantile falls below −20 in all five networks | in four of five, one ended at −19.98 |
 | [19](chapters/19-rainbow/index.qmd#sec-rainbow-parts) | Without targets of three steps the learner is slower by 0.043 or more | not slower, the change is +0.028 ± 0.010 |
 | [19](chapters/19-rainbow/index.qmd#sec-rainbow-parts) | All learners with two pictures end above 0.80 | one of ten networks without Bins ended at 0.55, which brings the mean to 0.798 |
+| [21](chapters/21-reinforce/index.qmd#sec-baseline) | Two sockets: with a baseline 5 below the best one at least 5 % of the learners prefer the worse socket after 200 tries, with one 5 above it less than 1 % | 19 % and 17 % |
+| [21](chapters/21-reinforce/index.qmd#sec-flat-learning) | In the flat the learned table gains less than 0.3 over no baseline, each at its own best step size | 0.81 ± 0.16 |
+| [22](chapters/22-actor-critic/index.qmd#sec-critic-errors) | A critic that learned with TD for 100 runs leaves a squared bias of at most 5 % of the squared slope | 8 %, and 7 % after 1000 runs |
+| [25](chapters/25-trust/index.qmd#sec-trust-cart) | A step that is meant to have a divergence of 1 makes the runs at least 80 moves shorter on average, and with 10 no learner keeps a third of its length | 26 ± 58 longer, and four of ten kept a third |
+| [25](chapters/25-trust/index.qmd#sec-trust-cart) | Without the line search the runs end at least 100 moves longer, for a divergence of 0.1 | 111 ± 45 shorter |
+| [26](chapters/26-ppo/index.qmd#sec-ppo-next) | CartPole with the step size 0.01: above 400 with clipping, below 50 without | 417 and 123 |
+| [26](chapters/26-ppo/index.qmd#sec-ppo-limits) | More than 10 % of the moves have a ratio outside of 0.8 to 1.2 after an update | 6 % |
 
 : The predictions that failed. The link leads to the place where the text explains the result {#tbl-failed}
 :::

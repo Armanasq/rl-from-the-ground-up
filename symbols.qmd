@@ -25,6 +25,18 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\varepsilon$ | the share of moves drawn at random | [00](chapters/00-the-problem/index.qmd#sec-explore) |
 | $Z(s)$ | the return as a random quantity. Its average is $v(s)$ | [18](chapters/18-distributions/index.qmd#sec-distributions-equation) |
 | $V(s)$, $A(s, a)$ in a dueling network | two streams of one network. $V$ is the mean of its Q values, and $A$ is not the advantage of chapter 20 | [16](chapters/16-double/index.qmd#sec-double-dueling) |
+| $\boldsymbol\theta$, $\pi_{\boldsymbol\theta}$ | all adjustable numbers of a policy, and the policy they make | [20](chapters/20-policies/index.qmd#sec-knobs) |
+| $h(s, a)$ | the preference for an action, turned into a probability by the softmax | [20](chapters/20-policies/index.qmd#sec-knobs) |
+| $J(\boldsymbol\theta)$ | the value of the start, which is to be made large | [20](chapters/20-policies/index.qmd#sec-knobs) |
+| $\eta(s)$ | the expected visits to a state in a run, a visit at time $t$ counting $\gamma^t$ | [20](chapters/20-policies/index.qmd#sec-theorem) |
+| $b(s)$ | a baseline, subtracted from the return before a move is praised. Not the policy $b(a \mid s)$ | [21](chapters/21-reinforce/index.qmd#sec-baseline) |
+| $\hat A_t$ | an estimate of the advantage of the move at time $t$, its credit | [24](chapters/24-gae/index.qmd#eq-gae) |
+| $H(\pi)$, $\beta_H$ | the entropy of a policy, and the size of its bonus | [22](chapters/22-actor-critic/index.qmd#sec-critic-entropy) |
+| $\mathrm{KL}(p, q)$, $\overline{\mathrm{KL}}(\pi, \pi')$ | the KL divergence of two distributions, and its average over the moves of the old policy | [25](chapters/25-trust/index.qmd#sec-trust-behaviour) |
+| $L_\pi(\pi')$ | the forecast of the gain of a new policy, with the visits of the old one | [25](chapters/25-trust/index.qmd#eq-trust-forecast) |
+| $\delta$ | the limit on the average KL divergence of a step. With an index, $\delta_t$ is the TD error | [25](chapters/25-trust/index.qmd#eq-trust-natural) |
+| $r_t$ | in chapter 26 the probability of a move now, divided by its probability when it was made | [26](chapters/26-ppo/index.qmd#eq-ppo-ratio) |
+| $\varepsilon$ | in chapter 25 the largest advantage, in chapter 26 the clip range, and elsewhere the share of random moves | [26](chapters/26-ppo/index.qmd#eq-ppo-clip) |
 
 ## Learning {.unnumbered}
 
@@ -48,8 +60,15 @@ Each entry names the chapter that explains it. The notation is that of Sutton an
 | $\nabla L$ | the gradient, the slopes of $L$ for all weights | [02](chapters/02-descent/index.qmd#sec-gradient) |
 | $X^\top$, $M^{-1}$, $I$ | a transposed matrix, an inverse, and the matrix that changes nothing | [04](chapters/04-markov/index.qmd#sec-visits) |
 | $W(F, G)$ | the distance of two distributions, the area between their curves | [18](chapters/18-distributions/index.qmd#sec-distributions-distance) |
+| $\mathbf F$ | the Fisher information matrix, the second derivatives of the KL divergence at a step of 0 | [25](chapters/25-trust/index.qmd#eq-trust-bowl) |
 
 ## Terms {.unnumbered}
+
+A2C
+:   advantage actor-critic. A crew collects a rollout, then actor and critic learn from it. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-a2c)
+
+A3C
+:   the same without waiting. Each worker changes the shared networks when it is ready. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-a3c)
 
 absorbing state
 :   a state that is never left. The ends of a run are treated this way. Chapter [04](chapters/04-markov/index.qmd#sec-matrix)
@@ -57,8 +76,14 @@ absorbing state
 action
 :   what the agent chooses. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
 
+actor-critic
+:   a method that learns a policy, the actor, and a value function that judges its moves, the critic. Chapter [22](chapters/22-actor-critic/index.qmd#sec-critic-loop)
+
 Adam
 :   a way to turn slopes into steps, with a running average of the slope divided by its typical size. Chapter [14](chapters/14-networks/index.qmd#sec-networks-adam)
+
+advantage
+:   how much better an action is than the average of the policy in that state. Chapter [20](chapters/20-policies/index.qmd#sec-slopes)
 
 agent
 :   whatever chooses the actions. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
@@ -68,6 +93,9 @@ backpropagation
 
 bandit
 :   a problem with a single state and several actions of unknown worth. Chapter [03](chapters/03-bandits/index.qmd#sec-sockets)
+
+baseline
+:   a number subtracted from the return before a move is praised. It changes the noise of the slope and not its average. Chapter [21](chapters/21-reinforce/index.qmd#sec-sockets)
 
 behaviour policy
 :   the policy that made the data, as opposed to the one to be learned about. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
@@ -96,11 +124,17 @@ C51
 certainty-equivalence estimate
 :   the exact values of the table counted from the data. Chapter [09](chapters/09-errors/index.qmd#sec-batch)
 
+clip range
+:   how far the ratio of new to old probability may move before the push ends, often 0.2. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-cases)
+
 clipped error
 :   an error whose slope is never larger than 1, as in the Huber loss. Chapter [15](chapters/15-dqn/index.qmd#sec-dqn-clip)
 
 condition number
 :   the largest eigenvalue divided by the smallest. Large numbers make gradient descent slow. Chapter [02](chapters/02-descent/index.qmd#sec-valley)
+
+conjugate gradient
+:   a way to solve a system of equations with nothing but products of its matrix with vectors. Chapter [25](chapters/25-trust/index.qmd#sec-trust-conjugate)
 
 continuing task
 :   a task without an end, as opposed to an episodic one. Chapter [05](chapters/05-decisions/index.qmd#sec-continuing)
@@ -110,6 +144,12 @@ contraction
 
 covariance
 :   a measure of whether two random variables tend to be large together. Chapter [01](chapters/01-probability/index.qmd#sec-luck)
+
+credit
+:   what a move is praised or blamed with, the estimate of its advantage. Chapter [24](chapters/24-gae/index.qmd#sec-gae-sum)
+
+crew
+:   many robots that make their steps at the same time. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-crew)
 
 cross-entropy
 :   a loss for probabilities, smallest when the given ones equal the wanted ones. Chapter [18](chapters/18-distributions/index.qmd#sec-distributions-loss)
@@ -150,6 +190,12 @@ dynamic programming
 eligibility trace
 :   a number per state that says how much of the present error it receives. It fades with time. Chapter [12](chapters/12-traces/index.qmd#sec-backward)
 
+entropy
+:   a measure of how undecided a policy is, largest when all actions have the same probability. Chapter [22](chapters/22-actor-critic/index.qmd#sec-critic-entropy)
+
+entropy bonus
+:   a reward for staying undecided, added to what the policy is to make large. Chapter [22](chapters/22-actor-critic/index.qmd#sec-critic-entropy)
+
 environment
 :   everything that answers the agent's choice. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
 
@@ -177,11 +223,20 @@ features
 filter
 :   a unit that looks at a small window of a picture and is used at every place with the same weights. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-filters)
 
+Fisher information matrix
+:   the matrix that tells how much each step of the weights changes the behaviour. Chapter [25](chapters/25-trust/index.qmd#sec-trust-natural)
+
+GAE
+:   generalised advantage estimation, the sum of the later TD errors with the weights $(\gamma\lambda)^k$. Chapter [24](chapters/24-gae/index.qmd#sec-gae-sum)
+
 generalisation
 :   an update in one state changes the values of similar states. Chapter [13](chapters/13-features/index.qmd#sec-shared)
 
 generalised policy iteration
 :   judging and improving a policy in turns, neither of them completely. Chapter [07](chapters/07-solving/index.qmd#sec-which)
+
+gradient ascent
+:   small steps up the slope of something that is to be made large. Chapter [20](chapters/20-policies/index.qmd#sec-knobs)
 
 gradient descent
 :   repeated small steps against the slope of a loss. Chapter [02](chapters/02-descent/index.qmd#sec-steps)
@@ -195,8 +250,17 @@ implicit quantile network
 importance sampling
 :   reweighting data from one policy so that it speaks about another. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
 
+KL divergence
+:   a measure of how far one distribution is from another, 0 if they are the same. Exchanging the two gives another number. Chapter [25](chapters/25-trust/index.qmd#sec-trust-behaviour)
+
 layer
 :   units that work side by side on the same inputs. It is hidden if its values are neither data nor answer. Chapter [14](chapters/14-networks/index.qmd#sec-networks-units)
+
+line search
+:   trying a step and cutting it in half until it keeps what was asked of it. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
+
+log-derivative trick
+:   writing the slope of a probability as the probability times the slope of its logarithm, so that it becomes an average over what was done. Chapter [20](chapters/20-policies/index.qmd#sec-one-decision)
 
 loss
 :   a number for how wrong a prediction is, to be made small. Chapter [02](chapters/02-descent/index.qmd#sec-loss)
@@ -219,11 +283,26 @@ Monte Carlo method
 n-step method
 :   a target with $n$ real rewards and an estimate for the rest. Chapter [12](chapters/12-traces/index.qmd#sec-n-step)
 
+natural gradient
+:   the direction that gains most for a given small change of behaviour, not of the weights. Chapter [25](chapters/25-trust/index.qmd#sec-trust-natural)
+
+new start
+:   the row of a log in which a robot is put back to the start. It is not a move. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-crew)
+
+noise of an estimate
+:   the average squared distance between an estimate and its own average. Chapter [21](chapters/21-reinforce/index.qmd#sec-noisy)
+
 noisy network
 :   a network with learned noise in its weights, which takes the place of random moves. Chapter [17](chapters/17-replay/index.qmd#sec-replay-noisy)
 
+normalised advantages
+:   the advantages of a minibatch, shifted to the average 0 and scaled to the standard deviation 1. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-loss)
+
 off-policy, on-policy
 :   learning about another policy than the one that acts, or about the acting one. Chapter [08](chapters/08-runs/index.qmd#sec-off-policy)
+
+performance difference lemma
+:   the gain of a new policy is the sum of the old advantages along the walks of the new one. Chapter [25](chapters/25-trust/index.qmd#sec-trust-lemma)
 
 policy
 :   a rule that gives the action, or its probabilities, for each state. Chapter [06](chapters/06-values/index.qmd#sec-policy)
@@ -231,11 +310,20 @@ policy
 policy evaluation
 :   computing the values of a given policy. Chapter [07](chapters/07-solving/index.qmd#sec-policy-iteration)
 
+policy gradient theorem
+:   the slope of the return is the sum over all states of the expected visits times the slopes of the action probabilities times $q$. Chapter [20](chapters/20-policies/index.qmd#sec-theorem)
+
 policy iteration
 :   evaluating a policy, making it greedy, and repeating until nothing changes. Chapter [07](chapters/07-solving/index.qmd#sec-policy-iteration)
 
 potential-based shaping
 :   an extra reward from the difference of two potentials, which leaves the best policy as it was. Chapter [05](chapters/05-decisions/index.qmd#sec-shaping)
+
+PPO
+:   proximal policy optimisation. Several passes over the same rollout with a forecast that stops paying when a probability has moved too far. Chapter [26](chapters/26-ppo/index.qmd#sec-ppo-cases)
+
+preference
+:   any number given to an action. The softmax turns the preferences of a state into probabilities. Chapter [20](chapters/20-policies/index.qmd#sec-knobs)
 
 prioritised replay
 :   drawing stored steps with a large TD error more often. Chapter [17](chapters/17-replay/index.qmd#sec-replay-surprise)
@@ -252,11 +340,17 @@ Rainbow
 regret
 :   the reward given away by not always choosing the best action. Chapter [03](chapters/03-bandits/index.qmd#sec-regret)
 
+REINFORCE
+:   the policy gradient method that uses the return of a finished run. Chapter [21](chapters/21-reinforce/index.qmd#sec-one-run)
+
 replay ratio
 :   the number of updates per move. Chapter [19](chapters/19-rainbow/index.qmd#sec-rainbow-fewer)
 
 return
 :   the sum of the rewards after a moment, discounted if there is a discount. Chapter [00](chapters/00-the-problem/index.qmd#sec-return)
+
+return to go
+:   the return from a step on. What came before a move cannot be its merit. Chapter [21](chapters/21-reinforce/index.qmd#sec-to-go)
 
 reward
 :   the number that follows an action. Chapter [00](chapters/00-the-problem/index.qmd#sec-words)
@@ -264,11 +358,17 @@ reward
 reward hacking
 :   a policy that earns much of the reward without doing what was wanted. Chapter [05](chapters/05-decisions/index.qmd#sec-reward)
 
+rollout
+:   a piece of a fixed number of steps of all robots, which is learned from at once. It need not end where a run ends. Chapter [23](chapters/23-parallel/index.qmd#sec-parallel-crew)
+
 Sarsa
 :   a TD method for action values whose target uses the action that is really taken next. Chapter [10](chapters/10-sarsa/index.qmd#sec-sarsa-update)
 
 semi-gradient
 :   a gradient that treats the target as fixed, although it depends on the weights too. Chapter [13](chapters/13-features/index.qmd#sec-half)
+
+softmax
+:   the function that turns any list of numbers into probabilities, by taking powers of $e$ and dividing by their sum. Chapter [20](chapters/20-policies/index.qmd#sec-knobs)
 
 standard error
 :   the standard deviation of an average, which shrinks with the square root of the number of samples. Chapter [01](chapters/01-probability/index.qmd#sec-spread)
@@ -308,6 +408,12 @@ Thompson sampling
 
 tile coding
 :   describing a position by the cells it falls into in several shifted grids. Chapter [13](chapters/13-features/index.qmd#sec-shared)
+
+TRPO
+:   trust region policy optimisation. A natural step up to a limit on the KL divergence, then a line search. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
+
+trust region
+:   the set of policies near the present one for which a forecast is believed. Chapter [25](chapters/25-trust/index.qmd#sec-trust-trpo)
 
 UCB
 :   upper confidence bound. The estimate plus a bonus that is larger for actions seldom tried. Chapter [03](chapters/03-bandits/index.qmd#sec-ucb)

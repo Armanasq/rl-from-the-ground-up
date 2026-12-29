@@ -1,0 +1,12 @@
+Written on 2026-12-29 before the runs they speak about.
+The flat: 4 robots, rollouts of 16 steps, 6000 moves, actor and critic as tables. The measure is the exact return from A of the policy (runs stopped after 256 moves), averaged over the training.
+Seen before: a pilot with 200 learners for each of 8 values of lambda and 6 pairs of step sizes. Best averages 1.30, 1.63, 1.76, 1.65, 1.43, 1.23, 0.83, 0.51 for lambda 0, 0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1.
+The averages scatter with a standard deviation of 1.0 to 2.0. With 1000 new learners a side a difference of 0.15 (0.25 for the widest) is found with a chance of 80 %.
+P1  lambda 0.5 is ahead of lambda 0 by at least 0.25.
+P2  lambda 0.5 is ahead of lambda 1 by at least 0.8.
+
+CartPole: 4 robots, rollouts of 64 steps, 100 000 moves, networks. The measure is the length of 10 fresh runs at 10 moments of the training, averaged.
+Seen before: a pilot with 5 seeds for 6 values of lambda and 3 step sizes. Best averages 68, 96, 249, 375, 400, 467 for lambda 0, 0.5, 0.8, 0.9, 0.95, 1, with standard deviations of 27 to 131.
+With 20 new seeds a side a difference of about 55 between lambda 0.5 and 1 is found with a chance of 80 %, and one of about 40 between 0.95 and 1.
+P3  lambda 1 is ahead of lambda 0.5 by at least 150 moves.
+P4  lambda 0.95 is not ahead of lambda 1 by 40 moves or more, though values near 0.95 are often recommended.

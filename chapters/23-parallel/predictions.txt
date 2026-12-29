@@ -1,0 +1,28 @@
+Written on 2026-12-29 before the runs they speak about. All on CartPole, with the average length of the runs over the whole training of 100 000 moves as the measure.
+Seen before: a pilot with 5 seeds per setting for all sizes of the crew, and pilots with 10 and with 30 seeds for the mistakes.
+The average scatters over seeds with a standard deviation of about 65. With 20 seeds a side a difference of 60 is found with a chance of 80 %, with 60 seeds a side a difference of 34.
+In the pilots learning from the new starts too gave +71 with 10 seeds and +3 with 30, and taking the clock for an end gave +3 and -48.
+P1  80 moves per update, five-step targets, best step size of each: one robot that walks 80 moves is at most 60 moves behind 16 robots that walk 5.
+P2  One update after every 5 moves of all robots, best step size of each: 4 robots are at least 150 moves ahead of 64 robots after the same number of moves.
+P3  16 robots, step 0.01, 60 new seeds: learning from the new starts too changes the average by less than 34 moves.
+P4  The same setting: taking a stop by the clock for an end lowers the average by at least 15 moves.
+
+Added after the first full run, before the second one. The first run measured the length of the runs that ended during the training. With 64 robots a run of
+500 moves spans 32 000 moves of the crew, so its length speaks about an old policy. This favours small crews. The second run measures
+10 fresh runs of every learner at 10 moments of the training, with new seeds. The predictions stay as they are. In the first run all four came true:
+P1 307 with one robot, 231 with 16.  P2 334 with 4 robots, 99 with 64.  P3 287 against 264.  P4 226 against 264.
+
+Added after the second full run, before the third one. For 16 and for 64 robots the best step size was 0.02, the largest that was tried, so 0.04 is added
+for all crews. Everything else is as before, with the same seeds. In the second run all four came true:
+P1 340 with one robot, 292 with 16.  P2 402 with 4 robots, 112 with 64.  P3 302 against 288.  P4 253 against 288.
+
+P5, written before its first run. One robot needs about 11 s of processor time for 10 000 moves with learning, 64 robots need the same for 500 000 (data/speed.json).
+Lengths at one moment scatter with a standard deviation of up to 150, so with 20 seeds a side a difference of 130 is found with a chance of 80 %.
+P5  An update after every 5 moves of all: 64 robots after 500 000 moves balance at least 100 moves longer than one robot after 10 000.
+
+After the third run. All five came true: P1 260 with one robot, 292 with 16.  P2 308 with 4 robots, 112 with 64.  P3 302 against 288.  P4 253 against 288.
+P5 436 against 253. But P1 says little. Five tuning seeds chose the step 0.02 for one robot, with which some learners fail, the average scattered with
+a standard deviation of 178, and with 20 seeds a side only a difference of about 145 is found with a chance of 80 %. In the second run they had chosen 0.01
+and one robot had 340. So the question is asked once more with the same step for both learners, which make updates of the same size.
+P6  80 moves per update, step 0.01, 60 seeds a side (400 to 459, those of P3 and P4): one robot is at most 38 moves behind 16 robots.
+A difference of 38 is found with a chance of 80 %, if the standard deviation is 75 as in P3.

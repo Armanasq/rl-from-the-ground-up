@@ -1,0 +1,321 @@
+---
+description: "Learning a policy from whole runs, how noisy such a slope is, and what may be subtracted to make it quieter"
+---
+
+# Good runs, more of the same {#sec-reinforce .unnumbered}
+
+::: {.callout-note appearance="simple"}
+## After this chapter you can
+
+- turn a finished run into a step for the policy, by hand and in code
+- say why only the rewards after an action count, and prove it
+- measure the noise of a slope and give it as a number of runs
+- subtract a baseline, find the best one, and recognise the ones that are not allowed
+- train a small network with REINFORCE on CartPole and read its loss correctly
+:::
+
+You need the log-derivative trick and the policy gradient theorem from [chapter 20](../20-policies/index.qmd), variance from [chapter 01](../01-probability/index.qmd#sec-spread), and for the last third a small PyTorch network from [chapter 14](../14-networks/index.qmd).
+
+## Play first {#sec-sockets}
+
+A robot has two sockets. The left one pays 10 and the right one 11, every time. The robot starts with a coin and learns from single tries, as in [chapter 20](../20-policies/index.qmd#sec-one-decision). Before each step it subtracts a number of your choice from the payment, the **baseline**. Send 200 learners off with a baseline of 0, and then find one with which none of them goes wrong.
+
+```{ojs}
+//| echo: false
+import {socketGame, estimates} from "./reinforce.js"
+page = FileAttachment("data/reinforce.json").json()
+socketGame()
+```
+
+With a baseline of 0, both sockets are good news. Whichever is tried first becomes more likely, is tried again, and becomes more likely again. The estimate is right on average all the same. For the preference of the right socket, a try at the left one says $10 \times (0 - 0.5) = -5$ and a try at the right one says $11 \times (1 - 0.5) = 5.5$. The average is 0.25, which is the exact slope. Each single estimate is about twenty times as large as that, and half of them point the wrong way.
+
+With a baseline of 10.5 the two tries say $-0.5 \times -0.5 = 0.25$ and $0.5 \times 0.5 = 0.25$. The average has not changed, and now every try says the same.
+
+That is the subject of this chapter. Learning from runs is easy to write down and right on average. It is also very noisy, and most of the work goes into the noise.
+
+## From a run to a step {#sec-one-run}
+
+[Chapter 20](../20-policies/index.qmd#eq-run-gradient) ended with a rule that needs no table of the world. Let the robot run, take the return of the run, multiply it by the slopes of the log-probabilities of all its actions, and move the preferences a little that way. Good runs make their actions more likely. The method is called **REINFORCE**, after Williams [-@williams1992simple, p. 5].
+
+Here is a run in the flat, by a robot that takes each move with probability 0.25. A step costs 1 and the charger pays 10.
+
+::: {.cb-rows}
+| step | room | move | reward | sum of the rewards from here on |
+|--:|:--|:--|--:|--:|
+| 0 | A | up, into the wall | −1 | 5 |
+| 1 | A | down | −1 | 6 |
+| 2 | D | down | −1 | 7 |
+| 3 | F | right | −1 | 8 |
+| 4 | G | right | −1 | 9 |
+| 5 | H | right, to the charger | +10 | 10 |
+:::
+
+The whole run brought 5. According to the rule, every action in it gets the weight 5, the bump into the wall as well. One run cannot tell which of its moves were the good ones. The rule relies on other runs, in which the bump comes with worse company.
+
+## Only what comes after {#sec-to-go}
+
+The move in step 5 cannot change what happened in steps 0 to 4. So why should these rewards be part of its weight? They need not be. Take a reward $R_k$ that was paid before the action $A_t$ was chosen. Look at all runs that have the same past up to $S_t$. In these, $R_k$ is one fixed number, and only $A_t$ still varies:
+
+$$
+\begin{aligned}
+\mathbb E\bigl[ R_k\, \nabla \ln \pi(A_t \mid S_t) \mid \text{past} \bigr] &= R_k \sum_a \pi(a \mid S_t)\, \frac{\nabla \pi(a \mid S_t)}{\pi(a \mid S_t)} \\
+&= R_k\, \nabla \sum_a \pi(a \mid S_t) = R_k\, \nabla 1 = 0 .
+\end{aligned}
+$$ {#eq-past}
+
+The probabilities add up to 1 for every setting of the knobs, so the sum of their slopes is 0. This small fact will be used again and again.
+
+What remains for step $t$ is the return from there on, $G_t$. It is called the **return to go**, and it is the last column of the table. Its average, given the state and the action, is $q_\pi(S_t, A_t)$, so this is the policy gradient theorem with one observed return in the place of $q_\pi$:
+
+$$
+\hat g = \sum_t G_t\, \nabla \ln \pi(A_t \mid S_t) , \qquad \mathbb E[\hat g] = \nabla J .
+$$ {#eq-to-go}
+
+Here the discount is 1. With $\gamma < 1$ there would be a $\gamma^t$ in front, which we leave out like most programs. [Chapter 20](../20-policies/index.qmd#sec-lost-factor) shows what that can do.
+
+```{.python filename="chapters/21-reinforce/scratch.py"}
+def returns_to_go(rewards, gamma=1):
+    """For every step, the discounted rewards after its action."""
+    later, result = 0, []
+    for reward in reversed(rewards):
+        later = reward + gamma * later
+        result.append(later)
+    return result[::-1]
+
+
+def slope(steps, policy, weights):
+    """The slope of the log-probabilities, one weight per step."""
+    result = np.zeros_like(policy)
+    for (s, a, _), weight in zip(steps, weights):
+        result[s] += weight * log_slope(policy[s], a)
+    return result
+```
+
+In the run above, room A was left twice, with "up" and weight 5 and with "down" and weight 6. The preference for up gets $5 \times 0.75 - 6 \times 0.25 = 2.25$, down gets $-5 \times 0.25 + 6 \times 0.75 = 3.25$, and left and right get $-11 \times 0.25 = -2.75$ each. The exact slopes for the same policy are −0.78, −2.86, −1.99 and 5.63. This run is wrong about three of the four.
+
+## The noise of one run {#sec-noisy}
+
+How wrong is a run in general? We know the exact slope $\nabla J$ from chapter 20, so this can be measured. Call the average squared distance between the estimate and the exact slope, added up over all 32 preferences, the **noise** of the estimate:
+
+$$
+\text{noise} = \mathbb E\, \lVert \hat g - \nabla J \rVert^2 .
+$$
+
+If we average $N$ independent runs, the noise shrinks to noise$/N$. It is as large as the squared length of the slope itself when
+
+$$
+N = \frac{\text{noise}}{\lVert \nabla J \rVert^2} .
+$$ {#eq-runs-needed}
+
+This number of runs is easy to picture. With fewer runs the noise is larger than what we want to know. We computed it with linear equations, without any run (`exact.py`), and compared it with 200 000 simulated runs.
+
+| weight of a step, even policy | runs until the noise is as large as the slope |
+|:---|--:|
+| the return of the whole run | 252 |
+| the return to go | 87 |
+| the return to go minus $v_\pi(S_t)$ | 46 |
+
+The last row belongs to the next section. In the part below you can see the same for the single preference "right in A". Start with 1 run per estimate.
+
+```{ojs}
+//| echo: false
+estimates(page)
+```
+
+Is the return to go always the quieter one? It drops something that is 0 on average, so one would think so. In the flat it depends on the policy. We followed the exact slopes uphill for 300 steps, to a policy worth 3.64, and computed both again. The whole return then needs 342 runs and the return to go 691. The reason is the size of the numbers. This robot pays with small losses at first and gets 10 at the end. The whole return is about 4, while the return to go grows towards 10 as the charger comes near. Dropping the past has made the weights larger.
+
+Both weights suffer from the same thing, which is that they are far from 0. That can be repaired.
+
+## Subtract something {#sec-baseline}
+
+In @eq-past, nothing was needed about $R_k$ except that it is fixed before the action is chosen. So any number $b(S_t)$ that depends on the state alone can be subtracted from the weight. The average stays the same:
+
+$$
+\nabla J = \mathbb E\Bigl[ \sum_t \bigl( G_t - b(S_t) \bigr)\, \nabla \ln \pi(A_t \mid S_t) \Bigr] .
+$$ {#eq-baseline}
+
+This holds for any baseline, good or bad [@sutton2018reinforcement, p. 329]. Which one makes the least noise?
+
+Take one row of the table of preferences, that of a state $s$. Write $\mathbf Y$ for the sum of $\nabla \ln \pi(A_t \mid s)$ over the visits to $s$ in a run, and $\mathbf X$ for the same sum with the weights $G_t$. The estimate for this row is $\mathbf X - b\,\mathbf Y$. Its average does not depend on $b$, so the noise is smallest where the average square is smallest:
+
+$$
+\mathbb E \lVert \mathbf X - b\, \mathbf Y \rVert^2 = \mathbb E \lVert \mathbf X \rVert^2 - 2 b\; \mathbb E[\mathbf X \cdot \mathbf Y] + b^2\; \mathbb E \lVert \mathbf Y \rVert^2 .
+$$
+
+This is a parabola in $b$. Its slope is 0 at
+
+$$
+b^*(s) = \frac{\mathbb E[\mathbf X \cdot \mathbf Y]}{\mathbb E \lVert \mathbf Y \rVert^2} .
+$$ {#eq-best-baseline}
+
+For a single decision this is an average of the payments in which each payment counts with $\pi_a \lVert \nabla \ln \pi_a \rVert^2$. The squared length is large for rare actions, so these count more than their probability. For two sockets with a share $p$ of the right one, the best baseline is $(1 - p) \times 11 + p \times 10$, with the two shares exchanged. With it the noise is exactly 0, for every $p$.
+
+The value $v_\pi(s)$ is the plain average of the same returns. It is not the best baseline, as Greensmith, Bartlett and Baxter showed [-@greensmith2004variance, p. 1471] and Zhao proves for the single decision [-@zhao2025mathematical, p. 218]. It is easier to learn, and in the flat it is almost as good.
+
+| subtracted from the return to go | even policy | after 100 steps uphill | after 300 |
+|:---|--:|--:|--:|
+| nothing | 87 | 399 | 691 |
+| the best constant | 48 | 315 | 292 |
+| $v_\pi(s)$ | 46 | 285 | 265 |
+| the best number for each room | 46 | 256 | 222 |
+
+: Runs until the noise is as large as the slope {#tbl-noise}
+
+The first subtraction does most of the work. A single well-chosen constant is within a few runs of $v_\pi$ for the even policy, where all values are far below 0. Greensmith and colleagues found the same in their small example [-@greensmith2004variance, p. 1504]. The state matters more when the values differ.
+
+@tbl-noise contains bad news too. Better policies need more runs. The slope becomes smaller near the top, and the noise does not go away with it.
+
+With the value as baseline the weight $G_t - v_\pi(S_t)$ has a meaning. It says how much better the run went than runs from this state usually go. On average over the runs that follow an action, it is the [advantage](../20-policies/index.qmd#sec-slopes) of that action.
+
+::: {.callout-note appearance="simple"}
+## What was predicted
+
+A baseline can lie 5 below the best one or 5 above it. The parabola says that the noise is the same. Chung and colleagues showed for a related update that the low one can still make learners settle on a bad action [-@chung2021beyond, p. 3]. The low one praises whatever was tried, the high one blames it.
+
+"Of 2000 learners with the low baseline at least 5 % prefer the worse socket after 200 tries, and with the high baseline less than 1 %." The first half came true, with 19 %. The second did not, with 17 %. We had carried a result from one update to another. With our plain step, a baseline that is much too high does harm of its own. It punishes the better socket hard whenever that one is tried. Without any baseline the share is 40 %, and with 10.5 it is 0.
+:::
+
+## What may not be subtracted {#sec-own-run}
+
+The proof needs a number that is fixed before the action is chosen. Two popular shortcuts break this.
+
+The first is the average return of a batch of $N$ runs, with the run itself among them. For whole returns the damage can be computed. Run $i$ gets the weight $G^i - \frac1N \sum_j G^j$. The other runs are independent of its actions and contribute 0. Its own share $\frac1N G^i$ contributes $-\frac1N \nabla J$. So the average is $(1 - \frac1N)\, \nabla J$. With 5 runs this is 0.8, and we measured 0.80. All slopes shrink by the same factor, and a slightly larger step repairs it. It is harmless.
+
+The second is the average of the returns to go within a single run. A common recipe subtracts it and divides by the scatter of the same returns. The program in unit 4 of the Hugging Face course is one example [@simonini2023deep]. Take a world with one decision. Each run has one return, the average of one number is the number itself, and the weight is always 0. Such a learner learns nothing. In the flat, with the even policy, we measured the first half of the recipe, the subtraction. Its average direction is close to the right one, with a cosine of 0.98, and only half as long. But some slopes have the wrong sign. For "down in C" the exact slope is −0.31, and the average of the recipe is 0.28.
+
+The recipe compares the beginning of a run with its end, and never one run with another. Take a run that goes through three rooms and falls down the stairs. Its returns to go are −12, −11 and −10, with an average of −11. The last move, the fall, gets the weight +1 and is praised. The recipe can still work, as we will see on the cart.
+
+## Learning in the flat {#sec-flat-learning}
+
+Now the robot learns. It makes a run, takes a step and forgets the run. For the baseline it keeps a table `b` with one number per room, which moves a tenth of the way to each new return. This is the Monte Carlo learning of [chapter 08](../08-runs/index.qmd).
+
+```{.python filename="chapters/21-reinforce/scratch.py"}
+        policy = softmax(h)
+        steps = run(P, R, policy, rng)
+        back = returns_to_go([reward for _, _, reward in steps])
+        weights = [G - b[s] for (s, _, _), G in zip(steps, back)]
+        h += alpha * slope(steps, policy, weights)
+        for (s, _, _), G in zip(steps, back):
+            b[s] += beta * (G - b[s])
+```
+
+The order of the last lines matters. If the table is moved first, it already contains the return of this run, and the shortcut from above has come in by the back door.
+
+How large may a step be? We gave each method the steps 0.003, 0.01, 0.03 and 0.1, with 200 learners each, and took the average value of A over 1000 runs. A run is stopped after 300 moves, and the values in this section are for runs of at most that length. The return to go without a baseline did best with 0.01 and reached −0.40. With the learned table the best step was 0.03, with 0.41. The baseline allows a step three times as large, and that is where the gain comes from. With the same step of 0.01 the two are equal, −0.40 and −0.44.
+
+We had expected less. "At its own best step size each, the table gains less than 0.3", said our guess, and it gained 0.81 with a standard error of 0.16. In the pilot we had read the two methods at one step size.
+
+One step too far, and some learners are lost. Without a baseline and with 0.03, 5 of the 200 end up worse than they started, with a policy that is almost certain of its bad moves. Two of them walk into a wall until the 300 moves are over. Such a policy hardly learns any more, as in [chapter 20](../20-policies/index.qmd#sec-uphill). With the table this happens to 14 of 200 at a step of 0.1. The whole return loses 18 of 200 at 0.01 already.
+
+![The value of A during 1000 runs, averaged over 200 learners. Each method has the step size that was best for it out of four. The bands are standard errors.](figures/flat.svg){#fig-flat}
+
+## With a network {#sec-network-policy}
+
+CartPole has a state of four numbers, so a table will not do. The policy becomes a network with four inputs and one output per action, the preferences. Everything else stays. PyTorch only knows how to lower a loss, so we give it a loss whose slope is minus our estimate:
+
+$$
+L(\boldsymbol\theta) = -\sum_t \bigl( G_t - b(S_t) \bigr) \ln \pi_{\boldsymbol\theta}(A_t \mid S_t) ,
+$$ {#eq-loss}
+
+with the weights treated as fixed numbers.
+
+```{.python filename="chapters/21-reinforce/scratch.py"}
+def policy_loss(net, states, actions, weights):
+    """Its slope is minus our estimate. Its value has no meaning."""
+    logs = torch.log_softmax(net(states), 1)
+    chosen = logs[torch.arange(len(actions)), actions]
+    return -(weights * chosen).sum()
+```
+
+This is not a loss in the sense of [chapter 02](../02-descent/index.qmd). It does not measure how good the policy is. Its value can rise while the policy improves, and a value near 0 says nothing. Only its slope at the present policy has a meaning, and after one step the runs behind it are out of date. So plot the returns and leave the loss alone.
+
+Note the sum. A mean over the steps would divide by the length of the run, and the length depends on the actions. That is another shortcut of the forbidden kind.
+
+```{mermaid}
+flowchart TB
+  P["policy network"] -->|"one run"| S["states, actions, rewards"]
+  S --> G["returns to go"]
+  V["value network"] -->|"b(s), as fixed numbers"| W["weights G − b"]
+  G --> W
+  W --> L["loss, log-probabilities times weights"]
+  L -->|"Adam"| P
+  G -->|"squared error, Adam"| V
+```
+
+The baseline is a second network with one output. It learns to predict the returns to go by lowering the squared error, and `detach` cuts it off from the loss of the policy. Without `detach`, the policy loss would try to lower itself by moving the baseline.
+
+```{.python filename="chapters/21-reinforce/scratch.py"}
+        elif baseline == "value":
+            weights = back - critic(states)[:, 0].detach()
+```
+
+A run of CartPole is stopped after 500 moves. The program then treats it as finished, although the pole is still up. Returns to go near the end of such a run are too small. [Chapter 22](../22-actor-critic/index.qmd) repairs this.
+
+We compare four weights, with 50 000 moves each. Every method was tuned with the same four step sizes for Adam on five seeds and then run on ten new ones. The result is the average length of the runs during the last 10 000 moves.
+
+| subtracted from the return to go | step size | length of the runs |
+|:---|--:|--:|
+| nothing | 0.003 | 264 ± 34 |
+| one running average | 0.003 | 448 ± 24 |
+| a learned value of the state | 0.003 | 454 ± 16 |
+| the average within the run, then divided by the scatter | 0.003 | 410 ± 20 |
+
+: Length of the runs, ten seeds, with standard errors. 500 is the maximum {#tbl-cart}
+
+A baseline matters here far more than in the flat. All rewards are +1, so without one every action of every run is praised, and a long run a great deal. The guess "at least 100 moves more with the learned value" came true, with 190.
+
+Which baseline it is matters little. The running average is a single number, and the second network does not beat it by more than the scatter between seeds. For one half-trained network we also measured the noise of the slope directly. The running average leaves about a third of it and the learned value about a fifth. Less noise in the slope did not show up as longer runs in this test.
+
+The recipe that is wrong on average does well too, as we had guessed (at least 80 % of the learned value, and it reached 90 %). On the cart it praises the early moves of each run and blames the last ones before the fall. Those are the moves that deserve it. In the flat it would praise the fall.
+
+![Length of the runs on CartPole. Ten seeds per method, each method with its own best step size, which was chosen with other seeds. Lines are averages and bands are standard errors.](figures/cartpole.svg){#fig-cartpole}
+
+## What is still slow {#sec-reinforce-next}
+
+REINFORCE needs no model and no value. Without a discount its slope is right on average. Its weakness is one it cannot lose. Even with the best baseline, the return to go contains the luck of every later move, and one step has to wait for the end of a run. For the policy after 300 exact steps, the best number for each room still leaves 222 runs of noise per step.
+
+[Chapter 22](../22-actor-critic/index.qmd) replaces the rest of the run by the value of the next state. That removes most of the noise and brings back an old problem from [chapter 09](../09-errors/index.qmd), estimates that are wrong on average.
+
+## Exercises
+
+1. A run in the flat goes A, B, C and to the socket with rewards −1, −1 and 3. Write down the returns to go. What does the run say about the four preferences of room B, for the even policy and without a baseline?
+2. Two actions pay 0 and 1, and the first has probability 0.9. What is the best baseline, and what is the value?
+3. Fill in the three functions in `exercise.py` and run it
+4. In the game, choose a baseline of 20 and send 200 learners. Then choose 0. In which case do learners change their mind more often, and why?
+5. A colleague uses the average of the other $N - 1$ runs of the batch as the baseline of each run. Is that allowed?
+6. An overview prints the update of the baseline as $\mathbf w \leftarrow \mathbf w - \eta\, \delta\, \nabla V_{\mathbf w}(s)$ with $\delta = G - V_{\mathbf w}(s)$ [@murphy2025reinforcement, p. 55]. Try it with $V = 2$ and $G = 5$ for a table. What happens, and is the slope for the policy still right on average?
+7. Add 100 to every payment of the two sockets. What changes for a learner without a baseline? What changes for one that subtracts the best one?
+8. Research question. For which kinds of worlds is the return to go noisier than the whole return? Find a measure that can be computed from a few runs and predicts it
+
+::: {.callout-tip collapse="true"}
+## Solutions
+
+1. 1, 2 and 3. In B the robot went right with weight 2, so right gets $2 \times 0.75 = 1.5$ and each of the others $-0.5$
+2. The best baseline exchanges the shares, $0.9 \times 1 + 0.1 \times 0 = 0.9$. The value is $0.1$
+3. One way to write them is
+
+```{.python filename="chapters/21-reinforce/solutions.py"}
+def weights(states, rewards, b, gamma):
+    result, later = [], 0
+    for state, reward in zip(reversed(states), reversed(rewards)):
+        later = reward + gamma * later
+        result.append(later - b[state])
+    return result[::-1]
+
+
+def others_average(totals):
+    return [(sum(totals) - x) / (len(totals) - 1) for x in totals]
+
+
+def best_baseline(p, q):
+    length = [1 - 2 * x + sum(y * y for y in p) for x in p]
+    heavy = [x * y for x, y in zip(p, length)]
+    return sum(w * pay for w, pay in zip(heavy, q)) / sum(heavy)
+```
+
+4. With 20. Every try is blamed, so the action just taken becomes less likely and the other one gets its turn. With 0 every try is praised, and the first ones decide
+5. Yes. The other runs do not depend on the actions of this one, so the proof holds. It is called a leave-one-out baseline and returns in [chapter 52](../52-variants/index.qmd)
+6. $\delta = 3$, so the table moves from 2 down, away from 5, and the next error is larger. It runs away. The sign has to be plus. The slope of the policy stays right on average, since any number that is fixed beforehand is allowed, but its noise grows without end
+7. Without a baseline the steps become ten times as large and the first tries decide even more. With the best baseline nothing changes at all, because it moves by 100 too
+8. There is no solution here. The table in the section on noise gives one case of each kind
+:::
