@@ -76,7 +76,7 @@ With [Quarto](https://quarto.org) 1.7 or later, `quarto preview` opens the cours
   10, every readable dot fits ([chapter 60](https://armanasq.github.io/rl-from-the-ground-up/chapters/60-reproduction/))
 
 Of 363 predictions 82 were wrong: 43 of the 128 written before any trial run, and 39 of the 235 written after one. They are
-[listed with the results](https://armanasq.github.io/rl-from-the-ground-up/run.html#sec-failed). Mistakes made while building the course are in the [ledger](kb/ledger.md).
+[listed with the results](https://armanasq.github.io/rl-from-the-ground-up/run.html#sec-failed).
 
 ## Limits
 

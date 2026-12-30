@@ -5,7 +5,7 @@ This repository holds material under several licences.
 | Material | Where | Licence |
 |---|---|---|
 | Code | `tools/`, `tests/`, the scripts in `chapters/`, the code shown in the text and the site's own scripts and styles | MIT, see [LICENSE](LICENSE) |
-| Course text, notes, figures, media and data | the `.qmd` and `.md` files, `kb/`, `results.json`, and `figures/`, `media/` and `data/` of each chapter | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Course text, figures, media and data | the `.qmd` and `.md` files, `results.json`, and `figures/`, `media/` and `data/` of each chapter | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Theme | `_extensions/coursebook/` | its own licences, below |
 
 Copyright (c) 2026 Arman Asgharpoor, for the code and the course text.

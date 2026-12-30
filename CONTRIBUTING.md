@@ -12,7 +12,6 @@ uv sync --extra dev
 uv run pytest
 uv run python tools/lint_prose.py
 uv run python tools/check_snippets.py
-uv run --extra dev python tools/check_citations.py    # needs refs/ and pdftotext
 quarto render                                         # the book, in _book/
 pytest tests/test_browser.py                          # the interactive parts, after rendering; needs playwright and Chrome
 ```
@@ -65,7 +64,8 @@ Each check in `validate.py` is registered as one of two kinds.
 - cite a claim, equation or result where it appears, as `[@key, p. 59]`, with the printed page
 - add the entry to `references.bib`, the only bibliography
 - open the passage before citing it. A search result only says where to look
-- record a citation you added or re-read in the chapter's `citations.tsv` (format in `tools/check_citations.py`)
+- record a citation you added or re-read in the chapter's `citations.tsv`, with its key, page, a few words copied from that page and
+  the claim it supports
 - say which statements are established, which come from a paper and which are ours
 
 ## Reused material

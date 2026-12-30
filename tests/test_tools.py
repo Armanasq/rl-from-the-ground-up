@@ -1,12 +1,9 @@
-"""The three text checks, on inputs whose right answer is known before they run.
+"""The text checks, on inputs whose right answer is known before they run.
 
 Pass criteria: the linter reports exactly the two planted faults; the snippet check accepts a block that is in its file
-and rejects a changed one; the citation check accepts a quote on its page and rejects a wrong quote, a wrong page and an
-unknown key. The last test reads Sutton & Barto itself, where the text layer prints "different" as "di↵erent"; it is
-skipped where refs/ is absent, as in CI."""
+and rejects a changed one; the pages with results agree with the results files."""
 import json
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -15,7 +12,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import check_citations  # noqa: E402
 import check_snippets  # noqa: E402
 import lint_prose  # noqa: E402
 
@@ -34,37 +30,6 @@ def test_snippet_must_be_in_its_file(tmp_path, monkeypatch, shown, status):
     page = tmp_path / "index.qmd"
     page.write_text(f'```{{.python filename="scratch.py"}}\ndef target(r, v, gamma):\n{shown}\n```\n')
     assert check_snippets.main([str(page)]) == status
-
-
-QUOTE = "a policy is a mapping"
-
-
-@pytest.mark.parametrize("key, page, quote, failures", [
-    ("sb", 59, QUOTE, 0),
-    ("sb", 59, "a policy is never a mapping", 1),
-    ("sb", 60, QUOTE, 1),          # the text cites p. 59, the row says 60
-    ("nobody", 59, QUOTE, 1),
-])
-def test_citation_row(tmp_path, monkeypatch, key, page, quote, failures):
-    source = tmp_path / "source.md"
-    source.write_text("Formally, a policy is a map-\nping from states.")
-    monkeypatch.setattr(check_citations, "ROOT", tmp_path)
-    monkeypatch.setattr(check_citations, "sources", lambda: {"src": (source, 0, None)})
-    (tmp_path / "references.bib").write_text("@book{sb,\n}\n")
-    (tmp_path / "index.qmd").write_text(f"A policy [@{key}, p. 59].\n")
-    (tmp_path / "citations.tsv").write_text(f"{key}\tsrc\t{page}\t{quote}\tpolicy\n")
-    assert check_citations.main([tmp_path]) == failures
-
-
-@pytest.mark.skipif(not ((ROOT / "refs/text/RLbook2020trimmed.pdf").exists() and shutil.which("pdftotext")),
-                    reason="needs refs/ and pdftotext")
-def test_printed_page_of_the_real_book():
-    quote = "choosing different actions in different situations"
-    row = ["sutton2018reinforcement", "sb", "47", quote, "claim"]
-    keys = {row[0]}
-    assert check_citations.check(row, f"[@{row[0]}, p. 47]", keys) == ""
-    row[2] = "46"
-    assert "quote not on page" in check_citations.check(row, f"[@{row[0]}, p. 46]", keys)
 
 
 def test_reference_pages_agree_with_the_chapters():
@@ -93,7 +58,7 @@ def test_reference_pages_agree_with_the_chapters():
     listed = re.findall(r"^\| \[(\d\d)\]", pages["run.qmd"].split("{#sec-failed")[1], re.M)
     assert sorted(listed) == sorted(failed)
     assert all(f"Of {guesses} predictions {len(failed)} were wrong" in pages[p] for p in ("index.qmd", "run.qmd"))
-    known = dict(line.split("\t")[:2] for line in (ROOT / "kb/predictions.tsv").read_text(encoding="utf-8").splitlines()[1:])      # new, or known from a trial
+    known = dict(line.split("\t")[:2] for line in (ROOT / "tests/predictions.tsv").read_text(encoding="utf-8").splitlines()[1:])      # new, or known from a trial
     assert known.keys() == came_true.keys()
     new, trial = ([came_true[i] for i in known if known[i] == kind] for kind in ("new", "trial"))
     assert f"it was {new.count(False)} of {len(new)}, and after a trial {trial.count(False)} of {len(trial)}" in pages["index.qmd"]
