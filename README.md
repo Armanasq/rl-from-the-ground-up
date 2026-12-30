@@ -45,8 +45,8 @@ You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/Armanasq/rl-from-the-ground-up.git
 cd rl-from-the-ground-up
 uv sync
-uv run python chapters/11-q-learning/scratch.py       # the method
-uv run python chapters/11-q-learning/validate.py      # its checks and experiments, about 2 minutes
+uv run python chapters/11-q-learning/scratch.py     # the method
+uv run python chapters/11-q-learning/validate.py    # its checks, 2 minutes
 ```
 
 From chapter 14 on the programs use PyTorch and Gymnasium, a download of a few gigabytes. `--smoke` runs a short version.
@@ -75,8 +75,8 @@ With [Quarto](https://quarto.org) 1.7 or later, `quarto preview` opens the cours
 - A figure from a paper of 1988 does not come out of the experiment it describes. With 5 walks per training set in place of
   10, every readable dot fits ([chapter 60](https://armanasq.github.io/rl-from-the-ground-up/chapters/60-reproduction/))
 
-We wrote down 363 predictions before the runs, and 82 were wrong. They are [listed with the reasons](https://armanasq.github.io/rl-from-the-ground-up/run.html#sec-failed).
-Mistakes made while building the course are in the [ledger](kb/ledger.md).
+Of 363 predictions 82 were wrong: 43 of the 128 written before any trial run, and 39 of the 235 written after one. They are
+[listed with the results](https://armanasq.github.io/rl-from-the-ground-up/run.html#sec-failed). Mistakes made while building the course are in the [ledger](kb/ledger.md).
 
 ## Limits
 

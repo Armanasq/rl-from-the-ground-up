@@ -97,5 +97,7 @@ def test_reference_pages_agree_with_the_chapters():
     assert known.keys() == came_true.keys()
     new, trial = ([came_true[i] for i in known if known[i] == kind] for kind in ("new", "trial"))
     assert f"it was {new.count(False)} of {len(new)}, and after a trial {trial.count(False)} of {len(trial)}" in pages["index.qmd"]
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert f"Of {guesses} predictions {len(failed)} were wrong: {new.count(False)} of the {len(new)} written before any trial run, and {trial.count(False)} of the {len(trial)} written after one" in readme
     for kind, words in ((new, "no result of this comparison"), (trial, "a trial had shown one, or the notes leave it open")):
         assert f"| {words} | {len(kind)} | {kind.count(False)} | {100 * kind.count(False) / len(kind):.0f} % |" in pages["run.qmd"]
